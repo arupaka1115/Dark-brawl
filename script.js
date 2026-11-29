@@ -8930,9 +8930,39 @@ window.startCoopBattleSync = function startCoopBattleSync() {
 function spawnRemoteShotVisual(shooter, shot) {
   if (typeof gameState === "undefined" || !Array.isArray(gameState.projectiles)) return;
 
+  const angle = Math.atan2(shot.vy || 0, shot.vx || 1);
   if (shooter && shot.x && shot.y) {
-    shooter.facingAngle = Math.atan2(shot.vy || 0, shot.vx || 1);
+    shooter.facingAngle = angle;
   }
+
+  gameState.projectiles.push({
+    _isRemoteClone: true,
+    ownerId: shooter ? shooter.id : 2,
+    owner: shooter || null,
+    role: shooter ? shooter.role : "blaze",
+    team: "blue",
+    x: Number(shot.x) || 0,
+    y: Number(shot.y) || 0,
+    startX: Number(shot.x) || 0,
+    startY: Number(shot.y) || 0,
+    vx: Number(shot.vx) || 0,
+    vy: Number(shot.vy) || 0,
+    angle: angle,
+    rotation: angle,
+    radius: Number(shot.radius) || 8,
+    damage: 0,
+    pierce: false,
+    hitIds: [],
+    trail: [],
+    life: Number(shot.life) || 0.7,
+    maxLife: Number(shot.maxLife) || 0.7,
+    color: shot.color || "#38bdf8",
+    isSuper: !!shot.isSuper,
+    super: !!shot.isSuper,
+    shape: "circle",
+    type: "normal"
+  });
+}
 
   gameState.projectiles.push({
     _isRemoteClone: true,
