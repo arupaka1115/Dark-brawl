@@ -8400,6 +8400,9 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
             // 6人の顔画像＆名前カットイン画面を表示してからバトル開始
             showMatchStartLineup(gameState.entities, () => {
                 gameState.status = "playing";
+                if (window.coopState && window.coopState.active && typeof window.startCoopBattleSync === "function") {
+                    window.startCoopBattleSync();
+                }
                 document.getElementById("hudLayer").classList.remove("hidden");
                 if (isSoccer) {
                     showToast(`${selectedData.name}でキックオフ！先に2点決めて勝利しろ！`);
