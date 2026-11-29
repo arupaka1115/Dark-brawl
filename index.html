@@ -531,28 +531,13 @@ window.playerStats = { username: "", trophies: 0, wins: 0, matches: 0 };
 
 const toEmail = (name) => `${name.trim()}@darkbrawl.local`;
 
-// ログイン・登録完了後に script.js 側のアカウント情報・フレンド・招待機能を反映する共通関数
 function onAuthSuccess(user, stats) {
   window.currentUser = user;
   window.playerStats = stats;
   document.getElementById("authScreen").style.display = "none";
-
   if (typeof window.syncAuthState === "function") {
     window.syncAuthState(user, stats);
   }
-}
-
-  // 画面上のユーザー名・トロフィー表示を更新
-  const nameEl = document.getElementById("playerNameDisplay") || document.getElementById("lobbyUsername");
-  if (nameEl) nameEl.textContent = stats.username || "PLAYER";
-  const trophyEl = document.getElementById("playerTrophyDisplay") || document.getElementById("lobbyTrophies");
-  if (trophyEl) trophyEl.textContent = stats.trophies ?? 0;
-
-  // script.js 側の初期化・フレンド・招待リスナーを起動
-  if (typeof window.onUserLoggedIn === "function") window.onUserLoggedIn(user, stats);
-  if (typeof window.initFriendRealtimeListener === "function") window.initFriendRealtimeListener();
-  if (typeof window.initInviteListener === "function") window.initInviteListener();
-  if (typeof window.updateLobbyUI === "function") window.updateLobbyUI();
 }
 
 document.getElementById("registerBtn").onclick = async () => {
@@ -590,7 +575,6 @@ document.getElementById("loginBtn").onclick = async () => {
 };
 
 import("./script.js?v=" + Date.now()).then(() => {
-  // script.js の読み込み完了後にすでにログイン済みなら再反映する
   if (window.currentUser) {
     onAuthSuccess(window.currentUser, window.playerStats);
   }
