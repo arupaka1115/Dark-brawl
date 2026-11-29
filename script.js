@@ -8858,29 +8858,53 @@ window.startCoopBattleSync = function startCoopBattleSync() {
   if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
   window.coopState.lastPlayedShotTime = Date.now();
 
-  window.coopState.syncTimer = setInterval(async () => {
-    if (!window.coopState.active || !window.coopState.roomId || typeof gameState === "undefined" || gameState.status === "ended") return;
-    const me = gameState.entities.find((e) => e.isPlayer);
-    if (!me) return;
+  window.coopPendingShots = [];
 
-    const isHost = window.coopState.role === "host";
-    const field = isHost ? "hostState" : "guestState";
-    const shotsToSend = window.coopPendingShots.splice(0, 10);
-
-    const payload = {
-      [field]: {
-        x: Math.round(me.x),
-        y: Math.round(me.y),
-        vx: Math.round(me.vx),
-        vy: Math.round(me.vy),
-        angle: Number(me.facingAngle.toFixed(2)),
-        hp: Math.round(me.hp),
-        maxHp: Math.round(me.maxHp || 1000),
-        dead: !!me.dead,
-        gems: me.gems || 0,
-        shots: shotsToSend
-      }
-    };
+// gameState.projectiles.push そのものをフックして全キャラ・全攻撃（10箇所すべて）を自動同期
+(function hookProjectilePush() {
+  let installed = false;
+  const checkTimer = setInterval(() => {
+    if (installed) {
+      clearInterval(checkTimer);
+      return;
+    }
+    if (typeof gameState !== "undefined" && Array.isArray(gameState.projectiles) && !gameState.projectiles._coopHooked) {
+      const origPush = gameState.projectiles.push;
+      gameState.projectiles.push = function(...items) {
+        if (window.coopState && window.coopState.active) {
+          for (const p of items) {
+            // 自分が撃った弾（isRemoteClone でないもの）だけを送信キューに入れる
+            if (p && !p._isRemoteClone && p.team === "blue") {
+              const me = gameState.entities.find((e) => e.isPlayer);
+              // 発射元が自分（me）である弾か判定（ownerId一致、または自分のすぐ近くから出た弾）
+              const isFromMe = (me && p.ownerId === me.id) ||
+                               (me && p.owner === me) ||
+                               (me && Math.hypot((p.x || 0) - me.x, (p.y || 0) - me.y) < 55);
+              if (isFromMe) {
+                window.coopPendingShots.push({
+                  x: Math.round(p.x || 0),
+                  y: Math.round(p.y || 0),
+                  vx: Math.round(p.vx || 0),
+                  vy: Math.round(p.vy || 0),
+                  radius: p.radius || 8,
+                  color: p.color || "#38bdf8",
+                  life: Number((p.life || 0.8).toFixed(2)),
+                  maxLife: Number((p.maxLife || p.life || 0.8).toFixed(2)),
+                  isSuper: !!(p.isSuper || p.super),
+                  shape: p.shape || "circle",
+                  t: Date.now() + Math.random()
+                });
+              }
+            }
+          }
+        }
+        return origPush.apply(this, items);
+      };
+      gameState.projectiles._coopHooked = true;
+      installed = true;
+    }
+  }, 300);
+})();
 
     // ホスト端末が全Bot（味方Bot1体＋敵Bot3体）の座標とHPを完全支配して送信
     if (isHost) {
@@ -8916,10 +8940,29 @@ window.startCoopBattleSync = function startCoopBattleSync() {
 };
 
 function spawnRemoteShotVisual(shooter, shot) {
-  if (!shooter || typeof gameState === "undefined") return;
-  shooter.x = shot.x;
-  shooter.y = shot.y;
-  shooter.facingAngle = shot.angle;
+  if (typeof gameState === "undefined" || !Array.isArray(gameState.projectiles)) return;
+
+  if (shooter && shot.x && shot.y) {
+    shooter.facingAngle = Math.atan2(shot.vy || 0, shot.vx || 1);
+  }
+
+  gameState.projectiles.push({
+    _isRemoteClone: true,
+    ownerId: shooter ? shooter.id : 2,
+    team: "blue",
+    x: shot.x,
+    y: shot.y,
+    vx: shot.vx,
+    vy: shot.vy,
+    radius: shot.radius || 8,
+    damage: 0, // ダメージ判定は撃った本人の端末で確定して同期
+    life: shot.life || 0.8,
+    maxLife: shot.maxLife || 0.8,
+    color: shot.color || "#38bdf8",
+    isSuper: !!shot.isSuper,
+    shape: shot.shape || "circle"
+  });
+}
 
   // ゲーム内の攻撃関数があればそれを呼んで弾を生成
   const fnList = shot.super
