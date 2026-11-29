@@ -8824,7 +8824,7 @@ window.leaveCoopRoom = async function(notifyFirestore = true) {
 
 document.getElementById("leaveCoopRoomBtn")?.addEventListener("click", () => window.leaveCoopRoom(true));
 
-function startCoopBattleSync() {
+window.startCoopBattleSync = function startCoopBattleSync() {
   if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
   window.coopState.syncTimer = setInterval(async () => {
     if (!window.coopState.active || !window.coopState.roomId || typeof gameState === "undefined" || gameState.status === "ended") return;
@@ -8841,13 +8841,14 @@ function startCoopBattleSync() {
           vy: Math.round(me.vy),
           angle: Number(me.facingAngle.toFixed(2)),
           hp: Math.round(me.hp),
+          maxHp: Math.round(me.maxHp || 1000),
           dead: !!me.dead,
           gems: me.gems || 0
         }
       });
     } catch (e) {}
-  }, 100);
-}
+  }, 80);
+};
 
 function applyRemoteCoopPacket(data) {
   const remote = window.coopState.role === "host" ? data.guestState : data.hostState;
@@ -8855,14 +8856,22 @@ function applyRemoteCoopPacket(data) {
   const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
   if (!friendEntity) return;
 
-  friendEntity.x += (remote.x - friendEntity.x) * 0.45;
-  friendEntity.y += (remote.y - friendEntity.y) * 0.45;
-  friendEntity.vx = remote.vx;
-  friendEntity.vy = remote.vy;
-  friendEntity.facingAngle = remote.angle;
+  friendEntity.remoteState = remote;
   friendEntity.hp = remote.hp;
   friendEntity.dead = remote.dead;
   friendEntity.gems = remote.gems;
+  friendEntity.facingAngle = remote.angle;
+  friendEntity.vx = remote.vx;
+  friendEntity.vy = remote.vy;
+
+  // 初期位置から大きく離れている場合は即座にワープ、それ以外は滑らかに補間
+  if (Math.hypot(remote.x - friendEntity.x, remote.y - friendEntity.y) > 250) {
+    friendEntity.x = remote.x;
+    friendEntity.y = remote.y;
+  } else {
+    friendEntity.x += (remote.x - friendEntity.x) * 0.55;
+    friendEntity.y += (remote.y - friendEntity.y) * 0.55;
+  }
   if (Math.hypot(remote.vx, remote.vy) > 5) {
     friendEntity.walkAnim += 0.25;
   }
