@@ -537,6 +537,11 @@ function onAuthSuccess(user, stats) {
   window.playerStats = stats;
   document.getElementById("authScreen").style.display = "none";
 
+  if (typeof window.syncAuthState === "function") {
+    window.syncAuthState(user, stats);
+  }
+}
+
   // 画面上のユーザー名・トロフィー表示を更新
   const nameEl = document.getElementById("playerNameDisplay") || document.getElementById("lobbyUsername");
   if (nameEl) nameEl.textContent = stats.username || "PLAYER";
