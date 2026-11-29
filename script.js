@@ -8834,60 +8834,137 @@ window.startCoopBattleSync = function startCoopBattleSync() {
     const me = gameState.entities.find((e) => e.isPlayer);
     if (!me) return;
 
-    const field = window.coopState.role === "host" ? "hostState" : "guestState";
+    const isHost = window.coopState.role === "host";
+    const field = isHost ? "hostState" : "guestState";
+    const payload = {
+      [field]: {
+        x: Math.round(me.x),
+        y: Math.round(me.y),
+        vx: Math.round(me.vx),
+        vy: Math.round(me.vy),
+        angle: Number(me.facingAngle.toFixed(2)),
+        hp: Math.round(me.hp),
+        maxHp: Math.round(me.maxHp || 1000),
+        dead: !!me.dead,
+        gems: me.gems || 0
+      }
+    };
+
+    // ホスト端末が全Bot（味方Bot1体＋敵Bot3体）とチームスコアの基準を送る
+    if (isHost) {
+      payload.botsState = gameState.entities
+        .filter((e) => !e.isPlayer && !e.isCoopFriend)
+        .map((b) => ({
+          id: b.id,
+          x: Math.round(b.x),
+          y: Math.round(b.y),
+          vx: Math.round(b.vx),
+          vy: Math.round(b.vy),
+          angle: Number((b.facingAngle || 0).toFixed(2)),
+          hp: Math.round(b.hp),
+          dead: !!b.dead,
+          gems: b.gems || 0
+        }));
+      payload.matchScore = {
+        blueGems: gameState.blueGems || 0,
+        redGems: gameState.redGems || 0,
+        blueGoals: gameState.soccer?.blueGoals || 0,
+        redGoals: gameState.soccer?.redGoals || 0,
+        blueRounds: gameState.knockout?.blueRounds || 0,
+        redRounds: gameState.knockout?.redRounds || 0,
+        blueZone: Math.round(gameState.dangerZone?.blueProgress || 0),
+        redZone: Math.round(gameState.dangerZone?.redProgress || 0)
+      };
+    }
+
     try {
-      await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
-        [field]: {
-          x: Math.round(me.x),
-          y: Math.round(me.y),
-          vx: Math.round(me.vx),
-          vy: Math.round(me.vy),
-          angle: Number(me.facingAngle.toFixed(2)),
-          hp: Math.round(me.hp),
-          maxHp: Math.round(me.maxHp || 1000),
-          dead: !!me.dead,
-          gems: me.gems || 0
-        }
-      });
+      await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), payload);
     } catch (e) {}
   }, 80);
 };
 
 function applyRemoteCoopPacket(data) {
-  const remote = window.coopState.role === "host" ? data.guestState : data.hostState;
-  if (!remote || typeof gameState === "undefined") return;
-  const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
-  if (!friendEntity) return;
+  if (typeof gameState === "undefined") return;
+  const isHost = window.coopState.role === "host";
+  const remote = isHost ? data.guestState : data.hostState;
 
-  friendEntity.remoteState = remote;
-  friendEntity.hp = remote.hp;
-  friendEntity.dead = remote.dead;
-  friendEntity.gems = remote.gems;
-  friendEntity.facingAngle = remote.angle;
-  friendEntity.vx = remote.vx;
-  friendEntity.vy = remote.vy;
+  if (remote) {
+    const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
+    if (friendEntity) {
+      friendEntity.remoteState = remote;
+      friendEntity.hp = remote.hp;
+      friendEntity.dead = remote.dead;
+      friendEntity.gems = remote.gems;
+      friendEntity.facingAngle = remote.angle;
+      friendEntity.vx = remote.vx;
+      friendEntity.vy = remote.vy;
 
-  // 初期位置から大きく離れている場合は即座にワープ、それ以外は滑らかに補間
-  if (Math.hypot(remote.x - friendEntity.x, remote.y - friendEntity.y) > 250) {
-    friendEntity.x = remote.x;
-    friendEntity.y = remote.y;
-  } else {
-    friendEntity.x += (remote.x - friendEntity.x) * 0.55;
-    friendEntity.y += (remote.y - friendEntity.y) * 0.55;
+      if (Math.hypot(remote.x - friendEntity.x, remote.y - friendEntity.y) > 250) {
+        friendEntity.x = remote.x;
+        friendEntity.y = remote.y;
+      } else {
+        friendEntity.x += (remote.x - friendEntity.x) * 0.55;
+        friendEntity.y += (remote.y - friendEntity.y) * 0.55;
+      }
+      if (Math.hypot(remote.vx, remote.vy) > 5) {
+        friendEntity.walkAnim += 0.25;
+      }
+    }
   }
-  if (Math.hypot(remote.vx, remote.vy) > 5) {
-    friendEntity.walkAnim += 0.25;
+
+  // ゲスト側はホストから送られた全Botとスコアの最新状態を保存
+  if (!isHost) {
+    if (Array.isArray(data.botsState)) {
+      window.coopState.remoteBots = data.botsState;
+      for (const rb of data.botsState) {
+        const botEnt = gameState.entities.find((e) => e.id === rb.id);
+        if (!botEnt) continue;
+        botEnt.hp = rb.hp;
+        botEnt.dead = rb.dead;
+        botEnt.gems = rb.gems;
+        botEnt.facingAngle = rb.angle;
+        botEnt.vx = rb.vx;
+        botEnt.vy = rb.vy;
+        if (Math.hypot(rb.x - botEnt.x, rb.y - botEnt.y) > 250) {
+          botEnt.x = rb.x;
+          botEnt.y = rb.y;
+        } else {
+          botEnt.x += (rb.x - botEnt.x) * 0.55;
+          botEnt.y += (rb.y - botEnt.y) * 0.55;
+        }
+      }
+    }
+    if (data.matchScore) {
+      gameState.blueGems = data.matchScore.blueGems;
+      gameState.redGems = data.matchScore.redGems;
+      if (gameState.soccer) {
+        gameState.soccer.blueGoals = data.matchScore.blueGoals;
+        gameState.soccer.redGoals = data.matchScore.redGoals;
+      }
+      if (gameState.knockout) {
+        gameState.knockout.blueRounds = data.matchScore.blueRounds;
+        gameState.knockout.redRounds = data.matchScore.redRounds;
+      }
+      if (gameState.dangerZone) {
+        gameState.dangerZone.blueProgress = data.matchScore.blueZone;
+        gameState.dangerZone.redProgress = data.matchScore.redZone;
+      }
+    }
   }
 }
-// 協力プレイ中のフレンドキャラがBot AIに上書きされないように制御
+
+// 毎フレームの描画直前にフレンド＆全Botの位置・HPを同期データで滑らかに上書き
 const _origUpdateGame = updateGame;
 updateGame = function(dt) {
-  const friendEnt = (typeof gameState !== "undefined" && gameState.entities)
+  const isCoop = window.coopState && window.coopState.active;
+  const isGuest = isCoop && window.coopState.role === "guest";
+  const friendEnt = (isCoop && typeof gameState !== "undefined" && gameState.entities)
     ? gameState.entities.find((e) => e.isCoopFriend)
     : null;
 
   _origUpdateGame(dt);
 
+  // フレンド（人間）の位置・向き・HP補間
   if (friendEnt && friendEnt.remoteState) {
     const r = friendEnt.remoteState;
     friendEnt.vx = r.vx || 0;
@@ -8907,6 +8984,32 @@ updateGame = function(dt) {
     }
     if (Math.hypot(friendEnt.vx, friendEnt.vy) > 5) {
       friendEnt.walkAnim += dt * 10;
+    }
+  }
+
+  // ゲスト側：味方Bot1体＋敵Bot3体の位置・向き・HPをホストと一致させる
+  if (isGuest && Array.isArray(window.coopState.remoteBots) && typeof gameState !== "undefined") {
+    for (const rb of window.coopState.remoteBots) {
+      const botEnt = gameState.entities.find((e) => e.id === rb.id);
+      if (!botEnt) continue;
+      botEnt.vx = rb.vx || 0;
+      botEnt.vy = rb.vy || 0;
+      botEnt.facingAngle = rb.angle ?? botEnt.facingAngle;
+      botEnt.hp = rb.hp ?? botEnt.hp;
+      botEnt.dead = !!rb.dead;
+      botEnt.gems = rb.gems ?? botEnt.gems;
+
+      const dist = Math.hypot((rb.x ?? botEnt.x) - botEnt.x, (rb.y ?? botEnt.y) - botEnt.y);
+      if (dist > 250) {
+        botEnt.x = rb.x;
+        botEnt.y = rb.y;
+      } else if (dist > 1) {
+        botEnt.x += (rb.x - botEnt.x) * 0.35;
+        botEnt.y += (rb.y - botEnt.y) * 0.35;
+      }
+      if (Math.hypot(botEnt.vx, botEnt.vy) > 5) {
+        botEnt.walkAnim += dt * 10;
+      }
     }
   }
 };
