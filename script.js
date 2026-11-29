@@ -1,6 +1,19 @@
 const { db, auth, doc, setDoc, getDoc, updateDoc, increment, collection, query, where, getDocs, arrayUnion, arrayRemove, onSnapshot } = window.firebaseExports || {};
 let currentUser = window.currentUser || null;
-let playerStats = window.playerStats || { username: "", trophies: 0, wins: 0, matches: 0 };async function saveMatchResult(isWin, trophyChange) {
+let playerStats = window.playerStats || { username: "", trophies: 0, wins: 0, matches: 0 };
+
+// index.html のログイン完了時に最新のユーザー情報を script.js 側へ同期する関数
+window.syncAuthState = function(user, stats) {
+  currentUser = user;
+  playerStats = stats;
+  window.currentUser = user;
+  window.playerStats = stats;
+  if (typeof initFriendRealtimeListener === "function") {
+    initFriendRealtimeListener();
+  }
+};
+
+async function saveMatchResult(isWin, trophyChange) {
   if (!currentUser) return;
 
   playerStats.trophies = Math.max(0, playerStats.trophies + trophyChange);
@@ -43,7 +56,7 @@ function getFriendStatusBadge(userData) {
   return { text: "🟢 オンライン", cls: "text-emerald-400 font-bold", online: true };
 }
 
-function initFriendRealtimeListener() {
+window.initFriendRealtimeListener = function initFriendRealtimeListener() {
   if (!currentUser) return;
   if (unsubscribeUserDoc) unsubscribeUserDoc();
   if (presenceTimer) clearInterval(presenceTimer);
@@ -57,6 +70,7 @@ function initFriendRealtimeListener() {
   unsubscribeUserDoc = onSnapshot(doc(db, "users", currentUser.uid), (snap) => {
     if (!snap.exists()) return;
     playerStats = snap.data();
+    window.playerStats = playerStats;
     if (typeof handleIncomingCoopInvite === "function") handleIncomingCoopInvite(playerStats);
     const friends = playerStats.friends || [];
     const requests = playerStats.friendRequests || [];
@@ -79,7 +93,7 @@ function initFriendRealtimeListener() {
       renderFriendsModal();
     }
   });
-}
+};
 
 async function sendFriendRequestByName(targetName) {
   const msgEl = document.getElementById("friendSearchMsg");
@@ -223,7 +237,7 @@ async function renderFriendsModal() {
     return;
   }
 
-friendsListEl.innerHTML = "";
+  friendsListEl.innerHTML = "";
   memberProfiles.forEach((m, idx) => {
     const rankIcon = idx === 0 ? "👑" : `#${idx + 1}`;
     const card = document.createElement("div");
@@ -259,7 +273,7 @@ friendsListEl.innerHTML = "";
         ${inviteBtnHtml}
       </div>
     `;
-friendsListEl.appendChild(card);
+    friendsListEl.appendChild(card);
   });
 }
 document.getElementById("openFriendsBtn")?.addEventListener("click", () => {
@@ -275,8 +289,7 @@ document.getElementById("friendSearchBtn")?.addEventListener("click", () => {
   sendFriendRequestByName(val);
 });
 document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
-  if (typeof renderFriendsList === "function") renderFriendsList();
-  if (typeof loadFriendsList === "function") loadFriendsList();
+  renderFriendsModal();
 });
 
         // ----------------------------------------------------------------------------
