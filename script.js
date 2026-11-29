@@ -8879,3 +8879,34 @@ function applyRemoteCoopPacket(data) {
     friendEntity.walkAnim += 0.25;
   }
 }
+// 協力プレイ中のフレンドキャラがBot AIに上書きされないように制御
+const _origUpdateGame = updateGame;
+updateGame = function(dt) {
+  const friendEnt = (typeof gameState !== "undefined" && gameState.entities)
+    ? gameState.entities.find((e) => e.isCoopFriend)
+    : null;
+
+  _origUpdateGame(dt);
+
+  if (friendEnt && friendEnt.remoteState) {
+    const r = friendEnt.remoteState;
+    friendEnt.vx = r.vx || 0;
+    friendEnt.vy = r.vy || 0;
+    friendEnt.facingAngle = r.angle ?? friendEnt.facingAngle;
+    friendEnt.hp = r.hp ?? friendEnt.hp;
+    friendEnt.dead = !!r.dead;
+    friendEnt.gems = r.gems ?? friendEnt.gems;
+
+    const dist = Math.hypot((r.x ?? friendEnt.x) - friendEnt.x, (r.y ?? friendEnt.y) - friendEnt.y);
+    if (dist > 250) {
+      friendEnt.x = r.x;
+      friendEnt.y = r.y;
+    } else if (dist > 1) {
+      friendEnt.x += (r.x - friendEnt.x) * 0.35;
+      friendEnt.y += (r.y - friendEnt.y) * 0.35;
+    }
+    if (Math.hypot(friendEnt.vx, friendEnt.vy) > 5) {
+      friendEnt.walkAnim += dt * 10;
+    }
+  }
+};
