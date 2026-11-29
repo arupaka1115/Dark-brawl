@@ -8927,14 +8927,79 @@ window.startCoopBattleSync = function startCoopBattleSync() {
   }, 75);
 };
 
-function spawnRemoteShotVisual(shooter, shot) {
-  if (typeof gameState === "undefined" || !Array.isArray(gameState.projectiles)) return;
+window.coopRemoteVisualShots = [];
 
+function spawnRemoteShotVisual(shooter, shot) {
   const angle = Math.atan2(shot.vy || 0, shot.vx || 1);
   if (shooter && shot.x && shot.y) {
     shooter.facingAngle = angle;
   }
 
+  window.coopRemoteVisualShots.push({
+    x: Number(shot.x) || 0,
+    y: Number(shot.y) || 0,
+    vx: Number(shot.vx) || 0,
+    vy: Number(shot.vy) || 0,
+    radius: Number(shot.radius) || 8,
+    life: Number(shot.life) || 0.75,
+    color: shot.color || "#38bdf8",
+    isSuper: !!shot.isSuper
+  });
+}
+
+// 味方の弾だけを安全に更新・描画する独立ループ（本体の描画を一切壊さない）
+(function installRemoteShotRenderer() {
+  if (window._coopShotRendererInstalled) return;
+  window._coopShotRendererInstalled = true;
+
+  let lastT = performance.now();
+  function renderRemoteShots(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    if (Array.isArray(window.coopRemoteVisualShots) && window.coopRemoteVisualShots.length > 0) {
+      const canvas = document.querySelector("canvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      const camX = (typeof gameState !== "undefined" && gameState.camera) ? gameState.camera.x : 0;
+      const camY = (typeof gameState !== "undefined" && gameState.camera) ? gameState.camera.y : 0;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const viewW = canvas ? canvas.width / dpr : window.innerWidth;
+      const viewH = canvas ? canvas.height / dpr : window.innerHeight;
+
+      for (let i = window.coopRemoteVisualShots.length - 1; i >= 0; i--) {
+        const s = window.coopRemoteVisualShots[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.life -= dt;
+        if (s.life <= 0) {
+          window.coopRemoteVisualShots.splice(i, 1);
+          continue;
+        }
+
+        if (ctx && typeof gameState !== "undefined" && gameState.status === "playing") {
+          const screenX = s.x - camX + viewW / 2;
+          const screenY = s.y - camY + viewH / 2;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(screenX, screenY, s.isSuper ? s.radius * 1.4 : s.radius, 0, Math.PI * 2);
+          ctx.fillStyle = s.color;
+          ctx.shadowColor = s.color;
+          ctx.shadowBlur = s.isSuper ? 16 : 8;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    requestAnimationFrame(renderRemoteShots);
+  }
+
+  requestAnimationFrame(renderRemoteShots);
+})();
   gameState.projectiles.push({
     _isRemoteClone: true,
     ownerId: shooter ? shooter.id : 2,
