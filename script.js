@@ -8827,8 +8827,37 @@ window.leaveCoopRoom = async function(notifyFirestore = true) {
 
 document.getElementById("leaveCoopRoomBtn")?.addEventListener("click", () => window.leaveCoopRoom(true));
 
+// 発射イベントをフックして相手に送るためのキュー
+window.coopPendingShots = [];
+(function hookShotFunctions() {
+  const tryHook = (fnName, isSuper) => {
+    if (typeof window[fnName] === "function" && !window[fnName]._coopHooked) {
+      const orig = window[fnName];
+      window[fnName] = function(shooter, ...args) {
+        if (window.coopState && window.coopState.active && shooter && (shooter.isPlayer || (window.coopState.role === "host" && !shooter.isCoopFriend))) {
+          window.coopPendingShots.push({
+            id: shooter.id,
+            x: Math.round(shooter.x),
+            y: Math.round(shooter.y),
+            angle: Number((shooter.facingAngle || 0).toFixed(2)),
+            super: isSuper,
+            t: Date.now()
+          });
+        }
+        return orig.apply(this, [shooter, ...args]);
+      };
+      window[fnName]._coopHooked = true;
+    }
+  };
+  // 代表的な発射関数名を自動フック
+  ["fireBasicAttack", "performBasicAttack", "shootProjectile", "attackPrimary"].forEach(n => tryHook(n, false));
+  ["fireSuperAttack", "performSuperAttack", "useSuper", "attackSuper"].forEach(n => tryHook(n, true));
+})();
+
 window.startCoopBattleSync = function startCoopBattleSync() {
   if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
+  window.coopState.lastPlayedShotTime = Date.now();
+
   window.coopState.syncTimer = setInterval(async () => {
     if (!window.coopState.active || !window.coopState.roomId || typeof gameState === "undefined" || gameState.status === "ended") return;
     const me = gameState.entities.find((e) => e.isPlayer);
@@ -8836,6 +8865,8 @@ window.startCoopBattleSync = function startCoopBattleSync() {
 
     const isHost = window.coopState.role === "host";
     const field = isHost ? "hostState" : "guestState";
+    const shotsToSend = window.coopPendingShots.splice(0, 10);
+
     const payload = {
       [field]: {
         x: Math.round(me.x),
@@ -8846,11 +8877,12 @@ window.startCoopBattleSync = function startCoopBattleSync() {
         hp: Math.round(me.hp),
         maxHp: Math.round(me.maxHp || 1000),
         dead: !!me.dead,
-        gems: me.gems || 0
+        gems: me.gems || 0,
+        shots: shotsToSend
       }
     };
 
-    // ホスト端末が全Bot（味方Bot1体＋敵Bot3体）とチームスコアの基準を送る
+    // ホスト端末が全Bot（味方Bot1体＋敵Bot3体）の座標とHPを完全支配して送信
     if (isHost) {
       payload.botsState = gameState.entities
         .filter((e) => !e.isPlayer && !e.isCoopFriend)
@@ -8880,8 +8912,45 @@ window.startCoopBattleSync = function startCoopBattleSync() {
     try {
       await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), payload);
     } catch (e) {}
-  }, 80);
+  }, 75);
 };
+
+function spawnRemoteShotVisual(shooter, shot) {
+  if (!shooter || typeof gameState === "undefined") return;
+  shooter.x = shot.x;
+  shooter.y = shot.y;
+  shooter.facingAngle = shot.angle;
+
+  // ゲーム内の攻撃関数があればそれを呼んで弾を生成
+  const fnList = shot.super
+    ? ["fireSuperAttack", "performSuperAttack", "useSuper", "attackSuper"]
+    : ["fireBasicAttack", "performBasicAttack", "shootProjectile", "attackPrimary"];
+  for (const fnName of fnList) {
+    if (typeof window[fnName] === "function") {
+      window[fnName](shooter);
+      return;
+    }
+  }
+
+  // 関数名がローカルスコープにある場合のフォールバック視覚弾
+  if (Array.isArray(gameState.projectiles)) {
+    const speed = shot.super ? 780 : 620;
+    gameState.projectiles.push({
+      ownerId: shooter.id,
+      team: shooter.team,
+      x: shot.x + Math.cos(shot.angle) * 28,
+      y: shot.y + Math.sin(shot.angle) * 28,
+      vx: Math.cos(shot.angle) * speed,
+      vy: Math.sin(shot.angle) * speed,
+      radius: shot.super ? 14 : 8,
+      damage: 0, // ダメージ判定は発射元端末で同期
+      life: 0.9,
+      maxLife: 0.9,
+      color: shooter.team === "blue" ? "#38bdf8" : "#fb7185",
+      isSuper: !!shot.super
+    });
+  }
+}
 
 function applyRemoteCoopPacket(data) {
   if (typeof gameState === "undefined") return;
@@ -8892,47 +8961,23 @@ function applyRemoteCoopPacket(data) {
     const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
     if (friendEntity) {
       friendEntity.remoteState = remote;
-      friendEntity.hp = remote.hp;
-      friendEntity.dead = remote.dead;
-      friendEntity.gems = remote.gems;
-      friendEntity.facingAngle = remote.angle;
-      friendEntity.vx = remote.vx;
-      friendEntity.vy = remote.vy;
-
-      if (Math.hypot(remote.x - friendEntity.x, remote.y - friendEntity.y) > 250) {
-        friendEntity.x = remote.x;
-        friendEntity.y = remote.y;
-      } else {
-        friendEntity.x += (remote.x - friendEntity.x) * 0.55;
-        friendEntity.y += (remote.y - friendEntity.y) * 0.55;
-      }
-      if (Math.hypot(remote.vx, remote.vy) > 5) {
-        friendEntity.walkAnim += 0.25;
+      // 相手が撃った弾を自分の画面にも生成
+      if (Array.isArray(remote.shots)) {
+        for (const s of remote.shots) {
+          if (s.t > (window.coopState.lastPlayedShotTime || 0)) {
+            window.coopState.lastPlayedShotTime = s.t;
+            const shooter = gameState.entities.find((e) => e.id === s.id) || friendEntity;
+            spawnRemoteShotVisual(shooter, s);
+          }
+        }
       }
     }
   }
 
-  // ゲスト側はホストから送られた全Botとスコアの最新状態を保存
+  // ゲスト側はホストから届いた全Bot（敵3体＋味方Bot1体）の座標を保存
   if (!isHost) {
     if (Array.isArray(data.botsState)) {
       window.coopState.remoteBots = data.botsState;
-      for (const rb of data.botsState) {
-        const botEnt = gameState.entities.find((e) => e.id === rb.id);
-        if (!botEnt) continue;
-        botEnt.hp = rb.hp;
-        botEnt.dead = rb.dead;
-        botEnt.gems = rb.gems;
-        botEnt.facingAngle = rb.angle;
-        botEnt.vx = rb.vx;
-        botEnt.vy = rb.vy;
-        if (Math.hypot(rb.x - botEnt.x, rb.y - botEnt.y) > 250) {
-          botEnt.x = rb.x;
-          botEnt.y = rb.y;
-        } else {
-          botEnt.x += (rb.x - botEnt.x) * 0.55;
-          botEnt.y += (rb.y - botEnt.y) * 0.55;
-        }
-      }
     }
     if (data.matchScore) {
       gameState.blueGems = data.matchScore.blueGems;
@@ -8953,7 +8998,7 @@ function applyRemoteCoopPacket(data) {
   }
 }
 
-// 毎フレームの描画直前にフレンド＆全Botの位置・HPを同期データで滑らかに上書き
+// 毎フレームの更新直後に、ゲスト側のBotをホスト座標へ強制一致させる（AIの勝手な移動を完全に無効化）
 const _origUpdateGame = updateGame;
 updateGame = function(dt) {
   const isCoop = window.coopState && window.coopState.active;
@@ -8962,9 +9007,19 @@ updateGame = function(dt) {
     ? gameState.entities.find((e) => e.isCoopFriend)
     : null;
 
+  // ゲスト側はローカルでBotが勝手に攻撃・発射しないようにAIタイマーを抑制
+  if (isGuest && typeof gameState !== "undefined" && Array.isArray(gameState.entities)) {
+    for (const ent of gameState.entities) {
+      if (!ent.isPlayer && !ent.isCoopFriend) {
+        ent.aiTimer = 999;
+        ent.attackCooldown = 999;
+      }
+    }
+  }
+
   _origUpdateGame(dt);
 
-  // フレンド（人間）の位置・向き・HP補間
+  // フレンド（人間）の座標・向き・HPを同期
   if (friendEnt && friendEnt.remoteState) {
     const r = friendEnt.remoteState;
     friendEnt.vx = r.vx || 0;
@@ -8975,19 +9030,19 @@ updateGame = function(dt) {
     friendEnt.gems = r.gems ?? friendEnt.gems;
 
     const dist = Math.hypot((r.x ?? friendEnt.x) - friendEnt.x, (r.y ?? friendEnt.y) - friendEnt.y);
-    if (dist > 250) {
+    if (dist > 180) {
       friendEnt.x = r.x;
       friendEnt.y = r.y;
-    } else if (dist > 1) {
-      friendEnt.x += (r.x - friendEnt.x) * 0.35;
-      friendEnt.y += (r.y - friendEnt.y) * 0.35;
+    } else {
+      friendEnt.x += (r.x - friendEnt.x) * 0.65;
+      friendEnt.y += (r.y - friendEnt.y) * 0.65;
     }
     if (Math.hypot(friendEnt.vx, friendEnt.vy) > 5) {
       friendEnt.walkAnim += dt * 10;
     }
   }
 
-  // ゲスト側：味方Bot1体＋敵Bot3体の位置・向き・HPをホストと一致させる
+  // ゲスト側：敵3体＋味方Bot1体をホストの座標・HPへ強く吸着（ズレをゼロにする）
   if (isGuest && Array.isArray(window.coopState.remoteBots) && typeof gameState !== "undefined") {
     for (const rb of window.coopState.remoteBots) {
       const botEnt = gameState.entities.find((e) => e.id === rb.id);
@@ -9000,12 +9055,12 @@ updateGame = function(dt) {
       botEnt.gems = rb.gems ?? botEnt.gems;
 
       const dist = Math.hypot((rb.x ?? botEnt.x) - botEnt.x, (rb.y ?? botEnt.y) - botEnt.y);
-      if (dist > 250) {
+      if (dist > 120) {
         botEnt.x = rb.x;
         botEnt.y = rb.y;
-      } else if (dist > 1) {
-        botEnt.x += (rb.x - botEnt.x) * 0.35;
-        botEnt.y += (rb.y - botEnt.y) * 0.35;
+      } else {
+        botEnt.x += (rb.x - botEnt.x) * 0.8;
+        botEnt.y += (rb.y - botEnt.y) * 0.8;
       }
       if (Math.hypot(botEnt.vx, botEnt.vy) > 5) {
         botEnt.walkAnim += dt * 10;
