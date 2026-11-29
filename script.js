@@ -8828,6 +8828,7 @@ window.leaveCoopRoom = async function(notifyFirestore = true) {
 document.getElementById("leaveCoopRoomBtn")?.addEventListener("click", () => window.leaveCoopRoom(true));
 
 window.coopPendingShots = [];
+window.coopRemoteVisualShots = [];
 
 // gameState.projectiles.push を自動フックして全キャラの通常攻撃・ウルトを同期
 (function hookProjectilePush() {
@@ -8851,9 +8852,7 @@ window.coopPendingShots = [];
                   radius: p.radius || 8,
                   color: p.color || "#38bdf8",
                   life: Number((p.life || 0.8).toFixed(2)),
-                  maxLife: Number((p.maxLife || p.life || 0.8).toFixed(2)),
                   isSuper: !!(p.isSuper || p.super),
-                  shape: p.shape || "circle",
                   t: Date.now() + Math.random()
                 });
               }
@@ -8927,8 +8926,6 @@ window.startCoopBattleSync = function startCoopBattleSync() {
   }, 75);
 };
 
-window.coopRemoteVisualShots = [];
-
 function spawnRemoteShotVisual(shooter, shot) {
   const angle = Math.atan2(shot.vy || 0, shot.vx || 1);
   if (shooter && shot.x && shot.y) {
@@ -8945,6 +8942,49 @@ function spawnRemoteShotVisual(shooter, shot) {
     color: shot.color || "#38bdf8",
     isSuper: !!shot.isSuper
   });
+}
+
+function applyRemoteCoopPacket(data) {
+  if (typeof gameState === "undefined") return;
+  const isHost = window.coopState.role === "host";
+  const remote = isHost ? data.guestState : data.hostState;
+
+  if (remote) {
+    const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
+    if (friendEntity) {
+      friendEntity.remoteState = remote;
+      if (Array.isArray(remote.shots)) {
+        for (const s of remote.shots) {
+          if (s.t > (window.coopState.lastPlayedShotTime || 0)) {
+            window.coopState.lastPlayedShotTime = s.t;
+            spawnRemoteShotVisual(friendEntity, s);
+          }
+        }
+      }
+    }
+  }
+
+  if (!isHost) {
+    if (Array.isArray(data.botsState)) {
+      window.coopState.remoteBots = data.botsState;
+    }
+    if (data.matchScore) {
+      gameState.blueGems = data.matchScore.blueGems;
+      gameState.redGems = data.matchScore.redGems;
+      if (gameState.soccer) {
+        gameState.soccer.blueGoals = data.matchScore.blueGoals;
+        gameState.soccer.redGoals = data.matchScore.redGoals;
+      }
+      if (gameState.knockout) {
+        gameState.knockout.blueRounds = data.matchScore.blueRounds;
+        gameState.knockout.redRounds = data.matchScore.redRounds;
+      }
+      if (gameState.dangerZone) {
+        gameState.dangerZone.blueProgress = data.matchScore.blueZone;
+        gameState.dangerZone.redProgress = data.matchScore.redZone;
+      }
+    }
+  }
 }
 
 // 味方の弾だけを安全に更新・描画する独立ループ（本体の描画を一切壊さない）
@@ -9000,95 +9040,6 @@ function spawnRemoteShotVisual(shooter, shot) {
 
   requestAnimationFrame(renderRemoteShots);
 })();
-  gameState.projectiles.push({
-    _isRemoteClone: true,
-    ownerId: shooter ? shooter.id : 2,
-    owner: shooter || null,
-    role: shooter ? shooter.role : "blaze",
-    team: "blue",
-    x: Number(shot.x) || 0,
-    y: Number(shot.y) || 0,
-    startX: Number(shot.x) || 0,
-    startY: Number(shot.y) || 0,
-    vx: Number(shot.vx) || 0,
-    vy: Number(shot.vy) || 0,
-    angle: angle,
-    rotation: angle,
-    radius: Number(shot.radius) || 8,
-    damage: 0,
-    pierce: false,
-    hitIds: [],
-    trail: [],
-    life: Number(shot.life) || 0.7,
-    maxLife: Number(shot.maxLife) || 0.7,
-    color: shot.color || "#38bdf8",
-    isSuper: !!shot.isSuper,
-    super: !!shot.isSuper,
-    shape: "circle",
-    type: "normal"
-  });
-}
-
-  gameState.projectiles.push({
-    _isRemoteClone: true,
-    ownerId: shooter ? shooter.id : 2,
-    team: "blue",
-    x: shot.x,
-    y: shot.y,
-    vx: shot.vx,
-    vy: shot.vy,
-    radius: shot.radius || 8,
-    damage: 0,
-    life: shot.life || 0.8,
-    maxLife: shot.maxLife || 0.8,
-    color: shot.color || "#38bdf8",
-    isSuper: !!shot.isSuper,
-    shape: shot.shape || "circle"
-  });
-}
-
-function applyRemoteCoopPacket(data) {
-  if (typeof gameState === "undefined") return;
-  const isHost = window.coopState.role === "host";
-  const remote = isHost ? data.guestState : data.hostState;
-
-  if (remote) {
-    const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
-    if (friendEntity) {
-      friendEntity.remoteState = remote;
-      if (Array.isArray(remote.shots)) {
-        for (const s of remote.shots) {
-          if (s.t > (window.coopState.lastPlayedShotTime || 0)) {
-            window.coopState.lastPlayedShotTime = s.t;
-            spawnRemoteShotVisual(friendEntity, s);
-          }
-        }
-      }
-    }
-  }
-
-  if (!isHost) {
-    if (Array.isArray(data.botsState)) {
-      window.coopState.remoteBots = data.botsState;
-    }
-    if (data.matchScore) {
-      gameState.blueGems = data.matchScore.blueGems;
-      gameState.redGems = data.matchScore.redGems;
-      if (gameState.soccer) {
-        gameState.soccer.blueGoals = data.matchScore.blueGoals;
-        gameState.soccer.redGoals = data.matchScore.redGoals;
-      }
-      if (gameState.knockout) {
-        gameState.knockout.blueRounds = data.matchScore.blueRounds;
-        gameState.knockout.redRounds = data.matchScore.redRounds;
-      }
-      if (gameState.dangerZone) {
-        gameState.dangerZone.blueProgress = data.matchScore.blueZone;
-        gameState.dangerZone.redProgress = data.matchScore.redZone;
-      }
-    }
-  }
-}
 
 // 毎フレームの描画（requestAnimationFrame）のタイミングで同期・AI制御を安全に実行
 (function installCoopFrameSync() {
@@ -9102,7 +9053,6 @@ function applyRemoteCoopPacket(data) {
     if (isCoop && typeof gameState !== "undefined" && Array.isArray(gameState.entities)) {
       const friendEnt = gameState.entities.find((e) => e.isCoopFriend);
 
-      // ホスト・ゲスト双方：フレンド（人間）がローカルAIで勝手に攻撃・ウルトを撃たないように抑制
       if (friendEnt) {
         friendEnt.aiTimer = 999;
         friendEnt.attackCooldown = 999;
@@ -9130,7 +9080,6 @@ function applyRemoteCoopPacket(data) {
         }
       }
 
-      // ゲスト側：味方Bot1体＋敵Bot3体もローカルAIで勝手に攻撃・発射しないように抑制＆ホスト座標へ同期
       if (isGuest) {
         for (const ent of gameState.entities) {
           if (!ent.isPlayer && !ent.isCoopFriend) {
