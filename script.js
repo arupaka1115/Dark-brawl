@@ -9371,3 +9371,19 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(renderLobbyTeammate);
 })();
+// チーム参加中は全画面の黒い背景やフレンド画面を強制的に消してホーム画面を見せる
+setInterval(() => {
+  if (window.coopState && window.coopState.active && (typeof gameState === "undefined" || gameState.status !== "playing")) {
+    // フレンド一覧モーダルが開いていたら閉じる
+    const friendsModal = document.getElementById("friendsModal");
+    if (friendsModal) friendsModal.classList.add("hidden");
+
+    // ルームモーダルの「全画面覆い（inset-0 bg-slate-950/90）」クラスを強制解除して上部バーにする
+    const roomModal = document.getElementById("coopRoomModal");
+    if (roomModal) {
+      roomModal.classList.remove("inset-0", "bg-slate-950/90", "backdrop-blur-md", "items-center", "justify-center", "p-3", "sm:p-6");
+      roomModal.classList.add("inset-x-0", "top-14", "pointer-events-none");
+      roomModal.style.background = "transparent";
+    }
+  }
+}, 200);
