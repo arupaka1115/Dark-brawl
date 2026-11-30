@@ -8956,4 +8956,96 @@ function spawnRemoteShotVisual(shooter, shot) {
     x: startX,
     y: startY,
     startX: Number(shot.startX) || startX,
-    startY:
+    startY:Number(shot.startY) || startY,
+    vx: vx,
+    vy: vy,
+    angle: shot.angle !== undefined ? shot.angle : angle,
+    rotation: shot.rotation !== undefined ? shot.rotation : angle,
+    life: remainLife,
+    maxLife: Number(shot.maxLife) || baseLife,
+    damage: 0,
+    hitIds: [],
+    trail: [],
+    particles: []
+  });
+
+  gameState.projectiles.push(clonedShot);
+}
+
+// 4. 連番 seq で管理し、1発も落とさず復元
+function applyRemoteCoopPacket(data) {
+  if (typeof gameState === "undefined") return;
+  const isHost = window.coopState.role === "host";
+  const remote = isHost ? data.guestState : data.hostState;
+
+  if (remote) {
+    const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
+    if (friendEntity) {
+      friendEntity.remoteState = remote;
+      if (Array.isArray(remote.shots)) {
+        for (const s of remote.shots) {
+          if (s.seq === 1 && (window.coopState.lastRemoteShotSeq || 0) > 10) {
+            window.coopState.lastRemoteShotSeq = 0;
+          }
+          if (s.seq > (window.coopState.lastRemoteShotSeq || 0)) {
+            window.coopState.lastRemoteShotSeq = s.seq;
+            spawnRemoteShotVisual(friendEntity, s);
+          }
+        }
+      }
+    }
+  }
+
+  if (!isHost) {
+    if (Array.isArray(data.botsState)) {
+      window.coopState.remoteBots = data.botsState;
+    }
+    if (data.matchScore) {
+      gameState.blueGems = data.matchScore.blueGems;
+      gameState.redGems = data.matchScore.redGems;
+      if (gameState.soccer) {
+        gameState.soccer.blueGoals = data.matchScore.blueGoals;
+        gameState.soccer.redGoals = data.matchScore.redGoals;
+      }
+      if (gameState.knockout) {
+        gameState.knockout.blueRounds = data.matchScore.blueRounds;
+        gameState.knockout.redRounds = data.matchScore.redRounds;
+      }
+      if (gameState.dangerZone) {
+        gameState.dangerZone.blueProgress = data.matchScore.blueZone;
+        gameState.dangerZone.redProgress = data.matchScore.redZone;
+      }
+    }
+  }
+}
+
+// 5. 毎フレームの描画のタイミングで同期・AI制御を安全に実行
+(function installCoopFrameSync() {
+  if (window._coopRafInstalled) return;
+  window._coopRafInstalled = true;
+
+  function syncCoopFrame() {
+    const isCoop = window.coopState && window.coopState.active;
+    const isGuest = isCoop && window.coopState.role === "guest";
+
+    if (isCoop && typeof gameState !== "undefined" && Array.isArray(gameState.entities)) {
+      const friendEnt = gameState.entities.find((e) => e.isCoopFriend);
+
+      if (friendEnt) {
+        friendEnt.aiTimer = 999;
+        friendEnt.attackCooldown = 999;
+        friendEnt.superCooldown = 999;
+        friendEnt.botShootTimer = 999;
+        friendEnt.shootTimer = 999;
+
+        if (friendEnt.remoteState) {
+          const r = friendEnt.remoteState;
+          friendEnt.vx = r.vx || 0;
+          friendEnt.vy = r.vy || 0;
+          friendEnt.facingAngle = r.angle ?? friendEnt.facingAngle;
+          friendEnt.hp = r.hp ?? friendEnt.hp;
+          friendEnt.dead = !!r.dead;
+          friendEnt.gems = r.gems ?? friendEnt.gems;
+
+          const dist = Math.hypot((r.x ?? friendEnt.x) - friendEnt.x, (r.y ?? friendEnt.y) - friendEnt.y);
+          if (dist > 180
