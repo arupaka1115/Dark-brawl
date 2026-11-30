@@ -9048,4 +9048,53 @@ function applyRemoteCoopPacket(data) {
           friendEnt.gems = r.gems ?? friendEnt.gems;
 
           const dist = Math.hypot((r.x ?? friendEnt.x) - friendEnt.x, (r.y ?? friendEnt.y) - friendEnt.y);
-          if (dist > 180
+          if (dist > 180) {
+            friendEnt.x = r.x;
+            friendEnt.y = r.y;
+          } else {
+            friendEnt.x += (r.x - friendEnt.x) * 0.65;
+            friendEnt.y += (r.y - friendEnt.y) * 0.65;
+          }
+        }
+      }
+
+      if (isGuest) {
+        for (const ent of gameState.entities) {
+          if (!ent.isPlayer && !ent.isCoopFriend) {
+            ent.aiTimer = 999;
+            ent.attackCooldown = 999;
+            ent.superCooldown = 999;
+            ent.botShootTimer = 999;
+            ent.shootTimer = 999;
+          }
+        }
+
+        if (Array.isArray(window.coopState.remoteBots)) {
+          for (const rb of window.coopState.remoteBots) {
+            const botEnt = gameState.entities.find((e) => e.id === rb.id);
+            if (!botEnt) continue;
+            botEnt.vx = rb.vx || 0;
+            botEnt.vy = rb.vy || 0;
+            botEnt.facingAngle = rb.angle ?? botEnt.facingAngle;
+            botEnt.hp = rb.hp ?? botEnt.hp;
+            botEnt.dead = !!rb.dead;
+            botEnt.gems = rb.gems ?? botEnt.gems;
+
+            const dist = Math.hypot((rb.x ?? botEnt.x) - botEnt.x, (rb.y ?? botEnt.y) - botEnt.y);
+            if (dist > 120) {
+              botEnt.x = rb.x;
+              botEnt.y = rb.y;
+            } else {
+              botEnt.x += (rb.x - botEnt.x) * 0.8;
+              botEnt.y += (rb.y - botEnt.y) * 0.8;
+            }
+          }
+        }
+      }
+    }
+
+    requestAnimationFrame(syncCoopFrame);
+  }
+
+  requestAnimationFrame(syncCoopFrame);
+})();
