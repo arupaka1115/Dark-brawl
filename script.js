@@ -8825,13 +8825,10 @@ window.leaveCoopRoom = async function(notifyFirestore = true) {
   }
 };
 
-document.getElementById("leaveCoopRoomBtn")?.addEventListener("click", () => window.leaveCoopRoom(true));
-
 window.coopPendingShots = [];
-window.coopRemoteVisualShots = [];
 window._coopShotSeq = 0;
 
-// 1. 自分が撃ったすべての弾（単発・3way・ウルト）を漏れなく連番ID付きでキャッチ
+// 1. 自分が撃った本物の弾データ（色・形状・キャラ種別・角度・特殊フラグすべて）を丸ごとコピーして送信キューへ
 (function hookProjectilePush() {
   setInterval(() => {
     if (typeof gameState !== "undefined" && Array.isArray(gameState.projectiles) && !gameState.projectiles._coopHooked) {
@@ -8848,17 +8845,20 @@ window._coopShotSeq = 0;
 
             if (isOwnerMatch || isNearMe) {
               window._coopShotSeq = (window._coopShotSeq || 0) + 1;
-              window.coopPendingShots.push({
-                seq: window._coopShotSeq,
-                x: Math.round(p.x || me.x),
-                y: Math.round(p.y || me.y),
-                vx: Math.round(p.vx || 0),
-                vy: Math.round(p.vy || 0),
-                radius: p.radius || 8,
-                color: p.color || "#38bdf8",
-                life: Number((p.life || 0.8).toFixed(2)),
-                isSuper: !!(p.isSuper || p.super)
-              });
+              const rawProps = {};
+              for (const key of Object.keys(p)) {
+                const val = p[key];
+                if (typeof val === "number" || typeof val === "string" || typeof val === "boolean") {
+                  rawProps[key] = val;
+                }
+              }
+              rawProps.seq = window._coopShotSeq;
+              rawProps.x = Math.round(p.x || me.x);
+              rawProps.y = Math.round(p.y || me.y);
+              rawProps.vx = Math.round(p.vx || 0);
+              rawProps.vy = Math.round(p.vy || 0);
+              rawProps.role = p.role || me.role || "blaze";
+              window.coopPendingShots.push(rawProps);
             }
           }
         }
@@ -8869,7 +8869,7 @@ window._coopShotSeq = 0;
   }, 200);
 })();
 
-// 2. ホスト・ゲスト双方が自分の弾キュー（最大25発まで同時送信）を確実に送信
+// 2. ホスト・ゲスト双方が自分の弾キューを送信
 window.startCoopBattleSync = function startCoopBattleSync() {
   if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
   window.coopState.lastRemoteShotSeq = 0;
@@ -8930,8 +8930,10 @@ window.startCoopBattleSync = function startCoopBattleSync() {
   }, 65);
 };
 
-// 3. 通信ラグ分だけ弾の初期位置を前進させ、両画面の弾位置を一致させる
+// 3. 受信した本物の弾プロパティを復元し、ゲーム本体の projectiles に流し込んでキャラ専用デザインを描画
 function spawnRemoteShotVisual(shooter, shot) {
+  if (typeof gameState === "undefined" || !Array.isArray(gameState.projectiles)) return;
+
   const vx = Number(shot.vx) || 0;
   const vy = Number(shot.vy) || 0;
   const angle = Math.atan2(vy, vx || 1);
@@ -8942,197 +8944,16 @@ function spawnRemoteShotVisual(shooter, shot) {
   const lagComp = 0.08;
   const startX = (Number(shot.x) || 0) + vx * lagComp;
   const startY = (Number(shot.y) || 0) + vy * lagComp;
-  const remainLife = Math.max(0.1, (Number(shot.life) || 0.75) - lagComp);
+  const baseLife = Number(shot.life) || 0.75;
+  const remainLife = Math.max(0.1, baseLife - lagComp);
 
-  window.coopRemoteVisualShots.push({
+  const clonedShot = Object.assign({}, shot, {
+    _isRemoteClone: true,
+    ownerId: shooter ? shooter.id : 2,
+    owner: shooter || null,
+    role: shot.role || (shooter ? shooter.role : "blaze"),
+    team: "blue",
     x: startX,
     y: startY,
-    vx: vx,
-    vy: vy,
-    radius: Number(shot.radius) || 8,
-    life: remainLife,
-    color: shot.color || "#38bdf8",
-    isSuper: !!shot.isSuper
-  });
-}
-
-// 4. 連番 seq で管理し、3way弾や連射弾も1発も落とさずすべて表示
-function applyRemoteCoopPacket(data) {
-  if (typeof gameState === "undefined") return;
-  const isHost = window.coopState.role === "host";
-  const remote = isHost ? data.guestState : data.hostState;
-
-  if (remote) {
-    const friendEntity = gameState.entities.find((e) => e.isCoopFriend);
-    if (friendEntity) {
-      friendEntity.remoteState = remote;
-      if (Array.isArray(remote.shots)) {
-        for (const s of remote.shots) {
-          if (s.seq === 1 && (window.coopState.lastRemoteShotSeq || 0) > 10) {
-            window.coopState.lastRemoteShotSeq = 0;
-          }
-          if (s.seq > (window.coopState.lastRemoteShotSeq || 0)) {
-            window.coopState.lastRemoteShotSeq = s.seq;
-            spawnRemoteShotVisual(friendEntity, s);
-          }
-        }
-      }
-    }
-  }
-
-  if (!isHost) {
-    if (Array.isArray(data.botsState)) {
-      window.coopState.remoteBots = data.botsState;
-    }
-    if (data.matchScore) {
-      gameState.blueGems = data.matchScore.blueGems;
-      gameState.redGems = data.matchScore.redGems;
-      if (gameState.soccer) {
-        gameState.soccer.blueGoals = data.matchScore.blueGoals;
-        gameState.soccer.redGoals = data.matchScore.redGoals;
-      }
-      if (gameState.knockout) {
-        gameState.knockout.blueRounds = data.matchScore.blueRounds;
-        gameState.knockout.redRounds = data.matchScore.redRounds;
-      }
-      if (gameState.dangerZone) {
-        gameState.dangerZone.blueProgress = data.matchScore.blueZone;
-        gameState.dangerZone.redProgress = data.matchScore.redZone;
-      }
-    }
-  }
-}
-
-// 5. 味方の弾だけを安全に更新・描画する独立ループ
-(function installRemoteShotRenderer() {
-  if (window._coopShotRendererInstalled) return;
-  window._coopShotRendererInstalled = true;
-
-  let lastT = performance.now();
-  function renderRemoteShots(now) {
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now;
-
-    if (Array.isArray(window.coopRemoteVisualShots) && window.coopRemoteVisualShots.length > 0) {
-      const canvas = document.querySelector("canvas");
-      const ctx = canvas ? canvas.getContext("2d") : null;
-      const camX = (typeof gameState !== "undefined" && gameState.camera) ? gameState.camera.x : 0;
-      const camY = (typeof gameState !== "undefined" && gameState.camera) ? gameState.camera.y : 0;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const viewW = canvas ? canvas.width / dpr : window.innerWidth;
-      const viewH = canvas ? canvas.height / dpr : window.innerHeight;
-
-      for (let i = window.coopRemoteVisualShots.length - 1; i >= 0; i--) {
-        const s = window.coopRemoteVisualShots[i];
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
-        s.life -= dt;
-        if (s.life <= 0) {
-          window.coopRemoteVisualShots.splice(i, 1);
-          continue;
-        }
-
-        if (ctx && typeof gameState !== "undefined" && gameState.status === "playing") {
-          const screenX = s.x - camX + viewW / 2;
-          const screenY = s.y - camY + viewH / 2;
-
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(screenX, screenY, s.isSuper ? s.radius * 1.4 : s.radius, 0, Math.PI * 2);
-          ctx.fillStyle = s.color;
-          ctx.shadowColor = s.color;
-          ctx.shadowBlur = s.isSuper ? 16 : 8;
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = "#ffffff";
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    }
-
-    requestAnimationFrame(renderRemoteShots);
-  }
-
-  requestAnimationFrame(renderRemoteShots);
-})();
-
-// 6. 毎フレームの描画のタイミングで同期・AI制御を安全に実行
-(function installCoopFrameSync() {
-  if (window._coopRafInstalled) return;
-  window._coopRafInstalled = true;
-
-  function syncCoopFrame() {
-    const isCoop = window.coopState && window.coopState.active;
-    const isGuest = isCoop && window.coopState.role === "guest";
-
-    if (isCoop && typeof gameState !== "undefined" && Array.isArray(gameState.entities)) {
-      const friendEnt = gameState.entities.find((e) => e.isCoopFriend);
-
-      if (friendEnt) {
-        friendEnt.aiTimer = 999;
-        friendEnt.attackCooldown = 999;
-        friendEnt.superCooldown = 999;
-        friendEnt.botShootTimer = 999;
-        friendEnt.shootTimer = 999;
-
-        if (friendEnt.remoteState) {
-          const r = friendEnt.remoteState;
-          friendEnt.vx = r.vx || 0;
-          friendEnt.vy = r.vy || 0;
-          friendEnt.facingAngle = r.angle ?? friendEnt.facingAngle;
-          friendEnt.hp = r.hp ?? friendEnt.hp;
-          friendEnt.dead = !!r.dead;
-          friendEnt.gems = r.gems ?? friendEnt.gems;
-
-          const dist = Math.hypot((r.x ?? friendEnt.x) - friendEnt.x, (r.y ?? friendEnt.y) - friendEnt.y);
-          if (dist > 180) {
-            friendEnt.x = r.x;
-            friendEnt.y = r.y;
-          } else {
-            friendEnt.x += (r.x - friendEnt.x) * 0.65;
-            friendEnt.y += (r.y - friendEnt.y) * 0.65;
-          }
-        }
-      }
-
-      if (isGuest) {
-        for (const ent of gameState.entities) {
-          if (!ent.isPlayer && !ent.isCoopFriend) {
-            ent.aiTimer = 999;
-            ent.attackCooldown = 999;
-            ent.superCooldown = 999;
-            ent.botShootTimer = 999;
-            ent.shootTimer = 999;
-          }
-        }
-
-        if (Array.isArray(window.coopState.remoteBots)) {
-          for (const rb of window.coopState.remoteBots) {
-            const botEnt = gameState.entities.find((e) => e.id === rb.id);
-            if (!botEnt) continue;
-            botEnt.vx = rb.vx || 0;
-            botEnt.vy = rb.vy || 0;
-            botEnt.facingAngle = rb.angle ?? botEnt.facingAngle;
-            botEnt.hp = rb.hp ?? botEnt.hp;
-            botEnt.dead = !!rb.dead;
-            botEnt.gems = rb.gems ?? botEnt.gems;
-
-            const dist = Math.hypot((rb.x ?? botEnt.x) - botEnt.x, (rb.y ?? botEnt.y) - botEnt.y);
-            if (dist > 120) {
-              botEnt.x = rb.x;
-              botEnt.y = rb.y;
-            } else {
-              botEnt.x += (rb.x - botEnt.x) * 0.8;
-              botEnt.y += (rb.y - botEnt.y) * 0.8;
-            }
-          }
-        }
-      }
-    }
-
-    requestAnimationFrame(syncCoopFrame);
-  }
-
-  requestAnimationFrame(syncCoopFrame);
-})();
+    startX: Number(shot.startX) || startX,
+    startY:
