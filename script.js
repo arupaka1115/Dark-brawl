@@ -9268,3 +9268,106 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(renderLobbyTeammate);
 })();
+// 7. ホーム画面（ロビー）で自分の隣に味方キャラを並べてくるくる回転させる
+(function installLobbyTeammatePreview() {
+  if (window._coopLobbyPreviewInstalled) return;
+  window._coopLobbyPreviewInstalled = true;
+
+  let spinAngle = 0;
+  let lastFrame = performance.now();
+
+  function renderLobbyTeammate(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    spinAngle += dt * 2.0;
+
+    const isCoopLobby = window.coopState &&
+                        window.coopState.active &&
+                        (typeof gameState === "undefined" || gameState.status !== "playing");
+
+    if (isCoopLobby) {
+      const isHost = window.coopState.role === "host";
+      const mateInfo = isHost ? window.coopState.guestInfo : window.coopState.hostInfo;
+      const mateRole = (mateInfo && mateInfo.role) || window.coopState.friendRole || "saital";
+      const mateName = (mateInfo && mateInfo.name) || window.coopState.friendName || "ALLY";
+
+      const canvas = document.querySelector("canvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+
+      if (ctx) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.width / dpr;
+        const h = canvas.height / dpr;
+
+        // 自分のキャラ（画面中央）の右隣に配置
+        const mateX = w * 0.5 + 110;
+        const mateY = h * 0.48;
+
+        ctx.save();
+
+        // 足元の水色チームリング
+        ctx.beginPath();
+        ctx.ellipse(mateX, mateY + 34, 32, 12, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#38bdf8";
+        ctx.stroke();
+
+        // 頭上のプレイヤー名＆キャラ名
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillText(mateName, mateX, mateY - 54);
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText(String(mateRole).toUpperCase(), mateX, mateY - 38);
+
+        // 味方キャラ本体をくるくる回転させて描画
+        ctx.translate(mateX, mateY);
+        if (typeof drawCharacter === "function") {
+          drawCharacter(ctx, {
+            role: mateRole,
+            x: 0,
+            y: 0,
+            facingAngle: spinAngle,
+            radius: 26,
+            team: "blue",
+            isLobbyPreview: true
+          });
+        } else if (typeof drawBrawler === "function") {
+          drawBrawler(ctx, mateRole, 0, 0, 26, spinAngle, "blue");
+        } else {
+          const roleColors = {
+            blaze: "#f97316",
+            saital: "#a855f7",
+            viper: "#22c55e",
+            frost: "#38bdf8",
+            titan: "#eab308"
+          };
+          const bodyColor = roleColors[mateRole] || "#38bdf8";
+
+          ctx.rotate(spinAngle);
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.fillStyle = bodyColor;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(6, -10, 12, 20);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(18, -5, 14, 10);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    requestAnimationFrame(renderLobbyTeammate);
+  }
+
+  requestAnimationFrame(renderLobbyTeammate);
+})();
