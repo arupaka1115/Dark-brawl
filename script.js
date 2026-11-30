@@ -8869,7 +8869,7 @@ window._coopShotSeq = 0;
   }, 200);
 })();
 
-// 2. ホスト・ゲスト双方が自分の弾キューを送信
+// 2. ホスト・ゲスト双方が自分の弾キュー＋ホストからはBot・スコア・サッカーボールを送信
 window.startCoopBattleSync = function startCoopBattleSync() {
   if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
   window.coopState.lastRemoteShotSeq = 0;
@@ -8912,6 +8912,8 @@ window.startCoopBattleSync = function startCoopBattleSync() {
           dead: !!b.dead,
           gems: b.gems || 0
         }));
+
+      const rawBall = gameState.soccer?.ball || gameState.ball || null;
       payload.matchScore = {
         blueGems: gameState.blueGems || 0,
         redGems: gameState.redGems || 0,
@@ -8920,7 +8922,15 @@ window.startCoopBattleSync = function startCoopBattleSync() {
         blueRounds: gameState.knockout?.blueRounds || 0,
         redRounds: gameState.knockout?.redRounds || 0,
         blueZone: Math.round(gameState.dangerZone?.blueProgress || 0),
-        redZone: Math.round(gameState.dangerZone?.redProgress || 0)
+        redZone: Math.round(gameState.dangerZone?.redProgress || 0),
+        ball: rawBall ? {
+          x: Math.round(rawBall.x || 0),
+          y: Math.round(rawBall.y || 0),
+          vx: Math.round(rawBall.vx || 0),
+          vy: Math.round(rawBall.vy || 0),
+          radius: rawBall.radius || 16,
+          holderId: rawBall.holder ? rawBall.holder.id : (rawBall.holderId ?? null)
+        } : null
       };
     }
 
@@ -8956,7 +8966,7 @@ function spawnRemoteShotVisual(shooter, shot) {
     x: startX,
     y: startY,
     startX: Number(shot.startX) || startX,
-    startY:Number(shot.startY) || startY,
+    startY: Number(shot.startY) || startY,
     vx: vx,
     vy: vy,
     angle: shot.angle !== undefined ? shot.angle : angle,
@@ -8972,7 +8982,7 @@ function spawnRemoteShotVisual(shooter, shot) {
   gameState.projectiles.push(clonedShot);
 }
 
-// 4. 連番 seq で管理し、1発も落とさず復元
+// 4. 連番 seq で管理し、1発も落とさず復元＋ゲスト側のサッカーボールも完全同期
 function applyRemoteCoopPacket(data) {
   if (typeof gameState === "undefined") return;
   const isHost = window.coopState.role === "host";
@@ -9014,6 +9024,48 @@ function applyRemoteCoopPacket(data) {
       if (gameState.dangerZone) {
         gameState.dangerZone.blueProgress = data.matchScore.blueZone;
         gameState.dangerZone.redProgress = data.matchScore.redZone;
+      }
+
+      // サッカーボールがホスト側に存在する場合はゲスト側にも生成・同期
+      if (data.matchScore.ball) {
+        const bData = data.matchScore.ball;
+        if (!gameState.soccer) {
+          gameState.soccer = { blueGoals: 0, redGoals: 0, ball: null };
+        }
+        if (!gameState.soccer.ball) {
+          gameState.soccer.ball = {
+            x: bData.x,
+            y: bData.y,
+            vx: bData.vx,
+            vy: bData.vy,
+            radius: bData.radius || 16,
+            holder: null,
+            holderId: null
+          };
+        }
+        const localBall = gameState.soccer.ball;
+        const dist = Math.hypot(bData.x - localBall.x, bData.y - localBall.y);
+        if (dist > 150) {
+          localBall.x = bData.x;
+          localBall.y = bData.y;
+        } else {
+          localBall.x += (bData.x - localBall.x) * 0.8;
+          localBall.y += (bData.y - localBall.y) * 0.8;
+        }
+        localBall.vx = bData.vx;
+        localBall.vy = bData.vy;
+        localBall.radius = bData.radius || localBall.radius || 16;
+
+        if (bData.holderId !== null && bData.holderId !== undefined) {
+          const holderEnt = gameState.entities.find((e) => e.id === bData.holderId);
+          localBall.holder = holderEnt || null;
+          localBall.holderId = bData.holderId;
+        } else {
+          localBall.holder = null;
+          localBall.holderId = null;
+        }
+
+        gameState.ball = localBall;
       }
     }
   }
