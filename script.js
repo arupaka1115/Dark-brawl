@@ -8829,33 +8829,36 @@ document.getElementById("leaveCoopRoomBtn")?.addEventListener("click", () => win
 
 window.coopPendingShots = [];
 window.coopRemoteVisualShots = [];
+window._coopShotSeq = 0;
 
-// gameState.projectiles.push を自動フックして全キャラの通常攻撃・ウルトを同期
+// 1. 自分が撃ったすべての弾（単発・3way・ウルト）を漏れなく連番ID付きでキャッチ
 (function hookProjectilePush() {
   setInterval(() => {
     if (typeof gameState !== "undefined" && Array.isArray(gameState.projectiles) && !gameState.projectiles._coopHooked) {
       const origPush = gameState.projectiles.push;
       gameState.projectiles.push = function(...items) {
         if (window.coopState && window.coopState.active) {
+          const me = gameState.entities ? gameState.entities.find((e) => e.isPlayer) : null;
           for (const p of items) {
-            if (p && !p._isRemoteClone && p.team === "blue") {
-              const me = gameState.entities.find((e) => e.isPlayer);
-              const isFromMe = (me && p.ownerId === me.id) ||
-                               (me && p.owner === me) ||
-                               (me && Math.hypot((p.x || 0) - me.x, (p.y || 0) - me.y) < 55);
-              if (isFromMe) {
-                window.coopPendingShots.push({
-                  x: Math.round(p.x || 0),
-                  y: Math.round(p.y || 0),
-                  vx: Math.round(p.vx || 0),
-                  vy: Math.round(p.vy || 0),
-                  radius: p.radius || 8,
-                  color: p.color || "#38bdf8",
-                  life: Number((p.life || 0.8).toFixed(2)),
-                  isSuper: !!(p.isSuper || p.super),
-                  t: Date.now() + Math.random()
-                });
-              }
+            if (!p || p._isRemoteClone || !me) continue;
+
+            const isOwnerMatch = (p.ownerId !== undefined && p.ownerId === me.id) || (p.owner === me);
+            const isNearMe = (p.team === me.team || !p.team) &&
+                             Math.hypot((p.x || 0) - me.x, (p.y || 0) - me.y) < 75;
+
+            if (isOwnerMatch || isNearMe) {
+              window._coopShotSeq = (window._coopShotSeq || 0) + 1;
+              window.coopPendingShots.push({
+                seq: window._coopShotSeq,
+                x: Math.round(p.x || me.x),
+                y: Math.round(p.y || me.y),
+                vx: Math.round(p.vx || 0),
+                vy: Math.round(p.vy || 0),
+                radius: p.radius || 8,
+                color: p.color || "#38bdf8",
+                life: Number((p.life || 0.8).toFixed(2)),
+                isSuper: !!(p.isSuper || p.super)
+              });
             }
           }
         }
@@ -8863,12 +8866,13 @@ window.coopRemoteVisualShots = [];
       };
       gameState.projectiles._coopHooked = true;
     }
-  }, 300);
+  }, 200);
 })();
 
+// 2. ホスト・ゲスト双方が自分の弾キュー（最大25発まで同時送信）を確実に送信
 window.startCoopBattleSync = function startCoopBattleSync() {
   if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
-  window.coopState.lastPlayedShotTime = Date.now();
+  window.coopState.lastRemoteShotSeq = 0;
 
   window.coopState.syncTimer = setInterval(async () => {
     if (!window.coopState.active || !window.coopState.roomId || typeof gameState === "undefined" || gameState.status === "ended") return;
@@ -8877,7 +8881,7 @@ window.startCoopBattleSync = function startCoopBattleSync() {
 
     const isHost = window.coopState.role === "host";
     const field = isHost ? "hostState" : "guestState";
-    const shotsToSend = window.coopPendingShots.splice(0, 10);
+    const shotsToSend = window.coopPendingShots.splice(0, 25);
 
     const payload = {
       [field]: {
@@ -8923,27 +8927,36 @@ window.startCoopBattleSync = function startCoopBattleSync() {
     try {
       await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), payload);
     } catch (e) {}
-  }, 75);
+  }, 65);
 };
 
+// 3. 通信ラグ分だけ弾の初期位置を前進させ、両画面の弾位置を一致させる
 function spawnRemoteShotVisual(shooter, shot) {
-  const angle = Math.atan2(shot.vy || 0, shot.vx || 1);
-  if (shooter && shot.x && shot.y) {
+  const vx = Number(shot.vx) || 0;
+  const vy = Number(shot.vy) || 0;
+  const angle = Math.atan2(vy, vx || 1);
+  if (shooter) {
     shooter.facingAngle = angle;
   }
 
+  const lagComp = 0.08;
+  const startX = (Number(shot.x) || 0) + vx * lagComp;
+  const startY = (Number(shot.y) || 0) + vy * lagComp;
+  const remainLife = Math.max(0.1, (Number(shot.life) || 0.75) - lagComp);
+
   window.coopRemoteVisualShots.push({
-    x: Number(shot.x) || 0,
-    y: Number(shot.y) || 0,
-    vx: Number(shot.vx) || 0,
-    vy: Number(shot.vy) || 0,
+    x: startX,
+    y: startY,
+    vx: vx,
+    vy: vy,
     radius: Number(shot.radius) || 8,
-    life: Number(shot.life) || 0.75,
+    life: remainLife,
     color: shot.color || "#38bdf8",
     isSuper: !!shot.isSuper
   });
 }
 
+// 4. 連番 seq で管理し、3way弾や連射弾も1発も落とさずすべて表示
 function applyRemoteCoopPacket(data) {
   if (typeof gameState === "undefined") return;
   const isHost = window.coopState.role === "host";
@@ -8955,8 +8968,11 @@ function applyRemoteCoopPacket(data) {
       friendEntity.remoteState = remote;
       if (Array.isArray(remote.shots)) {
         for (const s of remote.shots) {
-          if (s.t > (window.coopState.lastPlayedShotTime || 0)) {
-            window.coopState.lastPlayedShotTime = s.t;
+          if (s.seq === 1 && (window.coopState.lastRemoteShotSeq || 0) > 10) {
+            window.coopState.lastRemoteShotSeq = 0;
+          }
+          if (s.seq > (window.coopState.lastRemoteShotSeq || 0)) {
+            window.coopState.lastRemoteShotSeq = s.seq;
             spawnRemoteShotVisual(friendEntity, s);
           }
         }
@@ -8987,7 +9003,7 @@ function applyRemoteCoopPacket(data) {
   }
 }
 
-// 味方の弾だけを安全に更新・描画する独立ループ（本体の描画を一切壊さない）
+// 5. 味方の弾だけを安全に更新・描画する独立ループ
 (function installRemoteShotRenderer() {
   if (window._coopShotRendererInstalled) return;
   window._coopShotRendererInstalled = true;
@@ -9041,7 +9057,7 @@ function applyRemoteCoopPacket(data) {
   requestAnimationFrame(renderRemoteShots);
 })();
 
-// 毎フレームの描画（requestAnimationFrame）のタイミングで同期・AI制御を安全に実行
+// 6. 毎フレームの描画のタイミングで同期・AI制御を安全に実行
 (function installCoopFrameSync() {
   if (window._coopRafInstalled) return;
   window._coopRafInstalled = true;
