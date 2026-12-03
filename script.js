@@ -10056,3 +10056,351 @@ function applyRemoteCoopPacket(data) {
     }, 40);
   }, true);
 })();
+// ============================================================================
+// 9. プロフィール機能（キャッチフレーズ設定 ＋ フレンドのアカウント情報閲覧）
+// ============================================================================
+(function installPlayerProfileSystem() {
+  if (window._playerProfileSystemInstalled) return;
+  window._playerProfileSystemInstalled = true;
+
+  const CATCHPHRASE_KEY = "shadowBrawl_catchphrase_v1";
+  let myCatchphrase = "";
+
+  try {
+    myCatchphrase = localStorage.getItem(CATCHPHRASE_KEY) || "";
+  } catch (e) {
+    myCatchphrase = "";
+  }
+
+  // キャッチフレーズ保存（localStorage ＋ Firestore）
+  async function saveMyCatchphrase(newPhrase) {
+    const cleaned = String(newPhrase || "").trim().slice(0, 24);
+    myCatchphrase = cleaned;
+    try {
+      localStorage.setItem(CATCHPHRASE_KEY, cleaned);
+    } catch (e) {}
+
+    if (typeof playerStats !== "undefined" && playerStats) {
+      playerStats.catchphrase = cleaned;
+    }
+
+    try {
+      if (typeof coopDb !== "undefined" && typeof coopAuth !== "undefined" && coopAuth.currentUser) {
+        await coopUpdateDoc(coopDoc(coopDb, "users", coopAuth.currentUser.uid), {
+          catchphrase: cleaned,
+          totalTrophies: typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0,
+          brawlerTrophies: typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {},
+          updatedAt: Date.now()
+        });
+      }
+    } catch (e) {
+      console.error("キャッチフレーズ保存エラー:", e);
+    }
+    updateProfileButtonBadge();
+  }
+
+  // 初回ログイン後にFirestoreから自分のキャッチフレーズを同期取得
+  async function syncMyProfileFromServer() {
+    try {
+      if (typeof coopDb === "undefined" || typeof coopAuth === "undefined" || !coopAuth.currentUser) return;
+      if (typeof coopGetDoc !== "function") return;
+      const snap = await coopGetDoc(coopDoc(coopDb, "users", coopAuth.currentUser.uid));
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        if (typeof d.catchphrase === "string" && !myCatchphrase) {
+          myCatchphrase = d.catchphrase;
+          try { localStorage.setItem(CATCHPHRASE_KEY, myCatchphrase); } catch (e) {}
+        }
+        // 最新トロフィーもサーバーへ同期しておく
+        await coopUpdateDoc(coopDoc(coopDb, "users", coopAuth.currentUser.uid), {
+          catchphrase: myCatchphrase,
+          totalTrophies: typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0,
+          brawlerTrophies: typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {}
+        });
+      }
+    } catch (e) {}
+    updateProfileButtonBadge();
+  }
+
+  // ホーム画面左上に「プロフィール」ボタンを配置
+  function ensureProfileTriggerButton() {
+    let btn = document.getElementById("openMyProfileBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "openMyProfileBtn";
+      btn.type = "button";
+      btn.style.cssText = [
+        "position:fixed",
+        "top:12px",
+        "left:14px",
+        "z-index:9998",
+        "display:flex",
+        "align-items:center",
+        "gap:8px",
+        "background:rgba(15,23,42,0.92)",
+        "border:2px solid #38bdf8",
+        "border-radius:14px",
+        "padding:6px 12px",
+        "color:#f8fafc",
+        "font-weight:900",
+        "font-size:12px",
+        "box-shadow:0 4px 14px rgba(0,0,0,0.5)",
+        "cursor:pointer",
+        "backdrop-filter:blur(6px)"
+      ].join(";");
+      btn.innerHTML = `
+        <span style="font-size:16px;">🪪</span>
+        <div style="display:flex; flex-direction:column; align-items:flex-start; line-height:1.2;">
+          <span id="profileBtnName" style="font-size:12px; color:#f8fafc;">プロフィール</span>
+          <span id="profileBtnPhrase" style="font-size:10px; color:#38bdf8; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">キャッチフレーズ未設定</span>
+        </div>
+      `;
+      btn.onclick = () => window.openPlayerProfileModal(null);
+      document.body.appendChild(btn);
+    }
+    return btn;
+  }
+
+  function updateProfileButtonBadge() {
+    const btn = ensureProfileTriggerButton();
+    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
+    const authScreen = document.getElementById("authScreen");
+    const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
+
+    if (isPlaying || isAuthVisible) {
+      btn.style.display = "none";
+      return;
+    }
+    btn.style.display = "flex";
+
+    const myName = (typeof playerStats !== "undefined" && playerStats && playerStats.username) ? playerStats.username : "プレイヤー";
+    const nameEl = document.getElementById("profileBtnName");
+    const phraseEl = document.getElementById("profileBtnPhrase");
+    if (nameEl && nameEl.textContent !== myName) nameEl.textContent = myName;
+    const pText = myCatchphrase ? `「${myCatchphrase}」` : "キャッチフレーズ未設定";
+    if (phraseEl && phraseEl.textContent !== pText) phraseEl.textContent = pText;
+  }
+
+  // プロフィールモーダル本体（自分用＆フレンド閲覧用の共通UI）
+  function ensureProfileModal() {
+    let modal = document.getElementById("playerProfileModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "playerProfileModal";
+      modal.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "z-index:10050",
+        "display:none",
+        "align-items:center",
+        "justify-content:center",
+        "background:rgba(2,6,23,0.78)",
+        "backdrop-filter:blur(6px)",
+        "padding:16px"
+      ].join(";");
+
+      modal.innerHTML = `
+        <div style="width:100%; max-width:440px; max-height:88vh; overflow-y:auto; background:linear-gradient(180deg,#0f172a,#1e293b); border:2px solid #38bdf8; border-radius:22px; padding:20px; color:#f8fafc; box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div id="ppmHeaderTitle" style="font-size:17px; font-weight:900; color:#38bdf8;">🪪 プレイヤープロフィール</div>
+            <button id="ppmCloseBtn" type="button" style="background:rgba(244,63,94,0.2); border:1px solid #f43f5e; color:#fda4af; font-weight:900; font-size:12px; padding:4px 12px; border-radius:10px; cursor:pointer;">閉じる</button>
+          </div>
+
+          <!-- プレイヤー基本カード -->
+          <div style="background:rgba(15,23,42,0.85); border:1.5px solid rgba(56,189,248,0.4); border-radius:16px; padding:14px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <div id="ppmPlayerName" style="font-size:20px; font-weight:900; color:#ffffff;">プレイヤー</div>
+                <div id="ppmPlayerUid" style="font-size:10px; color:#64748b; font-family:monospace; margin-top:2px;">ID: ---</div>
+              </div>
+              <div style="text-align:right; background:rgba(245,158,11,0.15); border:1.5px solid #f59e0b; border-radius:12px; padding:6px 12px;">
+                <div style="font-size:10px; font-weight:800; color:#fcd34d;">総トロフィー</div>
+                <div id="ppmTotalTrophy" style="font-size:18px; font-weight:900; color:#fbbf24;">🏆 0</div>
+              </div>
+            </div>
+
+            <!-- キャッチフレーズ表示 -->
+            <div style="margin-top:12px; padding:8px 12px; background:rgba(30,41,59,0.9); border-left:3px solid #38bdf8; border-radius:8px;">
+              <div style="font-size:10px; font-weight:800; color:#94a3b8;">キャッチフレーズ</div>
+              <div id="ppmCatchphraseDisplay" style="font-size:14px; font-weight:900; color:#7dd3fc; margin-top:2px;">（未設定）</div>
+            </div>
+          </div>
+
+          <!-- 自分のプロフィール時のみ表示されるキャッチフレーズ編集エリア -->
+          <div id="ppmEditSection" style="background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.25); border-radius:14px; padding:12px; margin-bottom:14px;">
+            <div style="font-size:12px; font-weight:900; color:#e2e8f0; margin-bottom:6px;">✏️ キャッチフレーズを設定（最大24文字）</div>
+            <div style="display:flex; gap:6px;">
+              <input id="ppmCatchphraseInput" type="text" maxlength="24" placeholder="例：一撃必殺のシャドウ！" style="flex:1; background:#020617; border:1.5px solid #475569; border-radius:10px; padding:8px 10px; color:#ffffff; font-size:13px; font-weight:700; outline:none;" />
+              <button id="ppmSaveCatchphraseBtn" type="button" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#0f172a; font-weight:900; font-size:12px; padding:8px 14px; border-radius:10px; border:none; cursor:pointer; white-space:nowrap;">保存</button>
+            </div>
+            <div id="ppmSaveFeedback" style="font-size:11px; font-weight:800; color:#4ade80; margin-top:4px; display:none;">✔ キャッチフレーズを保存しました！</div>
+          </div>
+
+          <!-- キャラ別トロフィー実績一覧 -->
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:900; color:#cbd5e1;">🏅 キャラクター別トロフィー</span>
+              <span id="ppmBestCharBadge" style="font-size:11px; font-weight:800; color:#fbbf24;"></span>
+            </div>
+            <div id="ppmBrawlerGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.style.display = "none";
+      });
+      document.getElementById("ppmCloseBtn").onclick = () => {
+        modal.style.display = "none";
+      };
+      document.getElementById("ppmSaveCatchphraseBtn").onclick = async () => {
+        const input = document.getElementById("ppmCatchphraseInput");
+        const val = input ? input.value : "";
+        await saveMyCatchphrase(val);
+        const disp = document.getElementById("ppmCatchphraseDisplay");
+        if (disp) disp.textContent = myCatchphrase ? `「${myCatchphrase}」` : "（未設定）";
+        const fb = document.getElementById("ppmSaveFeedback");
+        if (fb) {
+          fb.style.display = "block";
+          setTimeout(() => { fb.style.display = "none"; }, 2200);
+        }
+      };
+    }
+    return modal;
+  }
+
+  // キャラクター一覧グリッドを描画する共通関数
+  function renderProfileBrawlerGrid(trophyDict) {
+    const grid = document.getElementById("ppmBrawlerGrid");
+    const bestBadge = document.getElementById("ppmBestCharBadge");
+    if (!grid) return;
+
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    let bestName = "";
+    let bestVal = -1;
+
+    grid.innerHTML = roster.map((b) => {
+      const val = Number(trophyDict && trophyDict[b.id]) || 0;
+      if (val > bestVal) {
+        bestVal = val;
+        bestName = b.name;
+      }
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.8); border:1px solid rgba(148,163,184,0.25); border-radius:10px; padding:7px 10px;">
+          <span style="font-size:12px; font-weight:800; color:#f1f5f9;">${b.name}</span>
+          <span style="font-size:12px; font-weight:900; color:#fbbf24;">🏆 ${val}</span>
+        </div>
+      `;
+    }).join("");
+
+    if (bestBadge) {
+      bestBadge.textContent = bestVal > 0 ? `最多: ${bestName} (🏆${bestVal})` : "";
+    }
+  }
+
+  // プロフィールモーダルを開く（targetUid が null なら自分、指定があればフレンドの情報を取得表示）
+  window.openPlayerProfileModal = async function(targetUid, fallbackName = "フレンド") {
+    const modal = ensureProfileModal();
+    const headerTitle = document.getElementById("ppmHeaderTitle");
+    const nameEl = document.getElementById("ppmPlayerName");
+    const uidEl = document.getElementById("ppmPlayerUid");
+    const totalEl = document.getElementById("ppmTotalTrophy");
+    const phraseDisp = document.getElementById("ppmCatchphraseDisplay");
+    const editSec = document.getElementById("ppmEditSection");
+    const inputEl = document.getElementById("ppmCatchphraseInput");
+
+    modal.style.display = "flex";
+
+    // 自分のプロフィール表示
+    const myUid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : null;
+    if (!targetUid || targetUid === myUid) {
+      const myName = (typeof playerStats !== "undefined" && playerStats && playerStats.username) ? playerStats.username : "プレイヤー";
+      const myTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
+      const myTotal = typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0;
+
+      if (headerTitle) headerTitle.textContent = "🪪 マイプロフィール";
+      if (nameEl) nameEl.textContent = myName;
+      if (uidEl) uidEl.textContent = `ID: ${myUid || "ローカル"}`;
+      if (totalEl) totalEl.textContent = `🏆 ${myTotal}`;
+      if (phraseDisp) phraseDisp.textContent = myCatchphrase ? `「${myCatchphrase}」` : "（未設定）";
+      if (editSec) editSec.style.display = "block";
+      if (inputEl) inputEl.value = myCatchphrase;
+
+      renderProfileBrawlerGrid(myTrophies);
+      return;
+    }
+
+    // フレンドのプロフィール表示（Firestoreから最新データを取得）
+    if (headerTitle) headerTitle.textContent = "👤 フレンドプロフィール";
+    if (nameEl) nameEl.textContent = fallbackName;
+    if (uidEl) uidEl.textContent = `ID: ${targetUid}`;
+    if (totalEl) totalEl.textContent = "読込中...";
+    if (phraseDisp) phraseDisp.textContent = "読込中...";
+    if (editSec) editSec.style.display = "none";
+    renderProfileBrawlerGrid({});
+
+    try {
+      if (typeof coopDb !== "undefined" && typeof coopGetDoc === "function") {
+        const snap = await coopGetDoc(coopDoc(coopDb, "users", targetUid));
+        if (snap.exists()) {
+          const d = snap.data() || {};
+          const fName = d.username || d.name || fallbackName;
+          const fPhrase = typeof d.catchphrase === "string" ? d.catchphrase.trim() : "";
+          const fMap = d.brawlerTrophies || {};
+          const fTotal = typeof d.totalTrophies === "number"
+            ? d.totalTrophies
+            : Object.values(fMap).reduce((s, v) => s + (Number(v) || 0), 0);
+
+          if (nameEl) nameEl.textContent = fName;
+          if (totalEl) totalEl.textContent = `🏆 ${fTotal}`;
+          if (phraseDisp) phraseDisp.textContent = fPhrase ? `「${fPhrase}」` : "（まだキャッチフレーズがありません）";
+          renderProfileBrawlerGrid(fMap);
+        } else {
+          if (totalEl) totalEl.textContent = "🏆 0";
+          if (phraseDisp) phraseDisp.textContent = "（データなし）";
+        }
+      }
+    } catch (e) {
+      if (totalEl) totalEl.textContent = "取得エラー";
+      if (phraseDisp) phraseDisp.textContent = "（取得できませんでした）";
+    }
+  };
+
+  // フレンド一覧モーダル内の各フレンド行に「👤 情報」ボタンを自動追加
+  function injectFriendProfileButtons() {
+    const friendsModal = document.getElementById("friendsModal");
+    if (!friendsModal || friendsModal.classList.contains("hidden")) return;
+
+    // 既存の「招待」ボタンの隣に「プロフィール」ボタンを差し込む
+    const inviteBtns = friendsModal.querySelectorAll("button");
+    for (const btn of inviteBtns) {
+      if (btn.dataset.profileInjected) continue;
+      const onclickStr = btn.getAttribute("onclick") || "";
+      const match = onclickStr.match(/inviteFriendToCoop\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]/);
+      if (match) {
+        btn.dataset.profileInjected = "1";
+        const fUid = match[1];
+        const fName = match[2] || "フレンド";
+
+        const infoBtn = document.createElement("button");
+        infoBtn.type = "button";
+        infoBtn.textContent = "👤 詳細";
+        infoBtn.style.cssText = "background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#7dd3fc; font-weight:800; font-size:11px; padding:4px 9px; border-radius:8px; margin-right:6px; cursor:pointer;";
+        infoBtn.onclick = (e) => {
+          e.stopPropagation();
+          window.openPlayerProfileModal(fUid, fName);
+        };
+        btn.parentElement.insertBefore(infoBtn, btn);
+      }
+    }
+  }
+
+  // 初回同期＆定期UI更新
+  setTimeout(syncMyProfileFromServer, 1500);
+  setInterval(() => {
+    updateProfileButtonBadge();
+    injectFriendProfileButtons();
+  }, 250);
+})();
