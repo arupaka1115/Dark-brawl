@@ -9149,7 +9149,7 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(syncCoopFrame);
 })();
-// 7. 元の「プレイ」ボタンを「準備完了」に統合＋頭上「準備完了」表示＆参加待ちコメント枠表示
+// 7. 元の「プレイ」ボタンを「準備完了」に統合＋自分＆味方の頭上「準備中 / 準備完了」表示＆参加待ちコメント枠
 (function installBrawlStyleCoopLobby() {
   if (window._brawlStyleCoopLobbyInstalled) return;
   window._brawlStyleCoopLobbyInstalled = true;
@@ -9168,6 +9168,18 @@ function applyRemoteCoopPacket(data) {
       c = document.createElement("canvas");
       c.id = "coopMateOverlayCanvas";
       c.style.cssText = "position:fixed; left:calc(50% + 36px); top:calc(50% - 125px); width:180px; height:240px; pointer-events:none; z-index:25; display:none;";
+      document.body.appendChild(c);
+    }
+    return c;
+  }
+
+  // 自分のキャラの頭上にも「準備中... / ✔ 準備完了！」バッジを表示する専用キャンバス
+  function getSelfOverlayCanvas() {
+    let c = document.getElementById("coopSelfOverlayCanvas");
+    if (!c) {
+      c = document.createElement("canvas");
+      c.id = "coopSelfOverlayCanvas";
+      c.style.cssText = "position:fixed; left:calc(50% - 90px); top:calc(50% - 135px); width:180px; height:80px; pointer-events:none; z-index:25; display:none;";
       document.body.appendChild(c);
     }
     return c;
@@ -9304,7 +9316,43 @@ function applyRemoteCoopPacket(data) {
     return box;
   }
 
-  // 右隣の専用キャンバスに「味方キャラ＋頭上の準備完了バッジ」または「参加待ちコメント枠」を描画
+  // 準備状態バッジを描画する共通関数（自分・味方共通）
+  function drawReadyStatusBadge(ctx, cx, y, isReady) {
+    ctx.textAlign = "center";
+    if (isReady) {
+      const badgeW = 92;
+      const badgeH = 24;
+      const badgeX = cx - badgeW / 2;
+
+      drawRoundRect(ctx, badgeX, y, badgeW, badgeH, 12);
+      ctx.fillStyle = "#16a34a";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#86efac";
+      ctx.stroke();
+
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("✔ 準備完了！", cx, y + 16);
+    } else {
+      const badgeW = 74;
+      const badgeH = 20;
+      const badgeX = cx - badgeW / 2;
+
+      drawRoundRect(ctx, badgeX, y + 4, badgeW, badgeH, 10);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.6)";
+      ctx.stroke();
+
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillText("準備中...", cx, y + 18);
+    }
+  }
+
+  // 自分の頭上バッジ＋右隣の「味方キャラ＆準備バッジ」または「参加待ちコメント枠」を描画
   function renderLobbyMate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
@@ -9313,15 +9361,33 @@ function applyRemoteCoopPacket(data) {
     const isCoop = window.coopState && window.coopState.active;
     const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
     const overlayCanvas = getMateOverlayCanvas();
+    const selfCanvas = getSelfOverlayCanvas();
 
     if (isCoop && !isPlaying) {
       const isHost = window.coopState.role === "host";
       const rData = window.coopState.roomData || {};
+      const meData = isHost ? rData.host : rData.guest;
       const mate = isHost ? rData.guest : rData.host;
       const mateJoined = !isHost || !!(mate && mate.joined);
-
-      overlayCanvas.style.display = "block";
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // 1. 自分の頭上にも「準備中... / ✔ 準備完了！」を表示
+      selfCanvas.style.display = "block";
+      const sw = 180;
+      const sh = 80;
+      if (selfCanvas.width !== sw * dpr || selfCanvas.height !== sh * dpr) {
+        selfCanvas.width = sw * dpr;
+        selfCanvas.height = sh * dpr;
+      }
+      const sCtx = selfCanvas.getContext("2d");
+      sCtx.save();
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sCtx.clearRect(0, 0, sw, sh);
+      drawReadyStatusBadge(sCtx, sw * 0.5, 16, !!(meData && meData.ready));
+      sCtx.restore();
+
+      // 2. 右隣に味方の状態を描画
+      overlayCanvas.style.display = "block";
       const w = 180;
       const h = 240;
       if (overlayCanvas.width !== w * dpr || overlayCanvas.height !== h * dpr) {
@@ -9342,7 +9408,6 @@ function applyRemoteCoopPacket(data) {
         const invitedName = (mate && mate.name) ? mate.name : "フレンド";
         const dots = ".".repeat((Math.floor(now / 450) % 3) + 1);
 
-        // 足元の点線待機リング
         ctx.save();
         ctx.setLineDash([5, 4]);
         ctx.beginPath();
@@ -9354,7 +9419,6 @@ function applyRemoteCoopPacket(data) {
         ctx.stroke();
         ctx.restore();
 
-        // コメント吹き出し枠
         const boxW = 156;
         const boxH = 54;
         const boxX = cx - boxW / 2;
@@ -9367,7 +9431,6 @@ function applyRemoteCoopPacket(data) {
         ctx.strokeStyle = "#38bdf8";
         ctx.stroke();
 
-        // 吹き出しの下向き三角しっぽ
         ctx.beginPath();
         ctx.moveTo(cx - 7, boxY + boxH);
         ctx.lineTo(cx + 7, boxY + boxH);
@@ -9376,7 +9439,6 @@ function applyRemoteCoopPacket(data) {
         ctx.fillStyle = "#38bdf8";
         ctx.fill();
 
-        // 吹き出し内のテキスト（招待中の相手の名前＋参加待ち）
         ctx.textAlign = "center";
         ctx.font = "bold 13px sans-serif";
         ctx.fillStyle = "#f8fafc";
@@ -9386,14 +9448,13 @@ function applyRemoteCoopPacket(data) {
         ctx.fillStyle = "#38bdf8";
         ctx.fillText(`参加待ち${dots}`, cx, boxY + 41);
 
-      // パターンB：味方が参加済み → 味方キャラ描画＋頭上に「準備完了」表示
+      // パターンB：味方が参加済み → 味方キャラ描画＋頭上に「準備中 / 準備完了」表示
       } else if (mate) {
         const mateCharId = mate.charId || "blaze";
         const mateCharName = mate.charName || "ブレイズ";
         const mateName = mate.name || (isHost ? "ゲスト" : "ホスト");
         const isReady = !!mate.ready;
 
-        // 足元のチームリング（準備完了なら緑、未準備なら水色）
         ctx.beginPath();
         ctx.ellipse(cx, cy + 36, 34, 13, 0, 0, Math.PI * 2);
         ctx.fillStyle = isReady ? "rgba(34, 197, 94, 0.28)" : "rgba(56, 189, 248, 0.22)";
@@ -9402,7 +9463,6 @@ function applyRemoteCoopPacket(data) {
         ctx.strokeStyle = isReady ? "#22c55e" : "#38bdf8";
         ctx.stroke();
 
-        // 味方キャラ本体をくるくる回転描画
         if (typeof drawBrawlerModelOnly === "function") {
           const fakeMateEnt = {
             id: 2,
@@ -9417,7 +9477,6 @@ function applyRemoteCoopPacket(data) {
           drawBrawlerModelOnly(ctx, fakeMateEnt, cx, cy, 1.35);
         }
 
-        // プレイヤー名＆キャラ名
         ctx.textAlign = "center";
         ctx.font = "bold 13px sans-serif";
         ctx.fillStyle = "#f8fafc";
@@ -9427,45 +9486,13 @@ function applyRemoteCoopPacket(data) {
         ctx.fillStyle = "#cbd5e1";
         ctx.fillText(mateCharName, cx, cy - 39);
 
-        // 味方が「準備完了」を押したときにキャラの頭上に表示する緑バッジ
-        if (isReady) {
-          const badgeW = 92;
-          const badgeH = 24;
-          const badgeX = cx - badgeW / 2;
-          const badgeY = cy - 94;
-
-          drawRoundRect(ctx, badgeX, badgeY, badgeW, badgeH, 12);
-          ctx.fillStyle = "#16a34a";
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = "#86efac";
-          ctx.stroke();
-
-          ctx.font = "bold 12px sans-serif";
-          ctx.fillStyle = "#ffffff";
-          ctx.fillText("✔ 準備完了！", cx, badgeY + 16);
-        } else {
-          const badgeW = 74;
-          const badgeH = 20;
-          const badgeX = cx - badgeW / 2;
-          const badgeY = cy - 90;
-
-          drawRoundRect(ctx, badgeX, badgeY, badgeW, badgeH, 10);
-          ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-          ctx.fill();
-          ctx.lineWidth = 1.5;
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.6)";
-          ctx.stroke();
-
-          ctx.font = "bold 10px sans-serif";
-          ctx.fillStyle = "#94a3b8";
-          ctx.fillText("準備中...", cx, badgeY + 14);
-        }
+        drawReadyStatusBadge(ctx, cx, cy - 94, isReady);
       }
 
       ctx.restore();
     } else {
       overlayCanvas.style.display = "none";
+      selfCanvas.style.display = "none";
     }
 
     requestAnimationFrame(renderLobbyMate);
@@ -9536,6 +9563,10 @@ function applyRemoteCoopPacket(data) {
               const curData = window.coopState.roomData || {};
               const curReady = h ? !!(curData.host && curData.host.ready) : !!(curData.guest && curData.guest.ready);
               const nextReady = !curReady;
+
+              // 押した瞬間にローカル表示も即切り替え
+              if (h && curData.host) curData.host.ready = nextReady;
+              if (!h && curData.guest) curData.guest.ready = nextReady;
 
               await pushMyCharToRoom(true, null);
               try {
