@@ -9268,224 +9268,168 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(renderLobbyTeammate);
 })();
-// 7. ホーム画面（ロビー）で自分の隣に味方キャラを並べてくるくる回転させる
-(function installLobbyTeammatePreview() {
-  if (window._coopLobbyPreviewInstalled) return;
-  window._coopLobbyPreviewInstalled = true;
+// 7. ロビーで本物の3Dモデルを隣に並べてくるくる回転＋キャラ＆モード変更をリアルタイム同期
+(function installCoopLobbyAndRoleFix() {
+  if (window._coopLobbyAndRoleFixInstalled) return;
+  window._coopLobbyAndRoleFixInstalled = true;
 
   let spinAngle = 0;
   let lastFrame = performance.now();
+  let lastSentCharId = null;
+  let lastSentMode = null;
 
-  function renderLobbyTeammate(now) {
+  // 毎フレーム：ロビー画面で味方の本物3Dモデルを自分の右隣に描画してくるくる回転させる
+  function renderLobbyMate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     spinAngle += dt * 2.0;
 
-    const isCoopLobby = window.coopState &&
-                        window.coopState.active &&
-                        (typeof gameState === "undefined" || gameState.status !== "playing");
+    const isCoop = window.coopState && window.coopState.active;
+    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
 
-    if (isCoopLobby) {
+    if (isCoop && !isPlaying && window.coopState.roomData) {
       const isHost = window.coopState.role === "host";
-      const mateInfo = isHost ? window.coopState.guestInfo : window.coopState.hostInfo;
-      const mateRole = (mateInfo && mateInfo.role) || window.coopState.friendRole || "saital";
-      const mateName = (mateInfo && mateInfo.name) || window.coopState.friendName || "ALLY";
+      const rData = window.coopState.roomData;
+      const mate = isHost ? rData.guest : rData.host;
 
-      const canvas = document.querySelector("canvas");
-      const ctx = canvas ? canvas.getContext("2d") : null;
+      if (mate && (isHost ? mate.joined : true)) {
+        const mateCharId = mate.charId || "blaze";
+        const mateCharName = mate.charName || "ブレイズ";
+        const mateName = mate.name || "ALLY";
 
-      if (ctx) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = canvas.width / dpr;
-        const h = canvas.height / dpr;
+        const canvas = document.querySelector("canvas");
+        const ctx = canvas ? canvas.getContext("2d") : null;
 
-        // 自分のキャラ（画面中央）の右隣に配置
-        const mateX = w * 0.5 + 110;
-        const mateY = h * 0.48;
+        if (ctx) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const w = canvas.width / dpr;
+          const h = canvas.height / dpr;
 
-        ctx.save();
+          // 自分のキャラ（画面中央）の右隣に配置
+          const mateX = w * 0.5 + 115;
+          const mateY = h * 0.48;
 
-        // 足元の水色チームリング
-        ctx.beginPath();
-        ctx.ellipse(mateX, mateY + 34, 32, 12, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "#38bdf8";
-        ctx.stroke();
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        // 頭上のプレイヤー名＆キャラ名
-        ctx.font = "bold 13px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillText(mateName, mateX, mateY - 54);
-        ctx.font = "bold 11px sans-serif";
-        ctx.fillStyle = "#e2e8f0";
-        ctx.fillText(String(mateRole).toUpperCase(), mateX, mateY - 38);
-
-        // 味方キャラ本体をくるくる回転させて描画
-        ctx.translate(mateX, mateY);
-        if (typeof drawCharacter === "function") {
-          drawCharacter(ctx, {
-            role: mateRole,
-            x: 0,
-            y: 0,
-            facingAngle: spinAngle,
-            radius: 26,
-            team: "blue",
-            isLobbyPreview: true
-          });
-        } else if (typeof drawBrawler === "function") {
-          drawBrawler(ctx, mateRole, 0, 0, 26, spinAngle, "blue");
-        } else {
-          const roleColors = {
-            blaze: "#f97316",
-            saital: "#a855f7",
-            viper: "#22c55e",
-            frost: "#38bdf8",
-            titan: "#eab308"
-          };
-          const bodyColor = roleColors[mateRole] || "#38bdf8";
-
-          ctx.rotate(spinAngle);
+          // 足元の水色リング
           ctx.beginPath();
-          ctx.arc(0, 0, 24, 0, Math.PI * 2);
-          ctx.fillStyle = bodyColor;
+          ctx.ellipse(mateX, mateY + 34, 34, 13, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
           ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#38bdf8";
           ctx.stroke();
 
-          ctx.fillStyle = "#0f172a";
-          ctx.fillRect(6, -10, 12, 20);
+          // 頭上のプレイヤー名＆キャラ名
+          ctx.font = "bold 13px sans-serif";
+          ctx.textAlign = "center";
           ctx.fillStyle = "#38bdf8";
-          ctx.fillRect(18, -5, 14, 10);
-        }
+          ctx.fillText(mateName, mateX, mateY - 56);
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillText(mateCharName, mateX, mateY - 40);
 
-        ctx.restore();
-      }
-    }
+          // ゲーム本編と全く同じ3Dモデル描画関数でくるくる回転描画
+          if (typeof drawBrawlerModelOnly === "function") {
+            const fakeMateEnt = {
+              id: 2,
+              role: mateCharId,
+              team: "blue",
+              facingAngle: spinAngle,
+              walkAnim: 0,
+              hurtFlash: 0,
+              inBush: false,
+              dead: false
+            };
+            drawBrawlerModelOnly(ctx, fakeMateEnt, mateX, mateY, 1.35);
+          }
 
-    requestAnimationFrame(renderLobbyTeammate);
-  }
-
-  requestAnimationFrame(renderLobbyTeammate);
-})();
-// チーム参加中は全画面の黒い背景やフレンド画面を強制的に消してホーム画面を見せる
-setInterval(() => {
-  if (window.coopState && window.coopState.active && (typeof gameState === "undefined" || gameState.status !== "playing")) {
-    // フレンド一覧モーダルが開いていたら閉じる
-    const friendsModal = document.getElementById("friendsModal");
-    if (friendsModal) friendsModal.classList.add("hidden");
-
-    // ルームモーダルの「全画面覆い（inset-0 bg-slate-950/90）」クラスを強制解除して上部バーにする
-    const roomModal = document.getElementById("coopRoomModal");
-    if (roomModal) {
-      roomModal.classList.remove("inset-0", "bg-slate-950/90", "backdrop-blur-md", "items-center", "justify-center", "p-3", "sm:p-6");
-      roomModal.classList.add("inset-x-0", "top-14", "pointer-events-none");
-      roomModal.style.background = "transparent";
-    }
-  }
-}, 200);
-// 8. チーム編成中のキャラ選択を解放し、画面上のキャラ表示から選択キャラを自動検出して相手・試合へ同期
-(function installCoopRoleSwitchSync() {
-  if (window._coopRoleSwitchInstalled) return;
-  window._coopRoleSwitchInstalled = true;
-
-  let lastSyncedRole = null;
-
-  // 画面上の日本語/英語のキャラ表示から内部キャラIDを特定するヘルパー
-  function detectCurrentSelectedRole() {
-    if (typeof selectedRole !== "undefined" && selectedRole) return selectedRole;
-    if (typeof currentBrawler !== "undefined" && currentBrawler) return currentBrawler;
-    if (typeof gameState !== "undefined" && gameState.selectedRole) return gameState.selectedRole;
-
-    // 画面テキスト（「BLAZE - ブレイズ」「SAITAL」「MIKOTO - ミコト」等）から判定
-    const bodyText = document.body ? document.body.innerText : "";
-    const roleMap = [
-      { keys: ["BLAZE", "ブレイズ"], id: "blaze" },
-      { keys: ["SAITAL", "サイタル"], id: "saital" },
-      { keys: ["MIKOTO", "ミコト"], id: "mikoto" },
-      { keys: ["VIPER", "ヴァイパー"], id: "viper" },
-      { keys: ["FROST", "フロスト"], id: "frost" },
-      { keys: ["TITAN", "タイタン"], id: "titan" },
-      { keys: ["VOLT", "ボルト"], id: "volt" },
-      { keys: ["SHADOW", "シャドウ"], id: "shadow" },
-      { keys: ["NOVA", "ノヴァ"], id: "nova" },
-      { keys: ["TEST", "テスト"], id: "test" }
-    ];
-
-    // ホーム画面のキャラ名表示要素を優先チェック
-    const nameEls = document.querySelectorAll("h1, h2, h3, div, span");
-    for (const el of nameEls) {
-      if (el.children.length > 0) continue;
-      const t = (el.textContent || "").trim();
-      if (t.length > 0 && t.length < 30 && t.includes("-")) {
-        for (const r of roleMap) {
-          if (r.keys.some((k) => t.toUpperCase().includes(k))) return r.id;
+          ctx.restore();
         }
       }
     }
 
-    return localStorage.getItem("selectedRole") || "blaze";
+    requestAnimationFrame(renderLobbyMate);
   }
+  requestAnimationFrame(renderLobbyMate);
 
+  // 定期チェック：UI整理・選択キャラ＆モード同期・試合中のキャラ＆サッカーモード補正
   setInterval(async () => {
     const isCoop = window.coopState && window.coopState.active;
-    const isPlaying = typeof gameState !== "undefined" && gameState.status === "playing";
+    if (!isCoop || !window.coopState.roomId) {
+      lastSentCharId = null;
+      lastSentMode = null;
+      return;
+    }
 
-    // バトル中：お互いが選んだ本物のキャラ（role）を強制適用して「勝手にブレイズやミコトになる」のを防ぐ
-    if (isCoop && isPlaying && Array.isArray(gameState.entities)) {
-      const isHost = window.coopState.role === "host";
-      const myRole = detectCurrentSelectedRole();
-      const mateInfo = isHost ? window.coopState.guestInfo : window.coopState.hostInfo;
-      const mateRole = (mateInfo && mateInfo.role) || window.coopState.friendRole;
+    const isHost = window.coopState.role === "host";
+    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
+
+    // 1. ロビー待機中：ホーム画面が見えるようにモーダルを上部バー化＋キャラ・モード変更を即同期
+    if (!isPlaying) {
+      const friendsModal = document.getElementById("friendsModal");
+      if (friendsModal) friendsModal.classList.add("hidden");
+
+      const roomModal = document.getElementById("coopRoomModal");
+      if (roomModal) {
+        roomModal.classList.remove("inset-0", "bg-slate-950/90", "backdrop-blur-md", "items-center", "justify-center", "p-3", "sm:p-6");
+        roomModal.classList.add("inset-x-0", "top-14", "pointer-events-none");
+        roomModal.style.background = "transparent";
+
+        const hasOtherModal = Array.from(document.querySelectorAll(".fixed.inset-0")).some(
+          (m) => m.id !== "coopRoomModal" && m.id !== "authScreen" && !m.classList.contains("hidden") && m.style.display !== "none"
+        );
+        roomModal.style.zIndex = hasOtherModal ? "5" : "40";
+      }
+
+      // 自分が選んだ最新キャラ（selectedData）を Firestore へ即送信
+      const curCharId = (typeof selectedData !== "undefined" && selectedData.id) ? selectedData.id : null;
+      const curCharName = (typeof selectedData !== "undefined" && selectedData.name) ? selectedData.name : "";
+      const curMode = (isHost && typeof selectedGameMode !== "undefined") ? selectedGameMode : null;
+
+      const updates = {};
+      if (curCharId && curCharId !== lastSentCharId) {
+        lastSentCharId = curCharId;
+        updates[isHost ? "host.charId" : "guest.charId"] = curCharId;
+        updates[isHost ? "host.charName" : "guest.charName"] = curCharName;
+      }
+      if (isHost && curMode && curMode !== lastSentMode) {
+        lastSentMode = curMode;
+        updates.mode = curMode;
+      }
+
+      if (Object.keys(updates).length > 0) {
+        try {
+          await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), updates);
+        } catch (e) {}
+      }
+      return;
+    }
+
+    // 2. 試合中：自分と味方のキャラ（role）とサッカーモードを一致させる
+    if (typeof gameState !== "undefined" && Array.isArray(gameState.entities) && window.coopState.roomData) {
+      const rData = window.coopState.roomData;
+      const myCharId = isHost ? rData.host?.charId : rData.guest?.charId;
+      const mateCharId = isHost ? rData.guest?.charId : rData.host?.charId;
 
       const me = gameState.entities.find((e) => e.isPlayer);
-      if (me && myRole && me.role !== myRole) {
-        me.role = myRole;
+      if (me && myCharId && me.role !== myCharId) {
+        me.role = myCharId;
+        const bInfo = (typeof BRAWLER_ROSTER !== "undefined") ? BRAWLER_ROSTER.find((b) => b.id === myCharId) : null;
+        if (bInfo && bInfo.hp) { me.maxHp = bInfo.hp; me.hp = bInfo.hp; }
       }
 
       const friend = gameState.entities.find((e) => e.isCoopFriend);
-      if (friend && mateRole && friend.role !== mateRole) {
-        friend.role = mateRole;
-      }
-      return;
-    }
-
-    // ロビー待機中
-    if (!isCoop || !window.coopState.roomId) {
-      lastSyncedRole = null;
-      return;
-    }
-
-    // キャラ選択モーダルが開いている間はチームバーを背面に下げて操作を邪魔しない
-    const roomModal = document.getElementById("coopRoomModal");
-    if (roomModal) {
-      const hasOpenModal = Array.from(document.querySelectorAll(".fixed.inset-0")).some(
-        (m) => m.id !== "coopRoomModal" && m.id !== "authScreen" && !m.classList.contains("hidden") && m.style.display !== "none"
-      );
-      roomModal.style.zIndex = hasOpenModal ? "5" : "40";
-    }
-
-    // 現在のキャラを検出してFirestoreのルームへ送信
-    const currentRole = detectCurrentSelectedRole();
-    if (currentRole && currentRole !== lastSyncedRole) {
-      lastSyncedRole = currentRole;
-      const isHost = window.coopState.role === "host";
-      if (isHost) {
-        window.coopState.hostInfo = Object.assign({}, window.coopState.hostInfo, { role: currentRole });
-      } else {
-        window.coopState.guestInfo = Object.assign({}, window.coopState.guestInfo, { role: currentRole });
+      if (friend && mateCharId && friend.role !== mateCharId) {
+        friend.role = mateCharId;
+        const bInfo = (typeof BRAWLER_ROSTER !== "undefined") ? BRAWLER_ROSTER.find((b) => b.id === mateCharId) : null;
+        if (bInfo && bInfo.hp) { friend.maxHp = bInfo.hp; friend.hp = bInfo.hp; }
       }
 
-      try {
-        if (typeof coopUpdateDoc === "function" && typeof coopDoc === "function") {
-          await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
-            [isHost ? "host.role" : "guest.role"]: currentRole
-          });
-        }
-      } catch (e) {}
+      if (!isHost && rData.mode === "kickoff_soccer" && gameState.mode !== "kickoff_soccer") {
+        gameState.mode = "kickoff_soccer";
+      }
     }
-  }, 250);
+  }, 200);
 })();
