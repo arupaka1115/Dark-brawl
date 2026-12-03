@@ -8652,7 +8652,6 @@ function enterCoopRoom(roomId, role) {
   window.coopState.role = role;
 
   const modal = document.getElementById("coopRoomModal");
-  modal?.classList.remove("hidden");
 
   const modeSelect = document.getElementById("coopRoomModeSelect");
   const readyBtn = document.getElementById("coopReadyToggleBtn");
