@@ -9268,17 +9268,40 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(renderLobbyTeammate);
 })();
-// 7. ロビーで本物の3Dモデルを隣に並べてくるくる回転＋キャラ＆モード変更をリアルタイム同期
-(function installCoopLobbyAndRoleFix() {
-  if (window._coopLobbyAndRoleFixInstalled) return;
-  window._coopLobbyAndRoleFixInstalled = true;
+// 7. 上部バーを消して通常のホーム画面そのまま＋右隣に味方キャラをくるくる表示
+(function installCleanLobbyMate() {
+  if (window._cleanLobbyMateInstalled) return;
+  window._cleanLobbyMateInstalled = true;
 
   let spinAngle = 0;
   let lastFrame = performance.now();
   let lastSentCharId = null;
   let lastSentMode = null;
 
-  // 毎フレーム：ロビー画面で味方の本物3Dモデルを自分の右隣に描画してくるくる回転させる
+  // ゲスト用の小さな「準備OK / チーム退出」フローティングボタンを作成（画面右下・PLAYボタンの上）
+  function ensureGuestFloatControls() {
+    let box = document.getElementById("coopCleanFloatControls");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "coopCleanFloatControls";
+      box.style.cssText = "position:fixed; right:16px; bottom:96px; z-index:45; display:none; flex-direction:column; gap:8px; align-items:flex-end;";
+      box.innerHTML = `
+        <button id="coopCleanReadyBtn" type="button" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#0f172a; font-weight:900; font-size:13px; padding:10px 18px; border-radius:14px; border:2px solid #bae6fd; box-shadow:0 4px 14px rgba(0,0,0,0.45); cursor:pointer;">✋ 準備OK</button>
+        <button id="coopCleanLeaveBtn" type="button" style="background:rgba(15,23,42,0.85); color:#fda4af; font-weight:800; font-size:11px; padding:6px 12px; border-radius:10px; border:1px solid rgba(244,63,94,0.5); cursor:pointer;">チーム退出</button>
+      `;
+      document.body.appendChild(box);
+
+      document.getElementById("coopCleanReadyBtn").onclick = () => {
+        document.getElementById("coopReadyToggleBtn")?.click();
+      };
+      document.getElementById("coopCleanLeaveBtn").onclick = () => {
+        document.getElementById("leaveCoopRoomBtn")?.click();
+      };
+    }
+    return box;
+  }
+
+  // 毎フレーム：ホーム画面の自分の右隣に味方キャラをくるくる回転描画
   function renderLobbyMate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
@@ -9292,12 +9315,15 @@ function applyRemoteCoopPacket(data) {
       const rData = window.coopState.roomData;
       const mate = isHost ? rData.guest : rData.host;
 
+      // ゲストが参加済み（または自分がゲスト）なら右隣に描画
       if (mate && (isHost ? mate.joined : true)) {
         const mateCharId = mate.charId || "blaze";
         const mateCharName = mate.charName || "ブレイズ";
         const mateName = mate.name || "ALLY";
+        const isReady = isHost ? true : !!mate.ready;
 
-        const canvas = document.querySelector("canvas");
+        // ホーム画面のキャラ表示キャンバスを探す
+        const canvas = document.getElementById("lobbyCanvas") || document.getElementById("homeCanvas") || document.querySelector("canvas");
         const ctx = canvas ? canvas.getContext("2d") : null;
 
         if (ctx) {
@@ -9305,32 +9331,33 @@ function applyRemoteCoopPacket(data) {
           const w = canvas.width / dpr;
           const h = canvas.height / dpr;
 
-          // 自分のキャラ（画面中央）の右隣に配置
+          // 自分のキャラ（中央）の右隣に配置
           const mateX = w * 0.5 + 115;
-          const mateY = h * 0.48;
+          const mateY = h * 0.50;
 
           ctx.save();
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-          // 足元の水色リング
+          // 足元のチームリング（準備OKなら緑、待機中なら水色）
           ctx.beginPath();
-          ctx.ellipse(mateX, mateY + 34, 34, 13, 0, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+          ctx.ellipse(mateX, mateY + 36, 34, 13, 0, 0, Math.PI * 2);
+          ctx.fillStyle = isReady ? "rgba(34, 197, 94, 0.25)" : "rgba(56, 189, 248, 0.25)";
           ctx.fill();
           ctx.lineWidth = 2.5;
-          ctx.strokeStyle = "#38bdf8";
+          ctx.strokeStyle = isReady ? "#22c55e" : "#38bdf8";
           ctx.stroke();
 
-          // 頭上のプレイヤー名＆キャラ名
+          // 頭上のプレイヤー名＆キャラ名＆READY表示
           ctx.font = "bold 13px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillStyle = "#38bdf8";
-          ctx.fillText(mateName, mateX, mateY - 56);
+          ctx.fillStyle = isReady ? "#4ade80" : "#38bdf8";
+          ctx.fillText(mateName + (isReady ? " ✓" : ""), mateX, mateY - 58);
+
           ctx.font = "bold 11px sans-serif";
           ctx.fillStyle = "#e2e8f0";
-          ctx.fillText(mateCharName, mateX, mateY - 40);
+          ctx.fillText(mateCharName, mateX, mateY - 42);
 
-          // ゲーム本編と全く同じ3Dモデル描画関数でくるくる回転描画
+          // ゲーム本編と同じ3Dモデルをくるくる回転描画
           if (typeof drawBrawlerModelOnly === "function") {
             const fakeMateEnt = {
               id: 2,
@@ -9354,36 +9381,63 @@ function applyRemoteCoopPacket(data) {
   }
   requestAnimationFrame(renderLobbyMate);
 
-  // 定期チェック：UI整理・選択キャラ＆モード同期・試合中のキャラ＆サッカーモード補正
+  // 定期同期：上のモーダルを完全非表示＋ホーム画面のPLAYボタン・キャラ変更・モード変更をそのまま連動
   setInterval(async () => {
     const isCoop = window.coopState && window.coopState.active;
+    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
+    const floatBox = ensureGuestFloatControls();
+
+    // 上部のルームバーは常に完全に隠す
+    const roomModal = document.getElementById("coopRoomModal");
+    if (roomModal) roomModal.classList.add("hidden");
+
     if (!isCoop || !window.coopState.roomId) {
       lastSentCharId = null;
       lastSentMode = null;
+      floatBox.style.display = "none";
       return;
     }
 
     const isHost = window.coopState.role === "host";
-    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
 
-    // 1. ロビー待機中：ホーム画面が見えるようにモーダルを上部バー化＋キャラ・モード変更を即同期
     if (!isPlaying) {
+      // フレンド一覧モーダルも閉じる
       const friendsModal = document.getElementById("friendsModal");
       if (friendsModal) friendsModal.classList.add("hidden");
 
-      const roomModal = document.getElementById("coopRoomModal");
-      if (roomModal) {
-        roomModal.classList.remove("inset-0", "bg-slate-950/90", "backdrop-blur-md", "items-center", "justify-center", "p-3", "sm:p-6");
-        roomModal.classList.add("inset-x-0", "top-14", "pointer-events-none");
-        roomModal.style.background = "transparent";
-
-        const hasOtherModal = Array.from(document.querySelectorAll(".fixed.inset-0")).some(
-          (m) => m.id !== "coopRoomModal" && m.id !== "authScreen" && !m.classList.contains("hidden") && m.style.display !== "none"
-        );
-        roomModal.style.zIndex = hasOtherModal ? "5" : "40";
+      // 右下の最小限ボタン表示（ゲストは準備OK＋退出、ホストは解散のみ）
+      floatBox.style.display = "flex";
+      const rBtn = document.getElementById("coopCleanReadyBtn");
+      const lBtn = document.getElementById("coopCleanLeaveBtn");
+      if (isHost) {
+        if (rBtn) rBtn.style.display = "none";
+        if (lBtn) lBtn.textContent = "チーム解散";
+      } else {
+        if (rBtn) {
+          rBtn.style.display = "block";
+          const amIReady = !!window.coopState.roomData?.guest?.ready;
+          rBtn.textContent = amIReady ? "✅ 準備完了！" : "✋ 準備OK";
+          rBtn.style.background = amIReady
+            ? "linear-gradient(180deg,#4ade80,#16a34a)"
+            : "linear-gradient(180deg,#38bdf8,#0284c7)";
+        }
+        if (lBtn) lBtn.textContent = "チーム退出";
       }
 
-      // 自分が選んだ最新キャラ（selectedData）を Firestore へ即送信
+      // ホーム画面の通常の「バトル開始（PLAY）」ボタンをホストの協力戦開始に連動
+      const homePlayBtn = document.getElementById("playBtn") || document.getElementById("startBtn");
+      if (homePlayBtn && !homePlayBtn._coopHooked) {
+        homePlayBtn._coopHooked = true;
+        homePlayBtn.addEventListener("click", (e) => {
+          if (window.coopState && window.coopState.active && window.coopState.role === "host") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            document.getElementById("coopStartMatchBtn")?.click();
+          }
+        }, true);
+      }
+
+      // ホーム画面で選んだキャラ（selectedData）とモードを即座に Firestore へ同期
       const curCharId = (typeof selectedData !== "undefined" && selectedData.id) ? selectedData.id : null;
       const curCharName = (typeof selectedData !== "undefined" && selectedData.name) ? selectedData.name : "";
       const curMode = (isHost && typeof selectedGameMode !== "undefined") ? selectedGameMode : null;
@@ -9407,7 +9461,10 @@ function applyRemoteCoopPacket(data) {
       return;
     }
 
-    // 2. 試合中：自分と味方のキャラ（role）とサッカーモードを一致させる
+    // 試合中はフローティングボタンを隠す
+    floatBox.style.display = "none";
+
+    // 試合中：お互いが選んだ本物のキャラとサッカーモードを一致させる
     if (typeof gameState !== "undefined" && Array.isArray(gameState.entities) && window.coopState.roomData) {
       const rData = window.coopState.roomData;
       const myCharId = isHost ? rData.host?.charId : rData.guest?.charId;
