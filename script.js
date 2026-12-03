@@ -9645,7 +9645,7 @@ function applyRemoteCoopPacket(data) {
   }, 200);
 })();
 // ============================================================================
-// 8. キャラクター別トロフィーシステム（勝利 +8 / 敗北 -4 / ホーム・キャラ選択・リザルト表示）
+// 8. キャラクター別トロフィーシステム（勝利 +8 / 敗北 -4 / 画面常時表示＆キャラ選択全カード表示）
 // ============================================================================
 (function installBrawlerTrophySystem() {
   if (window._brawlerTrophySystemInstalled) return;
@@ -9654,9 +9654,7 @@ function applyRemoteCoopPacket(data) {
   const STORAGE_KEY = "shadowBrawl_brawlerTrophies_v1";
   let trophyMap = {};
   let lastAwardedMatchId = null;
-  let lastResultToast = null; // { charName, delta, newTotal, expireAt }
 
-  // 1. ローカル保存データの読み込み
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) trophyMap = JSON.parse(saved) || {};
@@ -9664,7 +9662,6 @@ function applyRemoteCoopPacket(data) {
     trophyMap = {};
   }
 
-  // 全キャラの初期トロフィー（0）を保証
   function ensureAllRosterEntries() {
     if (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) {
       for (const b of BRAWLER_ROSTER) {
@@ -9676,13 +9673,11 @@ function applyRemoteCoopPacket(data) {
   }
   ensureAllRosterEntries();
 
-  // 合計トロフィーを計算
   function getTotalTrophies() {
     ensureAllRosterEntries();
     return Object.values(trophyMap).reduce((sum, v) => sum + (Number(v) || 0), 0);
   }
 
-  // 外部からも参照できるように公開
   window.getBrawlerTrophy = function(charId) {
     ensureAllRosterEntries();
     return Number(trophyMap[charId]) || 0;
@@ -9693,13 +9688,11 @@ function applyRemoteCoopPacket(data) {
   };
   window.getTotalBrawlerTrophies = getTotalTrophies;
 
-  // 保存処理（localStorage ＋ ログイン中なら Firestore にも同期）
   async function saveTrophies() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(trophyMap));
     } catch (e) {}
 
-    // ゲーム側のプレイヤー統計があれば合計トロフィーも同期
     if (typeof playerStats !== "undefined" && playerStats) {
       playerStats.trophies = getTotalTrophies();
       playerStats.brawlerTrophies = Object.assign({}, trophyMap);
@@ -9715,7 +9708,6 @@ function applyRemoteCoopPacket(data) {
     } catch (e) {}
   }
 
-  // 現在選択中のキャラIDを取得
   function getCurrentSelectedCharId() {
     if (typeof selectedData !== "undefined" && selectedData && selectedData.id) return selectedData.id;
     if (typeof selectedBrawler !== "undefined" && selectedBrawler) return typeof selectedBrawler === "string" ? selectedBrawler : selectedBrawler.id;
@@ -9724,38 +9716,83 @@ function applyRemoteCoopPacket(data) {
     return "blaze";
   }
 
-  // 角丸矩形ヘルパー
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-  }
-
-  // 2. ホーム画面の自分キャラ頭上に「現在キャラのトロフィー」＋「合計トロフィー」を表示する専用HUD
-  function getHomeTrophyCanvas() {
-    let c = document.getElementById("brawlerTrophyHudCanvas");
-    if (!c) {
-      c = document.createElement("canvas");
-      c.id = "brawlerTrophyHudCanvas";
-      c.style.cssText = "position:fixed; left:calc(50% - 110px); top:calc(50% - 185px); width:220px; height:64px; pointer-events:none; z-index:26; display:none;";
-      document.body.appendChild(c);
+  function getCurrentSelectedCharName(charId) {
+    if (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) {
+      const found = BRAWLER_ROSTER.find((b) => b.id === charId);
+      if (found && found.name) return found.name;
     }
-    return c;
+    if (typeof selectedData !== "undefined" && selectedData && selectedData.name) return selectedData.name;
+    return charId;
   }
 
-  // 3. 試合終了時のトロフィー変動（勝利 +8 / 敗北 -4）を自動判定・付与
+  // 1. 画面上部に常に表示されるトロフィーバー（選択キャラトロフィー ＋ 総トロフィー）
+  function ensureAlwaysVisibleTrophyBar() {
+    let bar = document.getElementById("alwaysVisibleTrophyBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "alwaysVisibleTrophyBar";
+      bar.style.cssText = [
+        "position:fixed",
+        "top:12px",
+        "left:50%",
+        "transform:translateX(-50%)",
+        "z-index:9998",
+        "display:flex",
+        "align-items:center",
+        "gap:10px",
+        "background:rgba(15,23,42,0.90)",
+        "border:2px solid #f59e0b",
+        "border-radius:999px",
+        "padding:5px 16px",
+        "box-shadow:0 4px 16px rgba(0,0,0,0.55)",
+        "pointer-events:none",
+        "backdrop-filter:blur(6px)",
+        "white-space:nowrap"
+      ].join(";");
+      bar.innerHTML = `
+        <span id="avtbCharLabel" style="font-size:12px; font-weight:800; color:#e2e8f0;">ブレイズ</span>
+        <span id="avtbCharTrophy" style="font-size:15px; font-weight:900; color:#fbbf24;">🏆 0</span>
+        <span style="width:1px; height:14px; background:rgba(148,163,184,0.4);"></span>
+        <span id="avtbTotalTrophy" style="font-size:12px; font-weight:800; color:#38bdf8;">総トロフィー 🏆 0</span>
+      `;
+      document.body.appendChild(bar);
+    }
+    return bar;
+  }
+
+  function updateAlwaysVisibleTrophyBar() {
+    const bar = ensureAlwaysVisibleTrophyBar();
+    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
+    const authScreen = document.getElementById("authScreen");
+    const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
+
+    // 試合中とログイン画面以外は常に表示
+    if (isPlaying || isAuthVisible) {
+      bar.style.display = "none";
+      return;
+    }
+
+    bar.style.display = "flex";
+    const curId = getCurrentSelectedCharId();
+    const curName = getCurrentSelectedCharName(curId);
+    const curVal = window.getBrawlerTrophy(curId);
+    const totalVal = getTotalTrophies();
+
+    const charLabelEl = document.getElementById("avtbCharLabel");
+    const charTrophyEl = document.getElementById("avtbCharTrophy");
+    const totalTrophyEl = document.getElementById("avtbTotalTrophy");
+
+    if (charLabelEl && charLabelEl.textContent !== curName) charLabelEl.textContent = curName;
+    const cStr = `🏆 ${curVal}`;
+    if (charTrophyEl && charTrophyEl.textContent !== cStr) charTrophyEl.textContent = cStr;
+    const tStr = `総トロフィー 🏆 ${totalVal}`;
+    if (totalTrophyEl && totalTrophyEl.textContent !== tStr) totalTrophyEl.textContent = tStr;
+  }
+
+  // 2. 試合終了時のトロフィー変動（勝利 +8 / 敗北 -4）
   function checkMatchResultAndAwardTrophy() {
     if (typeof gameState === "undefined") return;
 
-    // 試合が始まったら新しいマッチとしてリセット
     if (gameState.status === "playing") {
       if (!window._currentMatchTrophyToken) {
         window._currentMatchTrophyToken = "match_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
@@ -9763,20 +9800,18 @@ function applyRemoteCoopPacket(data) {
       return;
     }
 
-    // 試合終了ステータスを検知（gameover / ended / result / victory / defeat など幅広く対応）
     const isEnded =
       gameState.status === "gameover" ||
       gameState.status === "ended" ||
       gameState.status === "result" ||
       gameState.status === "finished" ||
-      gameState.winner !== undefined && gameState.winner !== null;
+      (gameState.winner !== undefined && gameState.winner !== null);
 
     if (!isEnded) return;
 
     const token = window._currentMatchTrophyToken || "default_match";
     if (lastAwardedMatchId === token) return;
 
-    // 自分が青チーム（player）なので、青チームの勝利かどうかを判定
     const me = Array.isArray(gameState.entities) ? gameState.entities.find((e) => e.isPlayer) : null;
     const myTeam = (me && me.team) || "blue";
 
@@ -9792,7 +9827,6 @@ function applyRemoteCoopPacket(data) {
     } else if (typeof gameState.result === "string") {
       didWin = gameState.result === "win" || gameState.result === "victory";
     } else {
-      // スコアから判定（サッカー・エメラルド・ノックアウト・危険地帯）
       const bScore = (gameState.soccer && gameState.soccer.blueGoals) || gameState.blueGems || (gameState.knockout && gameState.knockout.blueRounds) || 0;
       const rScore = (gameState.soccer && gameState.soccer.redGoals) || gameState.redGems || (gameState.knockout && gameState.knockout.redRounds) || 0;
       if (bScore !== rScore) {
@@ -9810,32 +9844,18 @@ function applyRemoteCoopPacket(data) {
 
     const prevTrophy = Number(trophyMap[usedCharId]) || 0;
     let delta = 0;
-    if (didWin === "draw") {
-      delta = 0;
-    } else if (didWin === true) {
-      delta = 8;
-    } else {
-      delta = -4;
-    }
+    if (didWin === "draw") delta = 0;
+    else if (didWin === true) delta = 8;
+    else delta = -4;
 
     const nextTrophy = Math.max(0, prevTrophy + delta);
     trophyMap[usedCharId] = nextTrophy;
     saveTrophies();
 
-    const rosterObj = (typeof BRAWLER_ROSTER !== "undefined") ? BRAWLER_ROSTER.find((b) => b.id === usedCharId) : null;
-    const charName = (rosterObj && rosterObj.name) || usedCharId;
-
-    lastResultToast = {
-      charName: charName,
-      delta: delta,
-      newTotal: nextTrophy,
-      expireAt: Date.now() + 9000
-    };
-
-    showResultTrophyBanner(lastResultToast);
+    const charName = getCurrentSelectedCharName(usedCharId);
+    showResultTrophyBanner({ charName, delta, newTotal: nextTrophy });
   }
 
-  // リザルト画面上に「🏆 ブレイズ +8 (合計 128)」の大きな結果バッジを表示
   function showResultTrophyBanner(info) {
     let banner = document.getElementById("brawlerTrophyResultBanner");
     if (!banner) {
@@ -9852,7 +9872,7 @@ function applyRemoteCoopPacket(data) {
     const border = isPlus ? "#22c55e" : (isMinus ? "#f43f5e" : "#64748b");
 
     banner.innerHTML = `
-      <div style="background:rgba(15,23,42,0.94); border:2.5px solid ${border}; border-radius:18px; padding:12px 24px; box-shadow:0 10px 30px rgba(0,0,0,0.65); display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
+      <div style="background:rgba(15,23,42,0.95); border:2.5px solid ${border}; border-radius:18px; padding:12px 24px; box-shadow:0 10px 30px rgba(0,0,0,0.65); display:inline-flex; flex-direction:column; align-items:center; gap:4px;">
         <div style="font-size:12px; font-weight:800; color:#94a3b8;">${info.charName} トロフィー</div>
         <div style="font-size:26px; font-weight:900; color:${color}; text-shadow:0 2px 8px rgba(0,0,0,0.6);">🏆 ${info.newTotal} <span style="font-size:20px;">(${deltaStr})</span></div>
       </div>
@@ -9868,115 +9888,94 @@ function applyRemoteCoopPacket(data) {
     }, 6500);
   }
 
-  // 4. キャラ選択画面のカードにも各キャラのトロフィーバッジを自動注入
+  // 3. キャラ選択画面の全キャラカードにトロフィーバッジを確実に表示
   function injectTrophiesIntoRosterCards() {
     if (typeof BRAWLER_ROSTER === "undefined" || !Array.isArray(BRAWLER_ROSTER)) return;
     ensureAllRosterEntries();
 
-    const candidates = document.querySelectorAll("button, [data-brawler], [data-char], [data-id], .cursor-pointer");
-    for (const el of candidates) {
-      if (el.id === "coopCleanLeaveBtn" || el.closest("#coopCleanFloatControls")) continue;
-      const text = (el.textContent || "").trim();
-      if (!text || text.length > 60) continue;
+    // 画面内のすべてのクリック可能カード・グリッド要素を走査
+    const allEls = document.querySelectorAll("button, [data-brawler], [data-char], [data-id], .cursor-pointer, [class*='grid'] > div, [class*='brawler'], [class*='roster'] > div");
+    for (const el of allEls) {
+      if (el.id === "coopCleanLeaveBtn" || el.closest("#coopCleanFloatControls") || el.closest("#alwaysVisibleTrophyBar")) continue;
+      if (el.offsetParent === null) continue; // 非表示要素はスキップ
 
+      // カード内に既にバッジが親または子にあればスキップして重複を防ぐ
+      if (el.querySelector(".brawler-card-trophy-badge") && el.dataset.trophyBoundId) {
+        const boundId = el.dataset.trophyBoundId;
+        const badge = el.querySelector(".brawler-card-trophy-badge");
+        const nextText = `🏆 ${trophyMap[boundId] || 0}`;
+        if (badge && badge.textContent !== nextText) badge.textContent = nextText;
+        continue;
+      }
+
+      const text = (el.textContent || "").replace(/🏆\s*\d+/g, "").trim();
+      if (!text || text.length > 90) continue;
+
+      const attrId = (el.getAttribute("data-brawler") || el.getAttribute("data-char") || el.getAttribute("data-id") || "").toLowerCase();
       let matched = null;
-      const attrId = el.getAttribute("data-brawler") || el.getAttribute("data-char") || el.getAttribute("data-id") || "";
+
       for (const b of BRAWLER_ROSTER) {
         if (
-          (attrId && attrId.toLowerCase() === b.id.toLowerCase()) ||
-          text.includes(b.name)
+          (attrId && attrId === b.id.toLowerCase()) ||
+          text.includes(b.name) ||
+          text.toUpperCase().includes(b.id.toUpperCase())
         ) {
-          matched = b;
-          break;
+          // 複数のキャラ名が同時に含まれる親コンテナは除外
+          const otherMatch = BRAWLER_ROSTER.some((other) => other.id !== b.id && text.includes(other.name));
+          if (!otherMatch) {
+            matched = b;
+            break;
+          }
         }
       }
       if (!matched) continue;
 
-      // ホームのプレイボタンやナビボタンは除外（カードサイズのみ対象）
       const rect = el.getBoundingClientRect();
-      if (rect.width < 60 || rect.height < 55 || rect.height > 260) continue;
+      if (rect.width < 48 || rect.height < 48 || rect.height > 340) continue;
 
-      let tag = el.querySelector(".brawler-card-trophy-badge");
-      if (!tag) {
-        if (getComputedStyle(el).position === "static") {
-          el.style.position = "relative";
-        }
-        tag = document.createElement("div");
-        tag.className = "brawler-card-trophy-badge";
-        tag.style.cssText = "position:absolute; top:4px; right:4px; background:rgba(15,23,42,0.88); border:1px solid #f59e0b; color:#fbbf24; font-weight:900; font-size:10px; padding:1px 6px; border-radius:999px; pointer-events:none; z-index:5;";
-        el.appendChild(tag);
+      // すでに親要素側にバッジが付いている場合は子要素に二重追加しない
+      if (el.parentElement && el.parentElement.querySelector(":scope > .brawler-card-trophy-badge")) continue;
+
+      if (getComputedStyle(el).position === "static") {
+        el.style.position = "relative";
       }
-      const val = trophyMap[matched.id] || 0;
-      const label = `🏆 ${val}`;
-      if (tag.textContent !== label) {
-        tag.textContent = label;
-      }
+      el.dataset.trophyBoundId = matched.id;
+
+      const tag = document.createElement("div");
+      tag.className = "brawler-card-trophy-badge";
+      tag.style.cssText = [
+        "position:absolute",
+        "top:5px",
+        "right:5px",
+        "background:rgba(15,23,42,0.92)",
+        "border:1.5px solid #f59e0b",
+        "color:#fbbf24",
+        "font-weight:900",
+        "font-size:11px",
+        "line-height:1.2",
+        "padding:2px 7px",
+        "border-radius:999px",
+        "box-shadow:0 2px 6px rgba(0,0,0,0.5)",
+        "pointer-events:none",
+        "z-index:10"
+      ].join(";");
+      tag.textContent = `🏆 ${trophyMap[matched.id] || 0}`;
+      el.appendChild(tag);
     }
   }
 
-  // 5. ホーム画面の頭上トロフィー表示ループ
-  function renderTrophyHud() {
-    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
-    const hudCanvas = getHomeTrophyCanvas();
-
-    // 他の全画面モーダル（キャラ選択やフレンド画面など）が開いているときは隠す
-    const hasModalOpen = Array.from(document.querySelectorAll(".fixed.inset-0")).some(
-      (m) => m.id !== "coopRoomModal" && !m.classList.contains("hidden") && m.style.display !== "none"
-    );
-
-    if (!isPlaying && !hasModalOpen) {
-      hudCanvas.style.display = "block";
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = 220;
-      const h = 64;
-      if (hudCanvas.width !== w * dpr || hudCanvas.height !== h * dpr) {
-        hudCanvas.width = w * dpr;
-        hudCanvas.height = h * dpr;
-      }
-
-      const curId = getCurrentSelectedCharId();
-      const curTrophy = window.getBrawlerTrophy(curId);
-      const totalTrophy = getTotalTrophies();
-
-      const ctx = hudCanvas.getContext("2d");
-      ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const cx = w * 0.5;
-
-      // キャラ別トロフィーの金色ピルバッジ
-      const pillW = 112;
-      const pillH = 28;
-      roundRect(ctx, cx - pillW / 2, 10, pillW, pillH, 14);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#f59e0b";
-      ctx.stroke();
-
-      ctx.textAlign = "center";
-      ctx.font = "900 14px sans-serif";
-      ctx.fillStyle = "#fbbf24";
-      ctx.fillText(`🏆 ${curTrophy}`, cx, 29);
-
-      // その下に小さく総トロフィー数も表示
-      ctx.font = "bold 10px sans-serif";
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillText(`総トロフィー: ${totalTrophy}`, cx, 52);
-
-      ctx.restore();
-    } else {
-      hudCanvas.style.display = "none";
-    }
-
-    requestAnimationFrame(renderTrophyHud);
-  }
-  requestAnimationFrame(renderTrophyHud);
-
-  // 定期監視（勝敗判定 ＋ キャラ一覧カードのトロフィー表示更新）
+  // 常時監視・即時反映ループ
   setInterval(() => {
+    updateAlwaysVisibleTrophyBar();
     checkMatchResultAndAwardTrophy();
     injectTrophiesIntoRosterCards();
-  }, 250);
+  }, 150);
+
+  // キャラ選択画面を開いた瞬間にも即反映
+  document.addEventListener("click", () => {
+    setTimeout(() => {
+      updateAlwaysVisibleTrophyBar();
+      injectTrophiesIntoRosterCards();
+    }, 40);
+  }, true);
 })();
