@@ -9387,60 +9387,105 @@ setInterval(() => {
     }
   }
 }, 200);
-// 8. チーム編成中でもキャラ変更を解放し、変更したキャラをリアルタイムで相手・試合開始データへ同期する
+// 8. チーム編成中のキャラ選択を解放し、画面上のキャラ表示から選択キャラを自動検出して相手・試合へ同期
 (function installCoopRoleSwitchSync() {
   if (window._coopRoleSwitchInstalled) return;
   window._coopRoleSwitchInstalled = true;
 
   let lastSyncedRole = null;
 
-  setInterval(async () => {
-    const isCoopLobby = window.coopState &&
-                        window.coopState.active &&
-                        window.coopState.roomId &&
-                        (typeof gameState === "undefined" || gameState.status !== "playing");
+  // 画面上の日本語/英語のキャラ表示から内部キャラIDを特定するヘルパー
+  function detectCurrentSelectedRole() {
+    if (typeof selectedRole !== "undefined" && selectedRole) return selectedRole;
+    if (typeof currentBrawler !== "undefined" && currentBrawler) return currentBrawler;
+    if (typeof gameState !== "undefined" && gameState.selectedRole) return gameState.selectedRole;
 
-    if (!isCoopLobby) {
+    // 画面テキスト（「BLAZE - ブレイズ」「SAITAL」「MIKOTO - ミコト」等）から判定
+    const bodyText = document.body ? document.body.innerText : "";
+    const roleMap = [
+      { keys: ["BLAZE", "ブレイズ"], id: "blaze" },
+      { keys: ["SAITAL", "サイタル"], id: "saital" },
+      { keys: ["MIKOTO", "ミコト"], id: "mikoto" },
+      { keys: ["VIPER", "ヴァイパー"], id: "viper" },
+      { keys: ["FROST", "フロスト"], id: "frost" },
+      { keys: ["TITAN", "タイタン"], id: "titan" },
+      { keys: ["VOLT", "ボルト"], id: "volt" },
+      { keys: ["SHADOW", "シャドウ"], id: "shadow" },
+      { keys: ["NOVA", "ノヴァ"], id: "nova" },
+      { keys: ["TEST", "テスト"], id: "test" }
+    ];
+
+    // ホーム画面のキャラ名表示要素を優先チェック
+    const nameEls = document.querySelectorAll("h1, h2, h3, div, span");
+    for (const el of nameEls) {
+      if (el.children.length > 0) continue;
+      const t = (el.textContent || "").trim();
+      if (t.length > 0 && t.length < 30 && t.includes("-")) {
+        for (const r of roleMap) {
+          if (r.keys.some((k) => t.toUpperCase().includes(k))) return r.id;
+        }
+      }
+    }
+
+    return localStorage.getItem("selectedRole") || "blaze";
+  }
+
+  setInterval(async () => {
+    const isCoop = window.coopState && window.coopState.active;
+    const isPlaying = typeof gameState !== "undefined" && gameState.status === "playing";
+
+    // バトル中：お互いが選んだ本物のキャラ（role）を強制適用して「勝手にブレイズやミコトになる」のを防ぐ
+    if (isCoop && isPlaying && Array.isArray(gameState.entities)) {
+      const isHost = window.coopState.role === "host";
+      const myRole = detectCurrentSelectedRole();
+      const mateInfo = isHost ? window.coopState.guestInfo : window.coopState.hostInfo;
+      const mateRole = (mateInfo && mateInfo.role) || window.coopState.friendRole;
+
+      const me = gameState.entities.find((e) => e.isPlayer);
+      if (me && myRole && me.role !== myRole) {
+        me.role = myRole;
+      }
+
+      const friend = gameState.entities.find((e) => e.isCoopFriend);
+      if (friend && mateRole && friend.role !== mateRole) {
+        friend.role = mateRole;
+      }
+      return;
+    }
+
+    // ロビー待機中
+    if (!isCoop || !window.coopState.roomId) {
       lastSyncedRole = null;
       return;
     }
 
-    // 1. ホーム画面の「キャラ選択」ボタンやモーダルがロックされていたら解除
-    const charBtn = document.getElementById("charSelectBtn") || document.querySelector("[data-action='select-char']");
-    if (charBtn) {
-      charBtn.disabled = false;
-      charBtn.style.pointerEvents = "auto";
-      charBtn.style.opacity = "1";
-    }
-
-    // キャラ選択画面（モーダル）が開いている間は、チームバーが邪魔にならないよう背面に下げる
+    // キャラ選択モーダルが開いている間はチームバーを背面に下げて操作を邪魔しない
     const roomModal = document.getElementById("coopRoomModal");
-    const charModal = document.getElementById("characterModal") || document.getElementById("charModal") || document.getElementById("brawlerSelectModal");
     if (roomModal) {
-      const isCharModalOpen = charModal && !charModal.classList.contains("hidden") && charModal.style.display !== "none";
-      roomModal.style.zIndex = isCharModalOpen ? "10" : "40";
+      const hasOpenModal = Array.from(document.querySelectorAll(".fixed.inset-0")).some(
+        (m) => m.id !== "coopRoomModal" && m.id !== "authScreen" && !m.classList.contains("hidden") && m.style.display !== "none"
+      );
+      roomModal.style.zIndex = hasOpenModal ? "5" : "40";
     }
 
-    // 2. 現在の自分の選択キャラ（role）を取得（ゲームの変数名に合わせて自動検出）
-    const currentRole = (typeof selectedRole !== "undefined" && selectedRole) ||
-                        (typeof gameState !== "undefined" && gameState.selectedRole) ||
-                        localStorage.getItem("selectedRole") ||
-                        window.currentRole ||
-                        null;
-
-    // 3. キャラが変わっていたら Firestore のルーム情報（host.role / guest.role）を即更新
+    // 現在のキャラを検出してFirestoreのルームへ送信
+    const currentRole = detectCurrentSelectedRole();
     if (currentRole && currentRole !== lastSyncedRole) {
       lastSyncedRole = currentRole;
       const isHost = window.coopState.role === "host";
-      const roleField = isHost ? "host.role" : "guest.role";
+      if (isHost) {
+        window.coopState.hostInfo = Object.assign({}, window.coopState.hostInfo, { role: currentRole });
+      } else {
+        window.coopState.guestInfo = Object.assign({}, window.coopState.guestInfo, { role: currentRole });
+      }
 
       try {
         if (typeof coopUpdateDoc === "function" && typeof coopDoc === "function") {
           await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
-            [roleField]: currentRole
+            [isHost ? "host.role" : "guest.role"]: currentRole
           });
         }
       } catch (e) {}
     }
-  }, 300);
+  }, 250);
 })();
