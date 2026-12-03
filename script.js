@@ -9149,17 +9149,19 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(syncCoopFrame);
 })();
-// 7. 上部バー完全非表示＋専用キャンバスで右隣に味方3Dキャラ表示＋キャラ変更同期
-(function installCleanLobbyMate() {
-  if (window._cleanLobbyMateInstalled) return;
-  window._cleanLobbyMateInstalled = true;
+// 7. 元の「プレイ」ボタンを「準備完了」に統合＋両方押したら自動マッチ開始＋専用キャンバスで右隣に味方表示
+(function installBrawlStyleCoopLobby() {
+  if (window._brawlStyleCoopLobbyInstalled) return;
+  window._brawlStyleCoopLobbyInstalled = true;
 
   let spinAngle = 0;
   let lastFrame = performance.now();
   let lastSentCharId = null;
   let lastSentMode = null;
+  let originalPlayBtnHtml = null;
+  let matchLaunching = false;
 
-  // 味方キャラ専用の透明キャンバスを画面中央の右隣に作成（背景クリアで消えない）
+  // 味方キャラ専用の透明キャンバスを画面中央の右隣に作成
   function getMateOverlayCanvas() {
     let c = document.getElementById("coopMateOverlayCanvas");
     if (!c) {
@@ -9169,6 +9171,17 @@ function applyRemoteCoopPacket(data) {
       document.body.appendChild(c);
     }
     return c;
+  }
+
+  // 元の「プレイ」ボタンを取得する
+  function getHomePlayButton() {
+    const byId = document.getElementById("playBtn") || document.getElementById("startBtn") || document.getElementById("battleBtn");
+    if (byId) return byId;
+    const btns = Array.from(document.querySelectorAll("#homeScreen button, button"));
+    return btns.find((b) => {
+      const t = (b.textContent || "").trim();
+      return t.includes("プレイ") || t.toUpperCase().includes("PLAY") || t.includes("バトル開始");
+    }) || null;
   }
 
   function detectMyCurrentBrawler(clickedEl) {
@@ -9257,24 +9270,18 @@ function applyRemoteCoopPacket(data) {
     }
   }, true);
 
-  function ensureGuestFloatControls() {
+  // 右下には「チーム解散 / チーム退出」の小さなリンクボタンのみ配置
+  function ensureLeaveControl() {
     let box = document.getElementById("coopCleanFloatControls");
     if (!box) {
       box = document.createElement("div");
       box.id = "coopCleanFloatControls";
-      box.style.cssText = "position:fixed; right:16px; bottom:96px; z-index:9999; display:none; flex-direction:column; gap:8px; align-items:flex-end; pointer-events:auto;";
+      box.style.cssText = "position:fixed; right:16px; bottom:96px; z-index:9999; display:none; flex-direction:column; gap:6px; align-items:flex-end; pointer-events:auto;";
       box.innerHTML = `
-        <div id="coopCleanStatusBadge" style="background:rgba(15,23,42,0.9); color:#38bdf8; font-weight:800; font-size:11px; padding:4px 10px; border-radius:8px; border:1px solid #38bdf8;">🤝 協力チーム中</div>
-        <button id="coopCleanReadyBtn" type="button" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#0f172a; font-weight:900; font-size:14px; padding:10px 18px; border-radius:14px; border:2px solid #bae6fd; box-shadow:0 4px 14px rgba(0,0,0,0.6); cursor:pointer;">✋ 準備OK</button>
-        <button id="coopCleanLeaveBtn" type="button" style="background:rgba(15,23,42,0.9); color:#fda4af; font-weight:800; font-size:11px; padding:6px 12px; border-radius:10px; border:1px solid rgba(244,63,94,0.6); cursor:pointer;">チーム退出</button>
+        <button id="coopCleanLeaveBtn" type="button" style="background:rgba(15,23,42,0.88); color:#fda4af; font-weight:800; font-size:11px; padding:6px 12px; border-radius:10px; border:1px solid rgba(244,63,94,0.6); cursor:pointer;">チーム退出</button>
       `;
       document.body.appendChild(box);
 
-      document.getElementById("coopCleanReadyBtn").onclick = () => {
-        pushMyCharToRoom(true, null);
-        const btn = document.getElementById("coopReadyToggleBtn");
-        if (btn) btn.click();
-      };
       document.getElementById("coopCleanLeaveBtn").onclick = () => {
         const btn = document.getElementById("leaveCoopRoomBtn");
         if (btn) btn.click();
@@ -9283,6 +9290,7 @@ function applyRemoteCoopPacket(data) {
     return box;
   }
 
+  // 右隣の専用キャンバスに味方キャラをくるくる描画
   function renderLobbyMate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
@@ -9304,7 +9312,7 @@ function applyRemoteCoopPacket(data) {
         const mateCharId = mate.charId || "blaze";
         const mateCharName = mate.charName || "ブレイズ";
         const mateName = mate.name || (isHost ? "ゲスト" : "ホスト");
-        const isReady = isHost ? !!mate.ready : true;
+        const isReady = !!mate.ready;
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = 160;
@@ -9365,6 +9373,7 @@ function applyRemoteCoopPacket(data) {
   }
   requestAnimationFrame(renderLobbyMate);
 
+  // 定期同期：元の「プレイ」ボタンを「準備完了」に差し替え＆両方が押したら自動開始
   setInterval(async () => {
     const roomModal = document.getElementById("coopRoomModal");
     if (roomModal && !roomModal.classList.contains("hidden")) {
@@ -9373,59 +9382,101 @@ function applyRemoteCoopPacket(data) {
 
     const isCoop = window.coopState && window.coopState.active;
     const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
-    const floatBox = ensureGuestFloatControls();
+    const leaveBox = ensureLeaveControl();
+    const playBtn = getHomePlayButton();
 
+    // チーム外なら元の「プレイ」ボタン表記に戻す
     if (!isCoop || !window.coopState.roomId) {
       lastSentCharId = null;
       lastSentMode = null;
-      floatBox.style.display = "none";
+      matchLaunching = false;
+      leaveBox.style.display = "none";
+      if (playBtn && originalPlayBtnHtml !== null) {
+        playBtn.innerHTML = originalPlayBtnHtml;
+        playBtn.style.filter = "";
+        originalPlayBtnHtml = null;
+      }
       return;
     }
 
     const isHost = window.coopState.role === "host";
+    const rData = window.coopState.roomData || {};
+
+    // ルーム作成直後に host.ready が true になっていたら、最初は未準備(false)にリセットする
+    if (isHost && rData.status === "lobby" && rData.host && rData.host.ready === true && !window._hostReadyInitialized) {
+      window._hostReadyInitialized = true;
+      try {
+        await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), { "host.ready": false });
+      } catch (e) {}
+    }
 
     if (!isPlaying) {
       const friendsModal = document.getElementById("friendsModal");
       if (friendsModal) friendsModal.classList.add("hidden");
 
-      floatBox.style.display = "flex";
-      const rBtn = document.getElementById("coopCleanReadyBtn");
+      leaveBox.style.display = "flex";
       const lBtn = document.getElementById("coopCleanLeaveBtn");
-      const badge = document.getElementById("coopCleanStatusBadge");
+      if (lBtn) lBtn.textContent = isHost ? "チーム解散" : "チーム退出";
 
-      if (isHost) {
-        if (rBtn) rBtn.style.display = "none";
-        if (lBtn) lBtn.textContent = "チーム解散";
-        const gJoined = !!(window.coopState.roomData && window.coopState.roomData.guest && window.coopState.roomData.guest.joined);
-        const gReady = !!(window.coopState.roomData && window.coopState.roomData.guest && window.coopState.roomData.guest.ready);
-        if (badge) {
-          badge.textContent = !gJoined ? "⏳ フレンド参加待ち..." : (gReady ? "✅ フレンド準備OK！" : "⏳ フレンド準備中...");
+      const myReady = isHost ? !!(rData.host && rData.host.ready) : !!(rData.guest && rData.guest.ready);
+      const guestJoined = !!(rData.guest && rData.guest.joined);
+      const guestReady = !!(rData.guest && rData.guest.ready);
+      const hostReady = !!(rData.host && rData.host.ready);
+
+      // 元の「プレイ」ボタンを「準備完了 / 待機中」ボタンに書き換えてクリックをフック
+      if (playBtn) {
+        if (originalPlayBtnHtml === null) {
+          originalPlayBtnHtml = playBtn.innerHTML;
         }
-      } else {
-        if (rBtn) {
-          rBtn.style.display = "block";
-          const amIReady = !!(window.coopState.roomData && window.coopState.roomData.guest && window.coopState.roomData.guest.ready);
-          rBtn.textContent = amIReady ? "✅ 準備完了！" : "✋ 準備OK";
-          rBtn.style.background = amIReady
-            ? "linear-gradient(180deg,#4ade80,#16a34a)"
-            : "linear-gradient(180deg,#38bdf8,#0284c7)";
+
+        if (!playBtn._brawlCoopHooked) {
+          playBtn._brawlCoopHooked = true;
+          playBtn.addEventListener("click", async (e) => {
+            if (window.coopState && window.coopState.active && window.coopState.roomId) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+
+              const h = window.coopState.role === "host";
+              const curData = window.coopState.roomData || {};
+              const curReady = h ? !!(curData.host && curData.host.ready) : !!(curData.guest && curData.guest.ready);
+              const nextReady = !curReady;
+
+              await pushMyCharToRoom(true, null);
+              try {
+                await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
+                  [h ? "host.ready" : "guest.ready"]: nextReady,
+                  updatedAt: Date.now()
+                });
+              } catch (err) {}
+            }
+          }, true);
         }
-        if (lBtn) lBtn.textContent = "チーム退出";
-        if (badge) badge.textContent = "🤝 フレンドチーム参加中";
+
+        // ボタンの見た目とラベルを現在の準備状態に合わせて更新
+        if (!guestJoined) {
+          playBtn.innerHTML = myReady ? "✅ 準備完了（参加待ち...）" : "準備完了";
+          playBtn.style.filter = myReady ? "hue-rotate(90deg) brightness(1.1)" : "";
+        } else if (myReady) {
+          playBtn.innerHTML = "✅ 準備完了（相手待ち...）";
+          playBtn.style.filter = "hue-rotate(90deg) brightness(1.1)";
+        } else {
+          playBtn.innerHTML = "準備完了";
+          playBtn.style.filter = "";
+        }
       }
 
-      const homePlayBtn = document.getElementById("playBtn") || document.getElementById("startBtn");
-      if (homePlayBtn && !homePlayBtn._coopHooked) {
-        homePlayBtn._coopHooked = true;
-        homePlayBtn.addEventListener("click", async (e) => {
-          if (window.coopState && window.coopState.active && window.coopState.role === "host") {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            await pushMyCharToRoom(true, null);
-            const startBtn = document.getElementById("coopStartMatchBtn");
-            if (startBtn) startBtn.click();
-          }
-        }, true);
+      // ホストとゲストの「両方」が参加済み＆準備完了(ready === true)になったらホストが自動で試合開始を発火
+      if (isHost && rData.status === "lobby" && guestJoined && hostReady && guestReady && !matchLaunching) {
+        matchLaunching = true;
+        await pushMyCharToRoom(true, null);
+        try {
+          await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
+            status: "playing",
+            startedAt: Date.now()
+          });
+        } catch (e) {
+          matchLaunching = false;
+        }
       }
 
       await pushMyCharToRoom(false, null);
@@ -9440,10 +9491,11 @@ function applyRemoteCoopPacket(data) {
       return;
     }
 
-    floatBox.style.display = "none";
+    // 試合中
+    leaveBox.style.display = "none";
+    matchLaunching = false;
 
     if (typeof gameState !== "undefined" && Array.isArray(gameState.entities) && window.coopState.roomData) {
-      const rData = window.coopState.roomData;
       const myCharId = isHost ? (rData.host && rData.host.charId) : (rData.guest && rData.guest.charId);
       const mateCharId = isHost ? (rData.guest && rData.guest.charId) : (rData.host && rData.host.charId);
 
