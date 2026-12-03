@@ -9387,3 +9387,60 @@ setInterval(() => {
     }
   }
 }, 200);
+// 8. チーム編成中でもキャラ変更を解放し、変更したキャラをリアルタイムで相手・試合開始データへ同期する
+(function installCoopRoleSwitchSync() {
+  if (window._coopRoleSwitchInstalled) return;
+  window._coopRoleSwitchInstalled = true;
+
+  let lastSyncedRole = null;
+
+  setInterval(async () => {
+    const isCoopLobby = window.coopState &&
+                        window.coopState.active &&
+                        window.coopState.roomId &&
+                        (typeof gameState === "undefined" || gameState.status !== "playing");
+
+    if (!isCoopLobby) {
+      lastSyncedRole = null;
+      return;
+    }
+
+    // 1. ホーム画面の「キャラ選択」ボタンやモーダルがロックされていたら解除
+    const charBtn = document.getElementById("charSelectBtn") || document.querySelector("[data-action='select-char']");
+    if (charBtn) {
+      charBtn.disabled = false;
+      charBtn.style.pointerEvents = "auto";
+      charBtn.style.opacity = "1";
+    }
+
+    // キャラ選択画面（モーダル）が開いている間は、チームバーが邪魔にならないよう背面に下げる
+    const roomModal = document.getElementById("coopRoomModal");
+    const charModal = document.getElementById("characterModal") || document.getElementById("charModal") || document.getElementById("brawlerSelectModal");
+    if (roomModal) {
+      const isCharModalOpen = charModal && !charModal.classList.contains("hidden") && charModal.style.display !== "none";
+      roomModal.style.zIndex = isCharModalOpen ? "10" : "40";
+    }
+
+    // 2. 現在の自分の選択キャラ（role）を取得（ゲームの変数名に合わせて自動検出）
+    const currentRole = (typeof selectedRole !== "undefined" && selectedRole) ||
+                        (typeof gameState !== "undefined" && gameState.selectedRole) ||
+                        localStorage.getItem("selectedRole") ||
+                        window.currentRole ||
+                        null;
+
+    // 3. キャラが変わっていたら Firestore のルーム情報（host.role / guest.role）を即更新
+    if (currentRole && currentRole !== lastSyncedRole) {
+      lastSyncedRole = currentRole;
+      const isHost = window.coopState.role === "host";
+      const roleField = isHost ? "host.role" : "guest.role";
+
+      try {
+        if (typeof coopUpdateDoc === "function" && typeof coopDoc === "function") {
+          await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
+            [roleField]: currentRole
+          });
+        }
+      } catch (e) {}
+    }
+  }, 300);
+})();
