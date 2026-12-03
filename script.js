@@ -9149,7 +9149,7 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(syncCoopFrame);
 })();
-// 7. 上部バー完全非表示＋キャラ変更リアルタイム同期＋右隣に味方3Dキャラ表示（構文確定版）
+// 7. 上部バー完全非表示＋専用キャンバスで右隣に味方3Dキャラ表示＋キャラ変更同期
 (function installCleanLobbyMate() {
   if (window._cleanLobbyMateInstalled) return;
   window._cleanLobbyMateInstalled = true;
@@ -9159,14 +9159,16 @@ function applyRemoteCoopPacket(data) {
   let lastSentCharId = null;
   let lastSentMode = null;
 
-  function getVisibleLobbyCanvas() {
-    const canvases = Array.from(document.querySelectorAll("canvas"));
-    for (const c of canvases) {
-      if (c.offsetParent !== null && c.width > 100 && c.height > 100) {
-        return c;
-      }
+  // 味方キャラ専用の透明キャンバスを画面中央の右隣に作成（背景クリアで消えない）
+  function getMateOverlayCanvas() {
+    let c = document.getElementById("coopMateOverlayCanvas");
+    if (!c) {
+      c = document.createElement("canvas");
+      c.id = "coopMateOverlayCanvas";
+      c.style.cssText = "position:fixed; left:calc(50% + 40px); top:calc(50% - 110px); width:160px; height:220px; pointer-events:none; z-index:25; display:none;";
+      document.body.appendChild(c);
     }
-    return canvases[0] || null;
+    return c;
   }
 
   function detectMyCurrentBrawler(clickedEl) {
@@ -9288,67 +9290,75 @@ function applyRemoteCoopPacket(data) {
 
     const isCoop = window.coopState && window.coopState.active;
     const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
+    const overlayCanvas = getMateOverlayCanvas();
 
     if (isCoop && !isPlaying) {
       const isHost = window.coopState.role === "host";
       const rData = window.coopState.roomData || {};
       const mate = isHost ? rData.guest : rData.host;
-      const shouldShowMate = !isHost || (mate && mate.joined);
+      const shouldShowMate = !isHost || !!(mate && mate.joined);
 
-      if (shouldShowMate) {
-        const mateCharId = (mate && mate.charId) || "blaze";
-        const mateCharName = (mate && mate.charName) || "ブレイズ";
-        const mateName = (mate && mate.name) || (isHost ? "ゲスト" : "ホスト");
-        const isReady = isHost ? !!(mate && mate.ready) : true;
+      if (shouldShowMate && mate) {
+        overlayCanvas.style.display = "block";
 
-        const canvas = getVisibleLobbyCanvas();
-        const ctx = canvas ? canvas.getContext("2d") : null;
+        const mateCharId = mate.charId || "blaze";
+        const mateCharName = mate.charName || "ブレイズ";
+        const mateName = mate.name || (isHost ? "ゲスト" : "ホスト");
+        const isReady = isHost ? !!mate.ready : true;
 
-        if (ctx) {
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const w = canvas.width / dpr;
-          const h = canvas.height / dpr;
-
-          const mateX = w * 0.5 + 115;
-          const mateY = h * 0.50;
-
-          ctx.save();
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-          ctx.beginPath();
-          ctx.ellipse(mateX, mateY + 36, 34, 13, 0, 0, Math.PI * 2);
-          ctx.fillStyle = isReady ? "rgba(34, 197, 94, 0.25)" : "rgba(56, 189, 248, 0.25)";
-          ctx.fill();
-          ctx.lineWidth = 2.5;
-          ctx.strokeStyle = isReady ? "#22c55e" : "#38bdf8";
-          ctx.stroke();
-
-          ctx.font = "bold 13px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillStyle = isReady ? "#4ade80" : "#38bdf8";
-          ctx.fillText(mateName + (isReady ? " ✓" : ""), mateX, mateY - 58);
-
-          ctx.font = "bold 11px sans-serif";
-          ctx.fillStyle = "#e2e8f0";
-          ctx.fillText(mateCharName, mateX, mateY - 42);
-
-          if (typeof drawBrawlerModelOnly === "function") {
-            const fakeMateEnt = {
-              id: 2,
-              role: mateCharId,
-              team: "blue",
-              facingAngle: spinAngle,
-              walkAnim: 0,
-              hurtFlash: 0,
-              inBush: false,
-              dead: false
-            };
-            drawBrawlerModelOnly(ctx, fakeMateEnt, mateX, mateY, 1.35);
-          }
-
-          ctx.restore();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = 160;
+        const h = 220;
+        if (overlayCanvas.width !== w * dpr || overlayCanvas.height !== h * dpr) {
+          overlayCanvas.width = w * dpr;
+          overlayCanvas.height = h * dpr;
         }
+
+        const ctx = overlayCanvas.getContext("2d");
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w * 0.5;
+        const cy = h * 0.56;
+
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 36, 34, 13, 0, 0, Math.PI * 2);
+        ctx.fillStyle = isReady ? "rgba(34, 197, 94, 0.25)" : "rgba(56, 189, 248, 0.25)";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = isReady ? "#22c55e" : "#38bdf8";
+        ctx.stroke();
+
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = isReady ? "#4ade80" : "#38bdf8";
+        ctx.fillText(mateName + (isReady ? " ✓" : ""), cx, cy - 58);
+
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText(mateCharName, cx, cy - 42);
+
+        if (typeof drawBrawlerModelOnly === "function") {
+          const fakeMateEnt = {
+            id: 2,
+            role: mateCharId,
+            team: "blue",
+            facingAngle: spinAngle,
+            walkAnim: 0,
+            hurtFlash: 0,
+            inBush: false,
+            dead: false
+          };
+          drawBrawlerModelOnly(ctx, fakeMateEnt, cx, cy, 1.35);
+        }
+
+        ctx.restore();
+      } else {
+        overlayCanvas.style.display = "none";
       }
+    } else {
+      overlayCanvas.style.display = "none";
     }
 
     requestAnimationFrame(renderLobbyMate);
