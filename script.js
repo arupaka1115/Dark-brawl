@@ -9149,7 +9149,9 @@ function applyRemoteCoopPacket(data) {
 
   requestAnimationFrame(syncCoopFrame);
 })();
-// 7. 元の「プレイ」ボタンを「準備完了」に統合＋自分＆味方の頭上「準備中 / 準備完了」表示＆参加待ちコメント枠
+// ============================================================================
+// 7. 元の「プレイ」ボタンを「準備完了」に統合＋頭上トロフィー＆リーダー王冠(👑)＆準備表示
+// ============================================================================
 (function installBrawlStyleCoopLobby() {
   if (window._brawlStyleCoopLobbyInstalled) return;
   window._brawlStyleCoopLobbyInstalled = true;
@@ -9167,25 +9169,24 @@ function applyRemoteCoopPacket(data) {
     if (!c) {
       c = document.createElement("canvas");
       c.id = "coopMateOverlayCanvas";
-      c.style.cssText = "position:fixed; left:calc(50% + 36px); top:calc(50% - 125px); width:180px; height:240px; pointer-events:none; z-index:25; display:none;";
+      c.style.cssText = "position:fixed; left:calc(50% + 36px); top:calc(50% - 140px); width:180px; height:260px; pointer-events:none; z-index:25; display:none;";
       document.body.appendChild(c);
     }
     return c;
   }
 
-  // 自分のキャラの頭上にも「準備中... / ✔ 準備完了！」バッジを表示する専用キャンバス
+  // 自分のキャラの頭上用キャンバス（ソロでもチームでも「王冠・トロフィー・準備状態」を表示）
   function getSelfOverlayCanvas() {
     let c = document.getElementById("coopSelfOverlayCanvas");
     if (!c) {
       c = document.createElement("canvas");
       c.id = "coopSelfOverlayCanvas";
-      c.style.cssText = "position:fixed; left:calc(50% - 90px); top:calc(50% - 135px); width:180px; height:80px; pointer-events:none; z-index:25; display:none;";
+      c.style.cssText = "position:fixed; left:calc(50% - 100px); top:calc(50% - 180px); width:200px; height:120px; pointer-events:none; z-index:25; display:none;";
       document.body.appendChild(c);
     }
     return c;
   }
 
-  // 角丸矩形を描くヘルパー
   function drawRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -9200,7 +9201,38 @@ function applyRemoteCoopPacket(data) {
     ctx.closePath();
   }
 
-  // 元の「プレイ」ボタンを取得する
+  // リーダー用の黄金の王冠(👑)を描画するヘルパー
+  function drawLeaderCrown(ctx, cx, y) {
+    ctx.save();
+    ctx.font = "24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(250, 204, 21, 0.95)";
+    ctx.shadowBlur = 12;
+    ctx.fillText("👑", cx, y);
+    ctx.restore();
+  }
+
+  // キャラ頭上のトロフィーピルを描画するヘルパー
+  function drawHeadTrophyPill(ctx, cx, y, trophyCount) {
+    const label = `🏆 ${trophyCount}`;
+    ctx.save();
+    ctx.font = "900 12px sans-serif";
+    const textW = ctx.measureText(label).width;
+    const pillW = Math.max(68, textW + 22);
+    const pillH = 22;
+    drawRoundRect(ctx, cx - pillW / 2, y, pillW, pillH, 11);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#f59e0b";
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillText(label, cx, y + 15);
+    ctx.restore();
+  }
+
   function getHomePlayButton() {
     const byId = document.getElementById("playBtn") || document.getElementById("startBtn") || document.getElementById("battleBtn");
     if (byId) return byId;
@@ -9262,6 +9294,8 @@ function applyRemoteCoopPacket(data) {
     };
   }
 
+  window._detectMyCurrentBrawler = detectMyCurrentBrawler;
+
   async function pushMyCharToRoom(force, clickedEl) {
     if (!window.coopState || !window.coopState.active || !window.coopState.roomId) return;
     const cur = detectMyCurrentBrawler(clickedEl || null);
@@ -9270,12 +9304,14 @@ function applyRemoteCoopPacket(data) {
 
     lastSentCharId = cur.id;
     const isHost = window.coopState.role === "host";
+    const myTrophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(cur.id) : 0;
 
     if (window.coopState.roomData) {
       const target = isHost ? window.coopState.roomData.host : window.coopState.roomData.guest;
       if (target) {
         target.charId = cur.id;
         target.charName = cur.name;
+        target.trophy = myTrophy;
       }
     }
 
@@ -9283,6 +9319,7 @@ function applyRemoteCoopPacket(data) {
       await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
         [isHost ? "host.charId" : "guest.charId"]: cur.id,
         [isHost ? "host.charName" : "guest.charName"]: cur.name,
+        [isHost ? "host.trophy" : "guest.trophy"]: myTrophy,
         updatedAt: Date.now()
       });
     } catch (e) {}
@@ -9316,7 +9353,6 @@ function applyRemoteCoopPacket(data) {
     return box;
   }
 
-  // 準備状態バッジを描画する共通関数（自分・味方共通）
   function drawReadyStatusBadge(ctx, cx, y, isReady) {
     ctx.textAlign = "center";
     if (isReady) {
@@ -9352,29 +9388,39 @@ function applyRemoteCoopPacket(data) {
     }
   }
 
-  // 自分の頭上バッジ＋右隣の「味方キャラ＆準備バッジ」または「参加待ちコメント枠」を描画
+  // 毎フレーム描画：ソロでもチームでも自分の頭上にトロフィー＋チーム時はリーダーに王冠(👑)
   function renderLobbyMate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     spinAngle += dt * 2.0;
 
-    const isCoop = window.coopState && window.coopState.active;
+    const isCoop = !!(window.coopState && window.coopState.active);
     const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
+    const authScreen = document.getElementById("authScreen");
+    const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
+
+    // 全画面モーダルが開いている時は頭上表示を隠す（ただし非表示要素は無視）
+    const hasBlockingModal = Array.from(document.querySelectorAll(".fixed.inset-0")).some((m) => {
+      if (m.id === "coopRoomModal" || m.id === "authScreen") return false;
+      if (m.classList.contains("hidden") || m.style.display === "none") return false;
+      return m.offsetParent !== null;
+    });
+
     const overlayCanvas = getMateOverlayCanvas();
     const selfCanvas = getSelfOverlayCanvas();
 
-    if (isCoop && !isPlaying) {
-      const isHost = window.coopState.role === "host";
-      const rData = window.coopState.roomData || {};
+    if (!isPlaying && !isAuthVisible && !hasBlockingModal) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const isHost = isCoop && window.coopState.role === "host";
+      const rData = (isCoop && window.coopState.roomData) ? window.coopState.roomData : {};
       const meData = isHost ? rData.host : rData.guest;
       const mate = isHost ? rData.guest : rData.host;
       const mateJoined = !isHost || !!(mate && mate.joined);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      // 1. 自分の頭上にも「準備中... / ✔ 準備完了！」を表示
+      // 1. 自分の頭上表示（ソロでもチームでも必ず表示）
       selfCanvas.style.display = "block";
-      const sw = 180;
-      const sh = 80;
+      const sw = 200;
+      const sh = 120;
       if (selfCanvas.width !== sw * dpr || selfCanvas.height !== sh * dpr) {
         selfCanvas.width = sw * dpr;
         selfCanvas.height = sh * dpr;
@@ -9383,113 +9429,138 @@ function applyRemoteCoopPacket(data) {
       sCtx.save();
       sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       sCtx.clearRect(0, 0, sw, sh);
-      drawReadyStatusBadge(sCtx, sw * 0.5, 16, !!(meData && meData.ready));
+
+      const curChar = detectMyCurrentBrawler(null);
+      const myTrophyVal = (curChar && typeof window.getBrawlerTrophy === "function")
+        ? window.getBrawlerTrophy(curChar.id)
+        : 0;
+
+      if (isCoop) {
+        // チーム時：自分がリーダー(host)なら王冠(👑)を一番上に表示
+        if (isHost) {
+          drawLeaderCrown(sCtx, sw * 0.5, 24);
+        }
+        // 準備状態バッジ
+        drawReadyStatusBadge(sCtx, sw * 0.5, 34, !!(meData && meData.ready));
+        // 自分の選択キャラのトロフィー数
+        drawHeadTrophyPill(sCtx, sw * 0.5, 66, myTrophyVal);
+      } else {
+        // 一人（ソロ）時：自分のキャラの頭上にそのキャラのトロフィー数を常時表示
+        drawHeadTrophyPill(sCtx, sw * 0.5, 62, myTrophyVal);
+      }
       sCtx.restore();
 
-      // 2. 右隣に味方の状態を描画
-      overlayCanvas.style.display = "block";
-      const w = 180;
-      const h = 240;
-      if (overlayCanvas.width !== w * dpr || overlayCanvas.height !== h * dpr) {
-        overlayCanvas.width = w * dpr;
-        overlayCanvas.height = h * dpr;
-      }
-
-      const ctx = overlayCanvas.getContext("2d");
-      ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const cx = w * 0.5;
-      const cy = h * 0.60;
-
-      // パターンA：ホスト側で味方の参加を待っているとき → コメント枠＋招待中の名前を表示
-      if (isHost && !mateJoined) {
-        const invitedName = (mate && mate.name) ? mate.name : "フレンド";
-        const dots = ".".repeat((Math.floor(now / 450) % 3) + 1);
-
-        ctx.save();
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + 36, 32, 12, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.7)";
-        ctx.stroke();
-        ctx.restore();
-
-        const boxW = 156;
-        const boxH = 54;
-        const boxX = cx - boxW / 2;
-        const boxY = cy - 46;
-
-        drawRoundRect(ctx, boxX, boxY, boxW, boxH, 12);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#38bdf8";
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(cx - 7, boxY + boxH);
-        ctx.lineTo(cx + 7, boxY + boxH);
-        ctx.lineTo(cx, boxY + boxH + 8);
-        ctx.closePath();
-        ctx.fillStyle = "#38bdf8";
-        ctx.fill();
-
-        ctx.textAlign = "center";
-        ctx.font = "bold 13px sans-serif";
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillText(invitedName, cx, boxY + 22);
-
-        ctx.font = "bold 11px sans-serif";
-        ctx.fillStyle = "#38bdf8";
-        ctx.fillText(`参加待ち${dots}`, cx, boxY + 41);
-
-      // パターンB：味方が参加済み → 味方キャラ描画＋頭上に「準備中 / 準備完了」表示
-      } else if (mate) {
-        const mateCharId = mate.charId || "blaze";
-        const mateCharName = mate.charName || "ブレイズ";
-        const mateName = mate.name || (isHost ? "ゲスト" : "ホスト");
-        const isReady = !!mate.ready;
-
-        ctx.beginPath();
-        ctx.ellipse(cx, cy + 36, 34, 13, 0, 0, Math.PI * 2);
-        ctx.fillStyle = isReady ? "rgba(34, 197, 94, 0.28)" : "rgba(56, 189, 248, 0.22)";
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = isReady ? "#22c55e" : "#38bdf8";
-        ctx.stroke();
-
-        if (typeof drawBrawlerModelOnly === "function") {
-          const fakeMateEnt = {
-            id: 2,
-            role: mateCharId,
-            team: "blue",
-            facingAngle: spinAngle,
-            walkAnim: 0,
-            hurtFlash: 0,
-            inBush: false,
-            dead: false
-          };
-          drawBrawlerModelOnly(ctx, fakeMateEnt, cx, cy, 1.35);
+      // 2. 右隣の表示（チーム中のみ）
+      if (isCoop) {
+        overlayCanvas.style.display = "block";
+        const w = 180;
+        const h = 260;
+        if (overlayCanvas.width !== w * dpr || overlayCanvas.height !== h * dpr) {
+          overlayCanvas.width = w * dpr;
+          overlayCanvas.height = h * dpr;
         }
 
-        ctx.textAlign = "center";
-        ctx.font = "bold 13px sans-serif";
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillText(mateName, cx, cy - 54);
+        const ctx = overlayCanvas.getContext("2d");
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
 
-        ctx.font = "bold 11px sans-serif";
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillText(mateCharName, cx, cy - 39);
+        const cx = w * 0.5;
+        const cy = h * 0.64;
 
-        drawReadyStatusBadge(ctx, cx, cy - 94, isReady);
+        if (isHost && !mateJoined) {
+          const invitedName = (mate && mate.name) ? mate.name : "フレンド";
+          const dots = ".".repeat((Math.floor(now / 450) % 3) + 1);
+
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 36, 32, 12, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.7)";
+          ctx.stroke();
+          ctx.restore();
+
+          const boxW = 156;
+          const boxH = 54;
+          const boxX = cx - boxW / 2;
+          const boxY = cy - 46;
+
+          drawRoundRect(ctx, boxX, boxY, boxW, boxH, 12);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#38bdf8";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(cx - 7, boxY + boxH);
+          ctx.lineTo(cx + 7, boxY + boxH);
+          ctx.lineTo(cx, boxY + boxH + 8);
+          ctx.closePath();
+          ctx.fillStyle = "#38bdf8";
+          ctx.fill();
+
+          ctx.textAlign = "center";
+          ctx.font = "bold 13px sans-serif";
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillText(invitedName, cx, boxY + 22);
+
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillText(`参加待ち${dots}`, cx, boxY + 41);
+        } else if (mate) {
+          const mateCharId = mate.charId || "blaze";
+          const mateCharName = mate.charName || "ブレイズ";
+          const mateName = mate.name || (isHost ? "ゲスト" : "ホスト");
+          const isReady = !!mate.ready;
+          const mateTrophy = typeof mate.trophy === "number" ? mate.trophy : 0;
+
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 36, 34, 13, 0, 0, Math.PI * 2);
+          ctx.fillStyle = isReady ? "rgba(34, 197, 94, 0.28)" : "rgba(56, 189, 248, 0.22)";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = isReady ? "#22c55e" : "#38bdf8";
+          ctx.stroke();
+
+          if (typeof drawBrawlerModelOnly === "function") {
+            const fakeMateEnt = {
+              id: 2,
+              role: mateCharId,
+              team: "blue",
+              facingAngle: spinAngle,
+              walkAnim: 0,
+              hurtFlash: 0,
+              inBush: false,
+              dead: false
+            };
+            drawBrawlerModelOnly(ctx, fakeMateEnt, cx, cy, 1.35);
+          }
+
+          ctx.textAlign = "center";
+          ctx.font = "bold 13px sans-serif";
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillText(mateName, cx, cy - 52);
+
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillStyle = "#cbd5e1";
+          ctx.fillText(mateCharName, cx, cy - 38);
+
+          drawHeadTrophyPill(ctx, cx, cy - 82, mateTrophy);
+          drawReadyStatusBadge(ctx, cx, cy - 112, isReady);
+
+          // 自分がゲストなら、味方（＝リーダー）の頭上に王冠(👑)を表示
+          if (!isHost) {
+            drawLeaderCrown(ctx, cx, cy - 122);
+          }
+        }
+        ctx.restore();
+      } else {
+        overlayCanvas.style.display = "none";
       }
-
-      ctx.restore();
     } else {
       overlayCanvas.style.display = "none";
       selfCanvas.style.display = "none";
@@ -9499,7 +9570,6 @@ function applyRemoteCoopPacket(data) {
   }
   requestAnimationFrame(renderLobbyMate);
 
-  // 定期同期：元の「プレイ」ボタンを「準備完了」に差し替え＆両方が押したら自動開始
   setInterval(async () => {
     const roomModal = document.getElementById("coopRoomModal");
     if (roomModal && !roomModal.classList.contains("hidden")) {
@@ -9564,7 +9634,6 @@ function applyRemoteCoopPacket(data) {
               const curReady = h ? !!(curData.host && curData.host.ready) : !!(curData.guest && curData.guest.ready);
               const nextReady = !curReady;
 
-              // 押した瞬間にローカル表示も即切り替え
               if (h && curData.host) curData.host.ready = nextReady;
               if (!h && curData.guest) curData.guest.ready = nextReady;
 
@@ -9591,7 +9660,6 @@ function applyRemoteCoopPacket(data) {
         }
       }
 
-      // 両方が参加済み＆準備完了(ready === true)になったら自動で試合開始
       if (isHost && rData.status === "lobby" && guestJoined && hostReady && guestReady && !matchLaunching) {
         matchLaunching = true;
         await pushMyCharToRoom(true, null);
@@ -9644,16 +9712,18 @@ function applyRemoteCoopPacket(data) {
     }
   }, 200);
 })();
+
 // ============================================================================
-// 8. キャラクター別トロフィーシステム（勝利 +8 / 敗北 -4 / 画面常時表示＆キャラ選択全カード表示）
+// 8. キャラクター別トロフィーシステム（単一キャラのみ厳密増減・勝利 +8 / 敗北 -4）
 // ============================================================================
 (function installBrawlerTrophySystem() {
   if (window._brawlerTrophySystemInstalled) return;
   window._brawlerTrophySystemInstalled = true;
 
-  const STORAGE_KEY = "shadowBrawl_brawlerTrophies_v1";
+  const STORAGE_KEY = "shadowBrawl_brawlerTrophies_v3";
   let trophyMap = {};
-  let lastAwardedMatchId = null;
+  let matchStatePhase = "idle"; // "idle" -> "playing" -> "awarded"
+  let activeMatchCharId = null;
 
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -9665,7 +9735,7 @@ function applyRemoteCoopPacket(data) {
   function ensureAllRosterEntries() {
     if (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) {
       for (const b of BRAWLER_ROSTER) {
-        if (typeof trophyMap[b.id] !== "number") {
+        if (typeof trophyMap[b.id] !== "number" || Number.isNaN(trophyMap[b.id]) || trophyMap[b.id] < 0) {
           trophyMap[b.id] = 0;
         }
       }
@@ -9673,9 +9743,20 @@ function applyRemoteCoopPacket(data) {
   }
   ensureAllRosterEntries();
 
+  // 全キャラの個別トロフィーの純粋な合計だけを算出（外部の固定値16などの影響を一切受けない）
   function getTotalTrophies() {
     ensureAllRosterEntries();
-    return Object.values(trophyMap).reduce((sum, v) => sum + (Number(v) || 0), 0);
+    let sum = 0;
+    if (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) {
+      for (const b of BRAWLER_ROSTER) {
+        sum += Number(trophyMap[b.id]) || 0;
+      }
+    } else {
+      for (const k of Object.keys(trophyMap)) {
+        sum += Number(trophyMap[k]) || 0;
+      }
+    }
+    return sum;
   }
 
   window.getBrawlerTrophy = function(charId) {
@@ -9693,11 +9774,6 @@ function applyRemoteCoopPacket(data) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(trophyMap));
     } catch (e) {}
 
-    if (typeof playerStats !== "undefined" && playerStats) {
-      playerStats.trophies = getTotalTrophies();
-      playerStats.brawlerTrophies = Object.assign({}, trophyMap);
-    }
-
     try {
       if (typeof coopDb !== "undefined" && typeof coopAuth !== "undefined" && coopAuth.currentUser) {
         await coopUpdateDoc(coopDoc(coopDb, "users", coopAuth.currentUser.uid), {
@@ -9709,6 +9785,10 @@ function applyRemoteCoopPacket(data) {
   }
 
   function getCurrentSelectedCharId() {
+    if (typeof window._detectMyCurrentBrawler === "function") {
+      const detected = window._detectMyCurrentBrawler(null);
+      if (detected && detected.id) return detected.id;
+    }
     if (typeof selectedData !== "undefined" && selectedData && selectedData.id) return selectedData.id;
     if (typeof selectedBrawler !== "undefined" && selectedBrawler) return typeof selectedBrawler === "string" ? selectedBrawler : selectedBrawler.id;
     if (typeof currentBrawler !== "undefined" && currentBrawler) return typeof currentBrawler === "string" ? currentBrawler : currentBrawler.id;
@@ -9725,7 +9805,7 @@ function applyRemoteCoopPacket(data) {
     return charId;
   }
 
-  // 1. 画面上部に常に表示されるトロフィーバー（選択キャラトロフィー ＋ 総トロフィー）
+  // 1. 画面上部に常に表示されるトロフィーバー
   function ensureAlwaysVisibleTrophyBar() {
     let bar = document.getElementById("alwaysVisibleTrophyBar");
     if (!bar) {
@@ -9740,7 +9820,7 @@ function applyRemoteCoopPacket(data) {
         "display:flex",
         "align-items:center",
         "gap:10px",
-        "background:rgba(15,23,42,0.90)",
+        "background:rgba(15,23,42,0.92)",
         "border:2px solid #f59e0b",
         "border-radius:999px",
         "padding:5px 16px",
@@ -9766,7 +9846,6 @@ function applyRemoteCoopPacket(data) {
     const authScreen = document.getElementById("authScreen");
     const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
 
-    // 試合中とログイン画面以外は常に表示
     if (isPlaying || isAuthVisible) {
       bar.style.display = "none";
       return;
@@ -9789,28 +9868,36 @@ function applyRemoteCoopPacket(data) {
     if (totalTrophyEl && totalTrophyEl.textContent !== tStr) totalTrophyEl.textContent = tStr;
   }
 
-  // 2. 試合終了時のトロフィー変動（勝利 +8 / 敗北 -4）
+  // 2. 厳密な1試合1回限りの勝敗判定＆使った1キャラのみトロフィー付与
   function checkMatchResultAndAwardTrophy() {
     if (typeof gameState === "undefined") return;
 
     if (gameState.status === "playing") {
-      if (!window._currentMatchTrophyToken) {
-        window._currentMatchTrophyToken = "match_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      matchStatePhase = "playing";
+      const me = Array.isArray(gameState.entities) ? gameState.entities.find((e) => e.isPlayer) : null;
+      if (me && me.role) {
+        activeMatchCharId = me.role;
+      } else if (!activeMatchCharId) {
+        activeMatchCharId = getCurrentSelectedCharId();
       }
       return;
     }
+
+    if (gameState.status === "home" || gameState.status === "menu" || gameState.status === "lobby") {
+      matchStatePhase = "idle";
+      activeMatchCharId = null;
+      return;
+    }
+
+    if (matchStatePhase !== "playing") return;
 
     const isEnded =
       gameState.status === "gameover" ||
       gameState.status === "ended" ||
       gameState.status === "result" ||
-      gameState.status === "finished" ||
-      (gameState.winner !== undefined && gameState.winner !== null);
+      gameState.status === "finished";
 
     if (!isEnded) return;
-
-    const token = window._currentMatchTrophyToken || "default_match";
-    if (lastAwardedMatchId === token) return;
 
     const me = Array.isArray(gameState.entities) ? gameState.entities.find((e) => e.isPlayer) : null;
     const myTeam = (me && me.team) || "blue";
@@ -9831,24 +9918,20 @@ function applyRemoteCoopPacket(data) {
       const rScore = (gameState.soccer && gameState.soccer.redGoals) || gameState.redGems || (gameState.knockout && gameState.knockout.redRounds) || 0;
       if (bScore !== rScore) {
         didWin = (myTeam === "blue") ? (bScore > rScore) : (rScore > bScore);
+      } else {
+        didWin = "draw";
       }
     }
 
-    if (didWin === null) return;
+    matchStatePhase = "awarded";
 
-    lastAwardedMatchId = token;
-    window._currentMatchTrophyToken = null;
-
-    const usedCharId = (me && me.role) || getCurrentSelectedCharId();
+    const usedCharId = activeMatchCharId || (me && me.role) || getCurrentSelectedCharId();
     ensureAllRosterEntries();
 
     const prevTrophy = Number(trophyMap[usedCharId]) || 0;
-    let delta = 0;
-    if (didWin === "draw") delta = 0;
-    else if (didWin === true) delta = 8;
-    else delta = -4;
-
+    const delta = didWin === "draw" ? 0 : (didWin === true ? 8 : -4);
     const nextTrophy = Math.max(0, prevTrophy + delta);
+
     trophyMap[usedCharId] = nextTrophy;
     saveTrophies();
 
@@ -9888,18 +9971,16 @@ function applyRemoteCoopPacket(data) {
     }, 6500);
   }
 
-  // 3. キャラ選択画面の全キャラカードにトロフィーバッジを確実に表示
+  // 3. キャラ選択画面の全キャラカードに各キャラ個別のトロフィーバッジを表示
   function injectTrophiesIntoRosterCards() {
     if (typeof BRAWLER_ROSTER === "undefined" || !Array.isArray(BRAWLER_ROSTER)) return;
     ensureAllRosterEntries();
 
-    // 画面内のすべてのクリック可能カード・グリッド要素を走査
     const allEls = document.querySelectorAll("button, [data-brawler], [data-char], [data-id], .cursor-pointer, [class*='grid'] > div, [class*='brawler'], [class*='roster'] > div");
     for (const el of allEls) {
       if (el.id === "coopCleanLeaveBtn" || el.closest("#coopCleanFloatControls") || el.closest("#alwaysVisibleTrophyBar")) continue;
-      if (el.offsetParent === null) continue; // 非表示要素はスキップ
+      if (el.offsetParent === null) continue;
 
-      // カード内に既にバッジが親または子にあればスキップして重複を防ぐ
       if (el.querySelector(".brawler-card-trophy-badge") && el.dataset.trophyBoundId) {
         const boundId = el.dataset.trophyBoundId;
         const badge = el.querySelector(".brawler-card-trophy-badge");
@@ -9920,7 +10001,6 @@ function applyRemoteCoopPacket(data) {
           text.includes(b.name) ||
           text.toUpperCase().includes(b.id.toUpperCase())
         ) {
-          // 複数のキャラ名が同時に含まれる親コンテナは除外
           const otherMatch = BRAWLER_ROSTER.some((other) => other.id !== b.id && text.includes(other.name));
           if (!otherMatch) {
             matched = b;
@@ -9933,7 +10013,6 @@ function applyRemoteCoopPacket(data) {
       const rect = el.getBoundingClientRect();
       if (rect.width < 48 || rect.height < 48 || rect.height > 340) continue;
 
-      // すでに親要素側にバッジが付いている場合は子要素に二重追加しない
       if (el.parentElement && el.parentElement.querySelector(":scope > .brawler-card-trophy-badge")) continue;
 
       if (getComputedStyle(el).position === "static") {
@@ -9964,14 +10043,12 @@ function applyRemoteCoopPacket(data) {
     }
   }
 
-  // 常時監視・即時反映ループ
   setInterval(() => {
     updateAlwaysVisibleTrophyBar();
     checkMatchResultAndAwardTrophy();
     injectTrophiesIntoRosterCards();
   }, 150);
 
-  // キャラ選択画面を開いた瞬間にも即反映
   document.addEventListener("click", () => {
     setTimeout(() => {
       updateAlwaysVisibleTrophyBar();
