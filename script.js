@@ -11888,7 +11888,7 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
-// 11. キャラ選択画面（最新BRAWLER_ROSTER完全連動 ・ 角丸3行横スクロール ・ 詳細ビュー）
+// 11. キャラ選択画面（全画面詳細ビュー ・ 中央キャラ回転 ・ 10刻みトロフィー報酬＆500フレーズ）
 // ============================================================================
 (function installBrawlStarsRosterUI() {
   if (window._brawlStarsRosterInstalled) return;
@@ -11906,41 +11906,62 @@ function applyRemoteCoopPacket(data) {
     speeder: "スピーダー"
   };
 
+  // キャラごとの500🏆達成時「特別キャッチフレーズ」
+  const BRAWLER_500_TITLES = {
+    blaze: "紅蓮を統べる不滅の骸骨王",
+    viper: "百発百中のハートスナイパー",
+    titan: "難攻不落の黒曜要塞",
+    saital: "聖光を紡ぐ森の賢者",
+    eric: "音速を斬り裂く紅蓮の影",
+    frost: "すべてを凍てつかせる絶対零度",
+    pom: "混沌を操る幻想の魔女",
+    centaur: "大地を砕く疾風の戦斧",
+    rearn: "運命の糸を操る呪いの人形師",
+    forever: "弱者を逃さぬ黄金の閃光"
+  };
+
   // themeColor ごとのカード背景・アクセント定義
   const THEME_COLOR_STYLES = {
     amber: {
       cardBg: "linear-gradient(160deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)",
       accent: "#fbbf24",
+      glow: "rgba(251, 191, 36, 0.45)",
       pattern: "radial-gradient(circle at 75% 25%, rgba(251,191,36,0.32), transparent 60%)"
     },
     pink: {
       cardBg: "linear-gradient(160deg, #3b0764 0%, #86198f 55%, #db2777 100%)",
       accent: "#f472b6",
+      glow: "rgba(244, 114, 182, 0.45)",
       pattern: "radial-gradient(circle at 25% 20%, rgba(244,114,182,0.38), transparent 60%)"
     },
     purple: {
       cardBg: "linear-gradient(160deg, #1e1b4b 0%, #4c1d95 55%, #7e22ce 100%)",
       accent: "#c084fc",
+      glow: "rgba(192, 132, 252, 0.45)",
       pattern: "radial-gradient(circle at 80% 20%, rgba(192,132,252,0.35), transparent 58%)"
     },
     emerald: {
       cardBg: "linear-gradient(160deg, #064e3b 0%, #047857 55%, #10b981 100%)",
       accent: "#6ee7b7",
+      glow: "rgba(110, 231, 183, 0.45)",
       pattern: "radial-gradient(circle at 50% 30%, rgba(110,231,183,0.35), transparent 62%)"
     },
     rose: {
       cardBg: "linear-gradient(160deg, #090d16 0%, #881337 55%, #e11d48 100%)",
       accent: "#fda4af",
+      glow: "rgba(253, 164, 175, 0.45)",
       pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 8px, transparent 8px, transparent 16px)"
     },
     cyan: {
       cardBg: "linear-gradient(160deg, #083344 0%, #0e7490 55%, #06b6d4 100%)",
       accent: "#67e8f9",
+      glow: "rgba(103, 232, 249, 0.45)",
       pattern: "radial-gradient(circle at 30% 25%, rgba(103,232,249,0.38), transparent 60%)"
     },
     yellow: {
       cardBg: "linear-gradient(160deg, #422006 0%, #854d0e 52%, #eab308 100%)",
       accent: "#fef08a",
+      glow: "rgba(254, 240, 138, 0.45)",
       pattern: "radial-gradient(circle at 70% 25%, rgba(254,240,138,0.35), transparent 58%)"
     }
   };
@@ -11953,6 +11974,11 @@ function applyRemoteCoopPacket(data) {
   function getCategoryLabel(brawler) {
     const raw = String(brawler && brawler.category || "");
     return CATEGORY_LABELS[raw] || raw || "ファイター";
+  }
+
+  function getBrawler500Title(brawler) {
+    const idLow = String(brawler && brawler.id || "").toLowerCase();
+    return BRAWLER_500_TITLES[idLow] || `${brawler.name}マスター`;
   }
 
   // 文字列から5段階（鈍足・遅い・普通・早い・高速）を判定してバー表示
@@ -11980,7 +12006,7 @@ function applyRemoteCoopPacket(data) {
     return `
       <div style="display:flex; flex-direction:column; gap:4px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:14px; font-weight:900; color:${meta.color};">${meta.label}</span>
+          <span style="font-size:13px; font-weight:900; color:${meta.color};">${meta.label}</span>
           <span style="font-size:10px; font-weight:800; color:#94a3b8;">Lv.${meta.step}/5</span>
         </div>
         <div style="display:flex; gap:3px;">${bars}</div>
@@ -11991,8 +12017,58 @@ function applyRemoteCoopPacket(data) {
 
   function getBrawlerIconHtml(brawler, sizeClass = "bs-card-svg") {
     const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
-    if (!svgSrc) return `<span style="font-size:44px;">⚔️</span>`;
+    if (!svgSrc) return `<span style="font-size:48px;">⚔️</span>`;
     return `<div class="${sizeClass}" style="display:flex; align-items:center; justify-content:center;">${svgSrc}</div>`;
+  }
+
+  // 10トロフィーごとの報酬データ生成（10〜500まで計50段階）
+  function buildTrophyRewardSteps(brawler) {
+    const steps = [];
+    const titlePhrase = getBrawler500Title(brawler);
+    for (let t = 10; t <= 500; t += 10) {
+      let icon = "🪙";
+      let label = `コイン ×${50 + Math.floor(t / 10) * 15}`;
+      let type = "coin";
+
+      if (t === 500) {
+        icon = "👑";
+        label = `限定フレーズ「${titlePhrase}」`;
+        type = "title";
+      } else if (t % 100 === 0) {
+        icon = "💎";
+        label = `エメラルド ×${t / 20}`;
+        type = "gem";
+      } else if (t % 50 === 0) {
+        icon = "⚡";
+        label = `パワーポイント ×${t}`;
+        type = "power";
+      } else if (t % 30 === 0) {
+        icon = "🎁";
+        label = "スタードロップ（ランダム報酬）";
+        type = "drop";
+      }
+      steps.push({ trophy: t, icon, label, type });
+    }
+    return steps;
+  }
+
+  // 受取済み報酬の保存・取得（localStorage）
+  function getClaimedRewardsSet(brawlerId) {
+    try {
+      const raw = localStorage.getItem(`bs_claimed_rewards_${brawlerId}`);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveClaimedReward(brawlerId, trophyStep) {
+    const set = getClaimedRewardsSet(brawlerId);
+    set.add(trophyStep);
+    try {
+      localStorage.setItem(`bs_claimed_rewards_${brawlerId}`, JSON.stringify(Array.from(set)));
+    } catch (e) {}
   }
 
   function injectBrawlRosterStyles() {
@@ -12077,10 +12153,74 @@ function applyRemoteCoopPacket(data) {
         height: clamp(54px, 9.5vh, 82px) !important;
         filter: drop-shadow(0 6px 10px rgba(0,0,0,0.65));
       }
-      .bs-detail-svg svg {
-        width: 68px !important;
-        height: 68px !important;
-        filter: drop-shadow(0 6px 12px rgba(0,0,0,0.7));
+
+      /* 全画面詳細ビューの3カラムレイアウト */
+      #bsBrawlerDetailModal {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 10055;
+        display: none;
+        flex-direction: column;
+        justify-content: space-between;
+        color: #f8fafc;
+        user-select: none;
+        overflow: hidden;
+      }
+      .bs-detail-main-grid {
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: minmax(210px, 1fr) minmax(200px, 1.05fr) minmax(270px, 1.35fr);
+        gap: 14px;
+        padding: 12px 18px;
+        box-sizing: border-box;
+        overflow: hidden;
+        align-items: center;
+      }
+      @media (max-width: 780px) {
+        .bs-detail-main-grid {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto auto 1fr;
+          overflow-y: auto;
+          padding: 10px 14px;
+        }
+      }
+
+      /* 中央キャラクターのくるくる回転アニメーション */
+      @keyframes bsCharacterTurntableSpin {
+        0% {
+          transform: perspective(650px) rotateY(0deg) translateY(0px);
+        }
+        25% {
+          transform: perspective(650px) rotateY(90deg) translateY(-6px);
+        }
+        50% {
+          transform: perspective(650px) rotateY(180deg) translateY(0px);
+        }
+        75% {
+          transform: perspective(650px) rotateY(270deg) translateY(-6px);
+        }
+        100% {
+          transform: perspective(650px) rotateY(360deg) translateY(0px);
+        }
+      }
+      @keyframes bsPedestalPulse {
+        0%, 100% { transform: scale(1); opacity: 0.75; }
+        50% { transform: scale(1.08); opacity: 1; }
+      }
+      .bs-spinning-hero {
+        animation: bsCharacterTurntableSpin 5.2s linear infinite;
+        transform-style: preserve-3d;
+        cursor: pointer;
+      }
+      .bs-spinning-hero svg {
+        width: clamp(135px, 24vh, 210px) !important;
+        height: clamp(135px, 24vh, 210px) !important;
+        filter: drop-shadow(0 14px 22px rgba(0,0,0,0.75));
       }
     `;
     document.head.appendChild(style);
@@ -12196,9 +12336,8 @@ function applyRemoteCoopPacket(data) {
             <div class="bs-3row-card ${isSel ? "is-selected" : ""}" data-brawler-id="${b.id}" style="background:${theme.cardBg};">
               <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-              <!-- 上段：TESTバッジ / 選択中バッジ -->
-              <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center; min-height:18px;">
-                ${b.isTest ? `<span style="background:rgba(6,182,212,0.85); color:#090d16; font-size:9px; font-weight:900; padding:1px 7px; border-radius:999px;">TEST</span>` : `<span></span>`}
+              <!-- 上段：選択中バッジ -->
+              <div style="position:relative; z-index:2; display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
                 ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
               </div>
 
@@ -12243,129 +12382,168 @@ function applyRemoteCoopPacket(data) {
   }
 
   // ==========================================================================
-  // キャラカードをタップしたときに開く「詳細ビュー」
-  // BRAWLER_ROSTER の stats / attackDesc / ultDesc をそのまま反映
+  // キャラカードをタップしたときに開く「全画面詳細ビュー」
+  // 左：名前・カテゴリー・トロフィーボタン / 中央：くるくる回転キャラ / 右：性能一覧
   // ==========================================================================
   function openBrawlerDetailSheet(brawler) {
+    injectBrawlRosterStyles();
     const theme = getVisualTheme(brawler);
     const trophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(brawler.id) : 0;
     const isSelected = String(getCurrentlySelectedId()).toLowerCase() === String(brawler.id).toLowerCase();
     const categoryText = getCategoryLabel(brawler);
     const stats = brawler.stats || {};
+    const title500 = getBrawler500Title(brawler);
 
     let detailModal = document.getElementById("bsBrawlerDetailModal");
     if (!detailModal) {
       detailModal = document.createElement("div");
       detailModal.id = "bsBrawlerDetailModal";
-      detailModal.style.cssText = [
-        "position:fixed",
-        "inset:0",
-        "z-index:10055",
-        "display:none",
-        "align-items:center",
-        "justify-content:center",
-        "background:rgba(2,6,23,0.88)",
-        "backdrop-filter:blur(8px)",
-        "padding:14px"
-      ].join(";");
-      detailModal.addEventListener("click", (e) => {
-        if (e.target === detailModal) detailModal.style.display = "none";
-      });
       document.body.appendChild(detailModal);
     }
 
     const hpNum = Number(stats.hp) || 7000;
     const hpBarPct = Math.min(100, Math.round((hpNum / 14000) * 100));
+    const next10Milestone = Math.min(500, (Math.floor(trophy / 10) + 1) * 10);
+    const pctTo500 = Math.min(100, Math.round((trophy / 500) * 100));
 
     detailModal.style.display = "flex";
+    detailModal.style.background = `radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 65%, #020617 100%)`;
     detailModal.innerHTML = `
-      <div style="width:100%; max-width:500px; max-height:92vh; overflow-y:auto; background:#090d16; border:2.5px solid ${theme.accent}; border-radius:24px; box-shadow:0 24px 60px rgba(0,0,0,0.88);">
-        <!-- キャラ専用カラーヘッダー -->
-        <div style="position:relative; background:${theme.cardBg}; padding:18px 20px; border-bottom:2px solid ${theme.accent};">
-          <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
+      <!-- 背景のキャラ固有カラーグラデーション -->
+      <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.32; pointer-events:none;"></div>
+      <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-          <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
-            <div style="display:flex; align-items:center; gap:12px;">
-              ${getBrawlerIconHtml(brawler, "bs-detail-svg")}
-              <div>
-                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
-                  <span style="display:inline-block; background:rgba(2,6,23,0.78); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:10px; font-weight:900; padding:2px 9px; border-radius:999px;">
-                    ${categoryText}
-                  </span>
-                  <span style="display:inline-block; background:rgba(2,6,23,0.82); border:1.5px solid #f59e0b; color:#fbbf24; font-size:11px; font-weight:900; padding:1px 9px; border-radius:999px;">
-                    🏆 ${trophy}
-                  </span>
-                </div>
-                <div style="font-size:25px; font-weight:900; color:#ffffff; text-shadow:0 3px 10px rgba(0,0,0,0.6); line-height:1.1;">
-                  ${brawler.name}
-                </div>
-                <div style="font-size:11px; font-weight:800; color:rgba(255,255,255,0.9); margin-top:4px;">
-                  ${brawler.tagline || ""}
-                </div>
-              </div>
+      <!-- 上部ヘッダーバー -->
+      <div style="position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:rgba(2,6,23,0.82); border-bottom:2px solid ${theme.accent}; flex-shrink:0;">
+        <button id="bsDetailCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:13px; padding:7px 14px; border-radius:12px; cursor:pointer;">
+          ◀ 一覧へ戻る
+        </button>
+
+        <div style="font-size:13px; font-weight:900; color:${theme.accent}; letter-spacing:1px;">
+          ${String(brawler.enName || brawler.id || "").toUpperCase()}
+        </div>
+
+        <button id="bsConfirmSelectBtn" type="button"
+          style="padding:8px 18px; border-radius:12px; border:2px solid #fde047; font-size:13px; font-weight:900; cursor:pointer; background:${isSelected ? "linear-gradient(180deg,#22c55e,#15803d)" : "linear-gradient(180deg,#fbbf24,#d97706)"}; color:${isSelected ? "#ffffff" : "#090d16"}; box-shadow:0 4px 14px rgba(0,0,0,0.5);">
+          ${isSelected ? "✓ 選択中（決定）" : `⚡ ${brawler.name} を選択！`}
+        </button>
+      </div>
+
+      <!-- メイン3カラム領域：左(名前・トロ・カテゴリー) / 中央(くるくる回転キャラ) / 右(性能) -->
+      <div class="bs-detail-main-grid" style="position:relative; z-index:2;">
+        <!-- 【左側】カテゴリー・名前・トロフィーボタン（押すと報酬表示） -->
+        <div style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:12px; background:rgba(2,6,23,0.72); border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; padding:18px; backdrop-filter:blur(8px);">
+          <span style="display:inline-block; background:rgba(2,6,23,0.88); border:1.5px solid ${theme.accent}; color:${theme.accent}; font-size:12px; font-weight:900; padding:3px 12px; border-radius:999px;">
+            ${categoryText}
+          </span>
+
+          <div>
+            <div style="font-size:clamp(26px, 3.6vw, 36px); font-weight:900; color:#ffffff; text-shadow:0 3px 12px rgba(0,0,0,0.8); line-height:1.1;">
+              ${brawler.name}
+            </div>
+            <div style="font-size:12px; font-weight:800; color:#cbd5e1; margin-top:6px; line-height:1.4;">
+              ${brawler.tagline || ""}
+            </div>
+          </div>
+
+          <!-- トロフィー報酬ボタン（押すと10刻み報酬と500フレーズを表示） -->
+          <button id="bsOpenTrophyRewardsBtn" type="button"
+            style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(180,83,9,0.35)); border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45); transition:transform 0.14s ease;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+              <span style="font-size:22px; font-weight:900; color:#fbbf24;">🏆 ${trophy}</span>
+              <span style="background:#fbbf24; color:#090d16; font-size:10px; font-weight:900; padding:3px 9px; border-radius:999px;">
+                報酬を見る ▸
+              </span>
             </div>
 
-            <button id="bsDetailCloseBtn" type="button" style="background:rgba(2,6,23,0.78); border:1.5px solid rgba(255,255,255,0.4); color:#ffffff; font-weight:900; font-size:12px; padding:6px 12px; border-radius:12px; cursor:pointer; flex-shrink:0;">
-              ✕ 閉じる
-            </button>
+            <!-- 500までの進捗バー -->
+            <div style="width:100%; height:7px; background:rgba(2,6,23,0.8); border-radius:999px; overflow:hidden; margin-bottom:6px;">
+              <div style="width:${pctTo500}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:#fef08a;">
+              <span>10🏆ごと報酬 (次: ${next10Milestone}🏆)</span>
+              <span>500🏆フレーズ</span>
+            </div>
+          </button>
+
+          <!-- 500到達フレーズプレビュー -->
+          <div style="width:100%; background:rgba(15,23,42,0.85); border:1px dashed ${trophy >= 500 ? "#fde047" : "rgba(148,163,184,0.35)"}; border-radius:12px; padding:9px 12px;">
+            <div style="font-size:10px; font-weight:900; color:${trophy >= 500 ? "#fde047" : "#94a3b8"};">
+              👑 500🏆 限定フレーズ ${trophy >= 500 ? "【解放済み！】" : "（未解放）"}
+            </div>
+            <div style="font-size:13px; font-weight:900; color:#ffffff; margin-top:2px;">
+              「${title500}」
+            </div>
           </div>
         </div>
 
-        <!-- ボディ：体力・移動速度・リロード速度・通常攻撃・ウルト -->
-        <div style="padding:16px 18px; display:flex; flex-direction:column; gap:11px;">
+        <!-- 【中央】キャラクター画像がくるくる回るステージ -->
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; height:100%; min-height:210px;">
+          <!-- 背面オーラ -->
+          <div style="position:absolute; width:220px; height:220px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
+
+          <!-- くるくる回るキャラクター -->
+          <div id="bsSpinningHeroBox" class="bs-spinning-hero" title="タップで回転速度切替">
+            ${getBrawlerIconHtml(brawler, "")}
+          </div>
+
+          <!-- 足元の光る台座リング -->
+          <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
+          <div style="margin-top:8px; font-size:10px; font-weight:800; color:#94a3b8;">
+            🔄 360° ターンテーブル表示中
+          </div>
+        </div>
+
+        <!-- 【右側】性能一覧（体力・移動速度・リロード速度・通常攻撃・ウルト） -->
+        <div style="max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
           <!-- 1. 体力（HP） -->
-          <div style="background:rgba(15,23,42,0.92); border:1px solid rgba(74,222,128,0.35); border-radius:14px; padding:11px 14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+          <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:10px 14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
               <span style="font-size:12px; font-weight:900; color:#4ade80;">❤️ 体力（HP）</span>
               <span style="font-size:18px; font-weight:900; color:#ffffff;">${hpNum.toLocaleString()}</span>
             </div>
-            <div style="width:100%; height:8px; background:#1e293b; border-radius:999px; overflow:hidden;">
+            <div style="width:100%; height:7px; background:#1e293b; border-radius:999px; overflow:hidden;">
               <div style="width:${hpBarPct}%; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80);"></div>
             </div>
           </div>
 
           <!-- 2. 移動速度 ＆ リロード速度（5段階：鈍足・遅い・普通・早い・高速） -->
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <div style="background:rgba(15,23,42,0.92); border:1px solid rgba(56,189,248,0.35); border-radius:14px; padding:10px 12px;">
-              <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:4px;">👟 移動速度</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
+            <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.4); border-radius:14px; padding:9px 11px;">
+              <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:3px;">👟 移動速度</div>
               ${renderFiveStepScale(stats.speed)}
             </div>
 
-            <div style="background:rgba(15,23,42,0.92); border:1px solid rgba(251,191,36,0.35); border-radius:14px; padding:10px 12px;">
-              <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:4px;">🔄 リロード速度</div>
+            <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(251,191,36,0.4); border-radius:14px; padding:9px 11px;">
+              <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:3px;">🔄 リロード速度</div>
               ${renderFiveStepScale(stats.reload)}
             </div>
           </div>
 
           <!-- 3. 通常攻撃（仕様と火力） -->
-          <div style="background:rgba(15,23,42,0.94); border:1.5px solid rgba(244,63,94,0.45); border-left:5px solid #f43f5e; border-radius:14px; padding:11px 14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(244,63,94,0.45); border-left:5px solid #f43f5e; border-radius:14px; padding:10px 13px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
               <span style="font-size:11px; font-weight:900; color:#fb7185;">🔴 通常攻撃</span>
-              <span style="background:rgba(244,63,94,0.2); border:1px solid #f43f5e; color:#fecdd3; font-size:11px; font-weight:900; padding:2px 9px; border-radius:999px;">
+              <span style="background:rgba(244,63,94,0.22); border:1px solid #f43f5e; color:#fecdd3; font-size:11px; font-weight:900; padding:2px 8px; border-radius:999px;">
                 💥 火力：${stats.power || "-"}
               </span>
             </div>
-            <div style="font-size:15px; font-weight:900; color:#ffffff; margin-bottom:4px;">${brawler.attackName || ""}</div>
-            <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">${brawler.attackDesc || ""}</div>
+            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.attackName || ""}</div>
+            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.attackDesc || ""}</div>
           </div>
 
           <!-- 4. ウルト（仕様と火力） -->
-          <div style="background:rgba(15,23,42,0.94); border:1.5px solid rgba(250,204,21,0.45); border-left:5px solid #facc15; border-radius:14px; padding:11px 14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.45); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
               <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 ウルト（必殺技）</span>
-              <span style="background:rgba(250,204,21,0.2); border:1px solid #facc15; color:#fef08a; font-size:11px; font-weight:900; padding:2px 9px; border-radius:999px;">
+              <span style="background:rgba(250,204,21,0.22); border:1px solid #facc15; color:#fef08a; font-size:11px; font-weight:900; padding:2px 8px; border-radius:999px;">
                 ⚡ 火力：${stats.ultPower || "-"}
               </span>
             </div>
-            <div style="font-size:15px; font-weight:900; color:#ffffff; margin-bottom:4px;">${brawler.ultName || ""}</div>
-            <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">${brawler.ultDesc || ""}</div>
+            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.ultName || ""}</div>
+            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.ultDesc || ""}</div>
           </div>
-
-          <!-- 選択決定ボタン -->
-          <button id="bsConfirmSelectBtn" type="button"
-            style="width:100%; padding:13px; border-radius:16px; border:2px solid #fde047; font-size:15px; font-weight:900; cursor:pointer; margin-top:2px; background:${isSelected ? "linear-gradient(180deg,#22c55e,#15803d)" : "linear-gradient(180deg,#fbbf24,#d97706)"}; color:${isSelected ? "#ffffff" : "#090d16"}; box-shadow:0 6px 20px rgba(0,0,0,0.5);">
-            ${isSelected ? "✓ 現在このキャラを選択中（ホームへ戻る）" : `⚡ ${brawler.name} を選択する！`}
-          </button>
         </div>
       </div>
     `;
@@ -12379,6 +12557,120 @@ function applyRemoteCoopPacket(data) {
       detailModal.style.display = "none";
       closeBrawlStarsRosterModal();
     };
+
+    document.getElementById("bsOpenTrophyRewardsBtn").onclick = () => {
+      openBrawlerTrophyRewardsModal(brawler);
+    };
+  }
+
+  // ==========================================================================
+  // トロフィーボタンを押したときに開く「10刻み報酬 ＆ 500🏆限定フレーズ」画面
+  // ==========================================================================
+  function openBrawlerTrophyRewardsModal(brawler) {
+    const theme = getVisualTheme(brawler);
+    const trophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(brawler.id) : 0;
+    const rewardSteps = buildTrophyRewardSteps(brawler);
+    const title500 = getBrawler500Title(brawler);
+
+    let rewardModal = document.getElementById("bsTrophyRewardsModal");
+    if (!rewardModal) {
+      rewardModal = document.createElement("div");
+      rewardModal.id = "bsTrophyRewardsModal";
+      rewardModal.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "z-index:10070",
+        "display:none",
+        "align-items:center",
+        "justify-content:center",
+        "background:rgba(2,6,23,0.88)",
+        "backdrop-filter:blur(8px)",
+        "padding:14px"
+      ].join(";");
+      rewardModal.addEventListener("click", (e) => {
+        if (e.target === rewardModal) rewardModal.style.display = "none";
+      });
+      document.body.appendChild(rewardModal);
+    }
+
+    function renderRewardList() {
+      const claimedSet = getClaimedRewardsSet(brawler.id);
+      rewardModal.style.display = "flex";
+      rewardModal.innerHTML = `
+        <div style="width:100%; max-width:540px; max-height:88vh; display:flex; flex-direction:column; background:#090d16; border:2.5px solid #f59e0b; border-radius:24px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.9);">
+          <!-- ヘッダー -->
+          <div style="padding:14px 18px; background:${theme.cardBg}; border-bottom:2px solid #f59e0b; display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div style="font-size:11px; font-weight:900; color:#fef08a;">TROPHY ROAD（10🏆刻み報酬）</div>
+              <div style="font-size:20px; font-weight:900; color:#ffffff;">
+                ${brawler.name} のトロフィー報酬 <span style="color:#fbbf24;">(🏆 ${trophy})</span>
+              </div>
+            </div>
+            <button id="bsRewardModalCloseBtn" type="button" style="background:rgba(2,6,23,0.8); border:1.5px solid rgba(255,255,255,0.4); color:#ffffff; font-weight:900; font-size:12px; padding:6px 12px; border-radius:12px; cursor:pointer;">
+              ✕ 閉じる
+            </button>
+          </div>
+
+          <!-- 500🏆 最終フレーズハイライトバナー -->
+          <div style="padding:12px 16px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(234,179,8,0.12)); border-bottom:1px solid rgba(245,158,11,0.4); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <div style="font-size:10px; font-weight:900; color:#fbbf24;">👑 500🏆 到達特別フレーズ</div>
+              <div style="font-size:15px; font-weight:900; color:#ffffff;">「${title500}」</div>
+            </div>
+            <span style="background:${trophy >= 500 ? "#22c55e" : "#1e293b"}; color:${trophy >= 500 ? "#ffffff" : "#94a3b8"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
+              ${trophy >= 500 ? "✨ 獲得可能" : `あと ${500 - trophy} 🏆`}
+            </span>
+          </div>
+
+          <!-- 10トロフィーずつの報酬リスト（10〜500） -->
+          <div style="flex:1; overflow-y:auto; padding:12px 16px; display:flex; flex-direction:column; gap:8px;">
+            ${rewardSteps.map((step) => {
+              const reached = trophy >= step.trophy;
+              const claimed = claimedSet.has(step.trophy);
+              const is500 = step.type === "title";
+
+              return `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:${is500 ? "linear-gradient(90deg, rgba(245,158,11,0.25), rgba(15,23,42,0.95))" : reached ? "rgba(30,41,59,0.95)" : "rgba(15,23,42,0.65)"}; border:1.5px solid ${is500 ? "#fde047" : reached ? "#f59e0b" : "rgba(148,163,184,0.2)"};">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="min-width:62px; text-align:center; background:${reached ? "#f59e0b" : "#1e293b"}; color:${reached ? "#090d16" : "#94a3b8"}; font-size:12px; font-weight:900; padding:4px 8px; border-radius:10px;">
+                      🏆 ${step.trophy}
+                    </span>
+                    <span style="font-size:20px;">${step.icon}</span>
+                    <div style="font-size:13px; font-weight:900; color:${is500 ? "#fde047" : reached ? "#ffffff" : "#94a3b8"};">
+                      ${step.label}
+                    </div>
+                  </div>
+
+                  <div>
+                    ${
+                      claimed
+                        ? `<span style="font-size:11px; font-weight:900; color:#4ade80; padding:4px 10px;">受取済 ✓</span>`
+                        : reached
+                          ? `<button class="bs-claim-reward-btn" data-step="${step.trophy}" type="button" style="background:linear-gradient(180deg,#fbbf24,#d97706); border:none; color:#090d16; font-size:11px; font-weight:900; padding:6px 12px; border-radius:10px; cursor:pointer;">受け取る</button>`
+                          : `<span style="font-size:11px; font-weight:800; color:#64748b;">未達成</span>`
+                    }
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("bsRewardModalCloseBtn").onclick = () => {
+        rewardModal.style.display = "none";
+      };
+
+      rewardModal.querySelectorAll(".bs-claim-reward-btn").forEach((btn) => {
+        btn.onclick = () => {
+          const stepNum = Number(btn.dataset.step);
+          saveClaimedReward(brawler.id, stepNum);
+          renderRewardList();
+        };
+      });
+    }
+
+    renderRewardList();
   }
 
   function hookOpenBrawlerSelectButton() {
