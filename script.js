@@ -9150,7 +9150,7 @@ function applyRemoteCoopPacket(data) {
   requestAnimationFrame(syncCoopFrame);
 })();
 // ============================================================================
-// 7. 元の「プレイ」ボタンを「準備完了」に統合＋頭上トロフィー＆リーダー王冠(👑)＆準備表示
+// 7. 元の「プレイ」ボタンを「準備完了」に統合＋頭上トロフィー＆リーダー王冠(👑)＆味方タップでプロフ閲覧
 // ============================================================================
 (function installBrawlStyleCoopLobby() {
   if (window._brawlStyleCoopLobbyInstalled) return;
@@ -9163,13 +9163,25 @@ function applyRemoteCoopPacket(data) {
   let originalPlayBtnHtml = null;
   let matchLaunching = false;
 
-  // 味方キャラ＆参加待ちコメント枠専用の透明キャンバスを画面中央の右隣に作成
+  // 味方キャラ＆参加待ちコメント枠専用のキャンバス（タップで味方のプロフィール表示も可能）
   function getMateOverlayCanvas() {
     let c = document.getElementById("coopMateOverlayCanvas");
     if (!c) {
       c = document.createElement("canvas");
       c.id = "coopMateOverlayCanvas";
-      c.style.cssText = "position:fixed; left:calc(50% + 36px); top:calc(50% - 140px); width:180px; height:260px; pointer-events:none; z-index:25; display:none;";
+      c.style.cssText = "position:fixed; left:calc(50% + 36px); top:calc(50% - 140px); width:180px; height:260px; pointer-events:auto; cursor:pointer; z-index:25; display:none;";
+      c.title = "タップでフレンドのプロフィールを見る";
+      c.onclick = () => {
+        if (!window.coopState || !window.coopState.active || !window.coopState.roomData) return;
+        const isHost = window.coopState.role === "host";
+        const rData = window.coopState.roomData;
+        const mate = isHost ? rData.guest : rData.host;
+        const mateUid = isHost ? (rData.guestUid || (mate && mate.uid)) : (rData.hostUid || (mate && mate.uid));
+        const mateName = (mate && mate.name) || (isHost ? "ゲスト" : "ホスト");
+        if (mateUid && typeof window.openPlayerProfileModal === "function") {
+          window.openPlayerProfileModal(mateUid, mateName);
+        }
+      };
       document.body.appendChild(c);
     }
     return c;
@@ -9201,7 +9213,6 @@ function applyRemoteCoopPacket(data) {
     ctx.closePath();
   }
 
-  // リーダー用の黄金の王冠(👑)を描画するヘルパー
   function drawLeaderCrown(ctx, cx, y) {
     ctx.save();
     ctx.font = "24px sans-serif";
@@ -9212,7 +9223,6 @@ function applyRemoteCoopPacket(data) {
     ctx.restore();
   }
 
-  // キャラ頭上のトロフィーピルを描画するヘルパー
   function drawHeadTrophyPill(ctx, cx, y, trophyCount) {
     const label = `🏆 ${trophyCount}`;
     ctx.save();
@@ -9388,7 +9398,6 @@ function applyRemoteCoopPacket(data) {
     }
   }
 
-  // 毎フレーム描画：ソロでもチームでも自分の頭上にトロフィー＋チーム時はリーダーに王冠(👑)
   function renderLobbyMate(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
@@ -9399,7 +9408,6 @@ function applyRemoteCoopPacket(data) {
     const authScreen = document.getElementById("authScreen");
     const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
 
-    // 全画面モーダルが開いている時は頭上表示を隠す（ただし非表示要素は無視）
     const hasBlockingModal = Array.from(document.querySelectorAll(".fixed.inset-0")).some((m) => {
       if (m.id === "coopRoomModal" || m.id === "authScreen") return false;
       if (m.classList.contains("hidden") || m.style.display === "none") return false;
@@ -9417,7 +9425,7 @@ function applyRemoteCoopPacket(data) {
       const mate = isHost ? rData.guest : rData.host;
       const mateJoined = !isHost || !!(mate && mate.joined);
 
-      // 1. 自分の頭上表示（ソロでもチームでも必ず表示）
+      // 1. 自分の頭上表示
       selfCanvas.style.display = "block";
       const sw = 200;
       const sh = 120;
@@ -9436,16 +9444,12 @@ function applyRemoteCoopPacket(data) {
         : 0;
 
       if (isCoop) {
-        // チーム時：自分がリーダー(host)なら王冠(👑)を一番上に表示
         if (isHost) {
           drawLeaderCrown(sCtx, sw * 0.5, 24);
         }
-        // 準備状態バッジ
         drawReadyStatusBadge(sCtx, sw * 0.5, 34, !!(meData && meData.ready));
-        // 自分の選択キャラのトロフィー数
         drawHeadTrophyPill(sCtx, sw * 0.5, 66, myTrophyVal);
       } else {
-        // 一人（ソロ）時：自分のキャラの頭上にそのキャラのトロフィー数を常時表示
         drawHeadTrophyPill(sCtx, sw * 0.5, 62, myTrophyVal);
       }
       sCtx.restore();
@@ -9552,7 +9556,6 @@ function applyRemoteCoopPacket(data) {
           drawHeadTrophyPill(ctx, cx, cy - 82, mateTrophy);
           drawReadyStatusBadge(ctx, cx, cy - 112, isReady);
 
-          // 自分がゲストなら、味方（＝リーダー）の頭上に王冠(👑)を表示
           if (!isHost) {
             drawLeaderCrown(ctx, cx, cy - 122);
           }
@@ -9714,22 +9717,25 @@ function applyRemoteCoopPacket(data) {
 })();
 
 // ============================================================================
-// 8. キャラクター別トロフィー＆連勝ボーナスシステム（元の保存データ維持 ＋ 連勝永続化）
+// 8. キャラクター別トロフィー＆連勝ボーナスシステム（上部バー削除・正確なキャラ別数値同期）
 // ============================================================================
 (function installBrawlerTrophySystem() {
   if (window._brawlerTrophySystemInstalled) return;
   window._brawlerTrophySystemInstalled = true;
 
-  // 元のキャラ別トロフィー保存キーを維持（既存トロフィーを消さない）
   const STORAGE_KEY = "shadowBrawl_brawlerTrophies_v3";
   const STREAK_KEY = "shadowBrawl_winStreak_v1";
 
   let trophyMap = {};
   let winStreak = 0;
-  let matchStatePhase = "idle"; // "idle" -> "playing" -> "awarded"
+  let matchStatePhase = "idle";
   let activeMatchCharId = null;
   let serverSyncCompleted = false;
   let loadedUid = null;
+
+  // 旧上部バーが残っていたら削除
+  const oldTopBar = document.getElementById("alwaysVisibleTrophyBar");
+  if (oldTopBar) oldTopBar.remove();
 
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -9749,7 +9755,6 @@ function applyRemoteCoopPacket(data) {
   }
   ensureAllRosterEntries();
 
-  // 連勝数に応じた勝利トロフィー計算（1連勝:8, 2連勝:9, ..., 10連勝以上:17上限）
   function calcWinTrophyGain(newStreak) {
     if (newStreak <= 1) return 8;
     const bonus = Math.min(9, newStreak - 1);
@@ -9812,7 +9817,6 @@ function applyRemoteCoopPacket(data) {
     } catch (e) {}
   }
 
-  // ログイン時・リロード時にFirestoreから連勝・トロフィー・称号を復元
   async function restoreAccountProgressFromServer(user) {
     if (!user || !user.uid) return;
     if (loadedUid === user.uid && serverSyncCompleted) return;
@@ -9884,83 +9888,6 @@ function applyRemoteCoopPacket(data) {
     return charId;
   }
 
-  // 1. 画面上部の常時表示トロフィー＆連勝バー
-  function ensureAlwaysVisibleTrophyBar() {
-    let bar = document.getElementById("alwaysVisibleTrophyBar");
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "alwaysVisibleTrophyBar";
-      bar.style.cssText = [
-        "position:fixed",
-        "top:12px",
-        "left:50%",
-        "transform:translateX(-50%)",
-        "z-index:9998",
-        "display:flex",
-        "align-items:center",
-        "gap:10px",
-        "background:rgba(15,23,42,0.92)",
-        "border:2px solid #f59e0b",
-        "border-radius:999px",
-        "padding:5px 16px",
-        "box-shadow:0 4px 16px rgba(0,0,0,0.55)",
-        "pointer-events:none",
-        "backdrop-filter:blur(6px)",
-        "white-space:nowrap"
-      ].join(";");
-      bar.innerHTML = `
-        <span id="avtbCharLabel" style="font-size:12px; font-weight:800; color:#e2e8f0;">ブレイズ</span>
-        <span id="avtbCharTrophy" style="font-size:15px; font-weight:900; color:#fbbf24;">🏆 0</span>
-        <span style="width:1px; height:14px; background:rgba(148,163,184,0.4);"></span>
-        <span id="avtbTotalTrophy" style="font-size:12px; font-weight:800; color:#38bdf8;">総トロフィー 🏆 0</span>
-        <span id="avtbStreakBadge" style="display:none; font-size:11px; font-weight:900; color:#fed7aa; background:rgba(234,88,12,0.35); border:1px solid #f97316; padding:1px 8px; border-radius:999px;">🔥 2連勝 (+9)</span>
-      `;
-      document.body.appendChild(bar);
-    }
-    return bar;
-  }
-
-  function updateAlwaysVisibleTrophyBar() {
-    const bar = ensureAlwaysVisibleTrophyBar();
-    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
-    const authScreen = document.getElementById("authScreen");
-    const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
-
-    if (isPlaying || isAuthVisible) {
-      bar.style.display = "none";
-      return;
-    }
-
-    bar.style.display = "flex";
-    const curId = getCurrentSelectedCharId();
-    const curName = getCurrentSelectedCharName(curId);
-    const curVal = window.getBrawlerTrophy(curId);
-    const totalVal = getTotalTrophies();
-
-    const charLabelEl = document.getElementById("avtbCharLabel");
-    const charTrophyEl = document.getElementById("avtbCharTrophy");
-    const totalTrophyEl = document.getElementById("avtbTotalTrophy");
-    const streakEl = document.getElementById("avtbStreakBadge");
-
-    if (charLabelEl && charLabelEl.textContent !== curName) charLabelEl.textContent = curName;
-    const cStr = `🏆 ${curVal}`;
-    if (charTrophyEl && charTrophyEl.textContent !== cStr) charTrophyEl.textContent = cStr;
-    const tStr = `総トロフィー 🏆 ${totalVal}`;
-    if (totalTrophyEl && totalTrophyEl.textContent !== tStr) totalTrophyEl.textContent = tStr;
-
-    if (streakEl) {
-      if (winStreak >= 2) {
-        const nextGain = calcWinTrophyGain(winStreak + 1);
-        streakEl.style.display = "inline-block";
-        const sStr = `🔥 ${winStreak}連勝 (次勝+${nextGain})`;
-        if (streakEl.textContent !== sStr) streakEl.textContent = sStr;
-      } else {
-        streakEl.style.display = "none";
-      }
-    }
-  }
-
-  // 2. 試合終了時のトロフィー変動＆連勝計算（2連勝+9〜10連勝以降+17上限 / 敗北で連勝0＆-4）
   function checkMatchResultAndAwardTrophy() {
     if (typeof gameState === "undefined") return;
 
@@ -10088,37 +10015,31 @@ function applyRemoteCoopPacket(data) {
     }, 6500);
   }
 
-  // 3. キャラ選択画面の全キャラカードにトロフィーバッジを表示
+  // キャラ選択画面のカードに正確なトロフィー数を同期（誤った数値「9」などの混入を防止）
   function injectTrophiesIntoRosterCards() {
     if (typeof BRAWLER_ROSTER === "undefined" || !Array.isArray(BRAWLER_ROSTER)) return;
     ensureAllRosterEntries();
 
     const allEls = document.querySelectorAll("button, [data-brawler], [data-char], [data-id], .cursor-pointer, [class*='grid'] > div, [class*='brawler'], [class*='roster'] > div");
     for (const el of allEls) {
-      if (el.id === "coopCleanLeaveBtn" || el.closest("#coopCleanFloatControls") || el.closest("#alwaysVisibleTrophyBar") || el.closest("#playerProfileModal")) continue;
+      if (el.id === "coopCleanLeaveBtn" || el.closest("#coopCleanFloatControls") || el.closest("#playerProfileModal") || el.id === "openMyProfileBtn") continue;
       if (el.offsetParent === null) continue;
 
-      if (el.querySelector(".brawler-card-trophy-badge") && el.dataset.trophyBoundId) {
-        const boundId = el.dataset.trophyBoundId;
-        const badge = el.querySelector(".brawler-card-trophy-badge");
-        const nextText = `🏆 ${trophyMap[boundId] || 0}`;
-        if (badge && badge.textContent !== nextText) badge.textContent = nextText;
-        continue;
-      }
-
-      const text = (el.textContent || "").replace(/🏆\s*\d+/g, "").trim();
-      if (!text || text.length > 90) continue;
-
       const attrId = (el.getAttribute("data-brawler") || el.getAttribute("data-char") || el.getAttribute("data-id") || "").toLowerCase();
-      let matched = null;
+      // 既存のバッジを除いた純粋なテキストでキャラ名照合
+      const clone = el.cloneNode(true);
+      clone.querySelectorAll(".brawler-card-trophy-badge").forEach((n) => n.remove());
+      const cleanText = (clone.textContent || "").trim();
+      if (!cleanText || cleanText.length > 90) continue;
 
+      let matched = null;
       for (const b of BRAWLER_ROSTER) {
         if (
           (attrId && attrId === b.id.toLowerCase()) ||
-          text.includes(b.name) ||
-          text.toUpperCase().includes(b.id.toUpperCase())
+          cleanText.includes(b.name) ||
+          cleanText.toUpperCase().includes(b.id.toUpperCase())
         ) {
-          const otherMatch = BRAWLER_ROSTER.some((other) => other.id !== b.id && text.includes(other.name));
+          const otherMatch = BRAWLER_ROSTER.some((other) => other.id !== b.id && cleanText.includes(other.name));
           if (!otherMatch) {
             matched = b;
             break;
@@ -10129,53 +10050,57 @@ function applyRemoteCoopPacket(data) {
 
       const rect = el.getBoundingClientRect();
       if (rect.width < 48 || rect.height < 48 || rect.height > 340) continue;
-
       if (el.parentElement && el.parentElement.querySelector(":scope > .brawler-card-trophy-badge")) continue;
 
       if (getComputedStyle(el).position === "static") {
         el.style.position = "relative";
       }
-      el.dataset.trophyBoundId = matched.id;
 
-      const tag = document.createElement("div");
-      tag.className = "brawler-card-trophy-badge";
-      tag.style.cssText = [
-        "position:absolute",
-        "top:5px",
-        "right:5px",
-        "background:rgba(15,23,42,0.92)",
-        "border:1.5px solid #f59e0b",
-        "color:#fbbf24",
-        "font-weight:900",
-        "font-size:11px",
-        "line-height:1.2",
-        "padding:2px 7px",
-        "border-radius:999px",
-        "box-shadow:0 2px 6px rgba(0,0,0,0.5)",
-        "pointer-events:none",
-        "z-index:10"
-      ].join(";");
-      tag.textContent = `🏆 ${trophyMap[matched.id] || 0}`;
-      el.appendChild(tag);
+      let tag = el.querySelector(":scope > .brawler-card-trophy-badge");
+      if (!tag) {
+        tag = document.createElement("div");
+        tag.className = "brawler-card-trophy-badge";
+        tag.style.cssText = [
+          "position:absolute",
+          "top:5px",
+          "right:5px",
+          "background:rgba(15,23,42,0.92)",
+          "border:1.5px solid #f59e0b",
+          "color:#fbbf24",
+          "font-weight:900",
+          "font-size:11px",
+          "line-height:1.2",
+          "padding:2px 7px",
+          "border-radius:999px",
+          "box-shadow:0 2px 6px rgba(0,0,0,0.5)",
+          "pointer-events:none",
+          "z-index:10"
+        ].join(";");
+        el.appendChild(tag);
+      }
+
+      const realVal = Number(trophyMap[matched.id]) || 0;
+      const nextText = `🏆 ${realVal}`;
+      if (tag.textContent !== nextText) {
+        tag.textContent = nextText;
+      }
     }
   }
 
   setInterval(() => {
-    updateAlwaysVisibleTrophyBar();
     checkMatchResultAndAwardTrophy();
     injectTrophiesIntoRosterCards();
   }, 150);
 
   document.addEventListener("click", () => {
     setTimeout(() => {
-      updateAlwaysVisibleTrophyBar();
       injectTrophiesIntoRosterCards();
     }, 40);
   }, true);
 })();
 
 // ============================================================================
-// 9. プロフィール機能（キャッチフレーズ完全永続化 ＋ 管理者特別称号「Code. Ship. Brawl!」）
+// 9. プロフィール機能（右上に配置 ＋ フレンドプロフィール閲覧強化 ＋ 管理者特別称号）
 // ============================================================================
 (function installPlayerProfileSystem() {
   if (window._playerProfileSystemInstalled) return;
@@ -10194,7 +10119,6 @@ function applyRemoteCoopPacket(data) {
     equippedTitleCharId = "";
   }
 
-  // 特別色用のアニメーションCSSを1回だけ注入
   function ensureSpecialTitleStyles() {
     if (document.getElementById("adminSpecialTitleStyle")) return;
     const style = document.createElement("style");
@@ -10234,12 +10158,25 @@ function applyRemoteCoopPacket(data) {
   ];
 
   function isAdminTestUser(name) {
-    return String(name || "").trim() === ADMIN_ACCOUNT_NAME;
+    const s = String(name || "").trim();
+    return s === ADMIN_ACCOUNT_NAME || s.includes(ADMIN_ACCOUNT_NAME);
   }
 
   function getCurrentMyName() {
-    if (typeof playerStats !== "undefined" && playerStats && playerStats.username) {
-      return String(playerStats.username).trim();
+    if (typeof playerStats !== "undefined" && playerStats) {
+      if (playerStats.username) return String(playerStats.username).trim();
+      if (playerStats.name) return String(playerStats.name).trim();
+    }
+    if (typeof currentUserData !== "undefined" && currentUserData) {
+      if (currentUserData.username) return String(currentUserData.username).trim();
+      if (currentUserData.name) return String(currentUserData.name).trim();
+    }
+    if (typeof coopAuth !== "undefined" && coopAuth && coopAuth.currentUser) {
+      if (coopAuth.currentUser.displayName) return String(coopAuth.currentUser.displayName).trim();
+    }
+    const homeEl = document.getElementById("homeScreen") || document.body;
+    if (homeEl && homeEl.textContent && homeEl.textContent.includes(ADMIN_ACCOUNT_NAME)) {
+      return ADMIN_ACCOUNT_NAME;
     }
     return "プレイヤー";
   }
@@ -10248,7 +10185,6 @@ function applyRemoteCoopPacket(data) {
     const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
     const list = [];
 
-    // 「管理者のテスト」アカウント専用の特別称号を先頭に追加
     if (isAdminTestUser(accountName)) {
       list.push({
         id: ADMIN_SPECIAL_ID,
@@ -10291,7 +10227,6 @@ function applyRemoteCoopPacket(data) {
   }
 
   function resolveActiveCatchphraseInfo(charId, trophyDict, accountName = "") {
-    // 管理者アカウントで未選択（または特別称号指定）の場合は特別称号を自動有効化
     if (isAdminTestUser(accountName) && (!charId || charId === ADMIN_SPECIAL_ID)) {
       return { id: ADMIN_SPECIAL_ID, title: ADMIN_SPECIAL_TITLE, isSpecial: true };
     }
@@ -10307,7 +10242,6 @@ function applyRemoteCoopPacket(data) {
     return null;
   }
 
-  // サーバー復元フック：再ログイン・リロード時にキャッチフレーズを確実に復元
   window._restoreEquippedTitleFromServer = async function(serverUserData, mergedTrophyDict) {
     const serverName = (serverUserData && (serverUserData.username || serverUserData.name)) || getCurrentMyName();
     const serverEquipped = (serverUserData && typeof serverUserData.equippedTitleCharId === "string")
@@ -10328,7 +10262,6 @@ function applyRemoteCoopPacket(data) {
       try { localStorage.setItem(EQUIPPED_TITLE_KEY, ""); } catch (e) {}
     }
 
-    // ローカルにあった装備中称号がサーバー未保存だった場合は即サーバーにも書き込む
     if (equippedTitleCharId && equippedTitleCharId !== serverEquipped) {
       await equipCatchphraseByCharId(equippedTitleCharId, true);
     }
@@ -10373,6 +10306,7 @@ function applyRemoteCoopPacket(data) {
     updateProfileButtonBadge();
   }
 
+  // 自分のプロフィールボタンを画面「右上」に設置
   function ensureProfileTriggerButton() {
     let btn = document.getElementById("openMyProfileBtn");
     if (!btn) {
@@ -10382,7 +10316,7 @@ function applyRemoteCoopPacket(data) {
       btn.style.cssText = [
         "position:fixed",
         "top:12px",
-        "left:14px",
+        "right:14px",
         "z-index:9998",
         "display:flex",
         "align-items:center",
@@ -10407,6 +10341,11 @@ function applyRemoteCoopPacket(data) {
       `;
       btn.onclick = () => window.openPlayerProfileModal(null);
       document.body.appendChild(btn);
+    } else {
+      // 既に存在していた場合も確実に右上位置へ更新
+      btn.style.left = "auto";
+      btn.style.right = "14px";
+      btn.style.top = "12px";
     }
     return btn;
   }
@@ -10426,7 +10365,6 @@ function applyRemoteCoopPacket(data) {
     const myName = getCurrentMyName();
     const myTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
 
-    // 「管理者のテスト」ログイン直後に未装備なら特別称号を自動装備
     if (isAdminTestUser(myName) && !equippedTitleCharId) {
       equippedTitleCharId = ADMIN_SPECIAL_ID;
       try { localStorage.setItem(EQUIPPED_TITLE_KEY, ADMIN_SPECIAL_ID); } catch (e) {}
@@ -10625,759 +10563,4 @@ function applyRemoteCoopPacket(data) {
   }
 
   function renderProfileBrawlerGrid(trophyDict) {
-    const grid = document.getElementById("ppmBrawlerGrid");
-    const bestBadge = document.getElementById("ppmBestCharBadge");
-    if (!grid) return;
-
-    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
-    let bestName = "";
-    let bestVal = -1;
-
-    grid.innerHTML = roster.map((b) => {
-      const val = Number(trophyDict && trophyDict[b.id]) || 0;
-      if (val > bestVal) {
-        bestVal = val;
-        bestName = b.name;
-      }
-      return `
-        <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.8); border:1px solid rgba(148,163,184,0.25); border-radius:10px; padding:7px 10px;">
-          <span style="font-size:12px; font-weight:800; color:#f1f5f9;">${b.name}</span>
-          <span style="font-size:12px; font-weight:900; color:#fbbf24;">🏆 ${val}</span>
-        </div>
-      `;
-    }).join("");
-
-    if (bestBadge) {
-      bestBadge.textContent = bestVal > 0 ? `最多: ${bestName} (🏆${bestVal})` : "";
-    }
-  }
-
-  window.openPlayerProfileModal = async function(targetUid, fallbackName = "フレンド") {
-    const modal = ensureProfileModal();
-    const headerTitle = document.getElementById("ppmHeaderTitle");
-    const nameEl = document.getElementById("ppmPlayerName");
-    const uidEl = document.getElementById("ppmPlayerUid");
-    const streakEl = document.getElementById("ppmStreakLine");
-    const totalEl = document.getElementById("ppmTotalTrophy");
-    const phraseDisp = document.getElementById("ppmCatchphraseDisplay");
-    const phraseBox = document.getElementById("ppmCatchphraseBox");
-
-    modal.style.display = "flex";
-
-    const myUid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : null;
-    if (!targetUid || targetUid === myUid) {
-      const myName = getCurrentMyName();
-      const myTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
-      const myTotal = typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0;
-      const myStreak = typeof window.getCurrentWinStreak === "function" ? window.getCurrentWinStreak() : 0;
-      const activeInfo = resolveActiveCatchphraseInfo(equippedTitleCharId, myTrophies, myName);
-
-      if (headerTitle) headerTitle.textContent = "🪪 マイプロフィール";
-      if (nameEl) nameEl.textContent = myName;
-      if (uidEl) uidEl.textContent = `ID: ${myUid || "ローカル"}`;
-      if (streakEl) streakEl.textContent = myStreak >= 2 ? `🔥 現在の連勝: ${myStreak}連勝中` : "";
-      if (totalEl) totalEl.textContent = `🏆 ${myTotal}`;
-
-      applyCatchphraseDisplayStyle(phraseDisp, phraseBox, activeInfo, "（なし — 500🏆到達で解放）");
-      renderProfileTitlesList(myTrophies, true, activeInfo ? activeInfo.id : "", myName);
-      renderProfileBrawlerGrid(myTrophies);
-      return;
-    }
-
-    if (headerTitle) headerTitle.textContent = "👤 フレンドプロフィール";
-    if (nameEl) nameEl.textContent = fallbackName;
-    if (uidEl) uidEl.textContent = `ID: ${targetUid}`;
-    if (streakEl) streakEl.textContent = "";
-    if (totalEl) totalEl.textContent = "読込中...";
-    applyCatchphraseDisplayStyle(phraseDisp, phraseBox, null, "読込中...");
-    renderProfileTitlesList({}, false, "", fallbackName);
-    renderProfileBrawlerGrid({});
-
-    try {
-      if (typeof coopDb !== "undefined" && typeof coopGetDoc === "function") {
-        const snap = await coopGetDoc(coopDoc(coopDb, "users", targetUid));
-        if (snap.exists()) {
-          const d = snap.data() || {};
-          const fName = d.username || d.name || fallbackName;
-          const fMap = d.brawlerTrophies || {};
-          const fStreak = Number(d.winStreak) || 0;
-          const fEquippedId = d.equippedTitleCharId || "";
-          const fActiveInfo = resolveActiveCatchphraseInfo(fEquippedId, fMap, fName);
-          const fTotal = typeof d.totalTrophies === "number"
-            ? d.totalTrophies
-            : Object.values(fMap).reduce((s, v) => s + (Number(v) || 0), 0);
-
-          if (nameEl) nameEl.textContent = fName;
-          if (streakEl) streakEl.textContent = fStreak >= 2 ? `🔥 現在の連勝: ${fStreak}連勝中` : "";
-          if (totalEl) totalEl.textContent = `🏆 ${fTotal}`;
-
-          applyCatchphraseDisplayStyle(phraseDisp, phraseBox, fActiveInfo, "（なし）");
-          renderProfileTitlesList(fMap, false, fActiveInfo ? fActiveInfo.id : "", fName);
-          renderProfileBrawlerGrid(fMap);
-        } else {
-          if (totalEl) totalEl.textContent = "🏆 0";
-          applyCatchphraseDisplayStyle(phraseDisp, phraseBox, null, "（なし）");
-        }
-      }
-    } catch (e) {
-      if (totalEl) totalEl.textContent = "取得エラー";
-      applyCatchphraseDisplayStyle(phraseDisp, phraseBox, null, "（取得できませんでした）");
-    }
-  };
-
-  function injectFriendProfileButtons() {
-    const friendsModal = document.getElementById("friendsModal");
-    if (!friendsModal || friendsModal.classList.contains("hidden")) return;
-
-    const inviteBtns = friendsModal.querySelectorAll("button");
-    for (const btn of inviteBtns) {
-      if (btn.dataset.profileInjected) continue;
-      const onclickStr = btn.getAttribute("onclick") || "";
-      const match = onclickStr.match(/inviteFriendToCoop\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]*)['"]/);
-      if (match) {
-        btn.dataset.profileInjected = "1";
-        const fUid = match[1];
-        const fName = match[2] || "フレンド";
-
-        const infoBtn = document.createElement("button");
-        infoBtn.type = "button";
-        infoBtn.textContent = "👤 詳細";
-        infoBtn.style.cssText = "background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#7dd3fc; font-weight:800; font-size:11px; padding:4px 9px; border-radius:8px; margin-right:6px; cursor:pointer;";
-        infoBtn.onclick = (e) => {
-          e.stopPropagation();
-          window.openPlayerProfileModal(fUid, fName);
-        };
-        btn.parentElement.insertBefore(infoBtn, btn);
-      }
-    }
-  }
-
-  setInterval(() => {
-    updateProfileButtonBadge();
-    injectFriendProfileButtons();
-  }, 250);
-})();
-// ============================================================================
-// 10. 新要素：ダークアワード（8段階レアリティ進化ドロップ ＋ 装備できるドット絵アイコン）
-// ============================================================================
-(function installDarkAwardSystem() {
-  if (window._darkAwardSystemInstalled) return;
-  window._darkAwardSystemInstalled = true;
-
-  const AWARD_STATE_KEY = "shadowBrawl_darkAwardState_v1";
-
-  // 8段階レアリティ定義
-  const RARITIES = [
-    { id: "common",    name: "コモン",       color: "#94a3b8", glow: "rgba(148,163,184,0.5)", starTop: "#1e293b", starBot: "#475569" },
-    { id: "uncommon",  name: "アンコモン",   color: "#4ade80", glow: "rgba(74,222,128,0.6)",  starTop: "#064e3b", starBot: "#10b981" },
-    { id: "rare",      name: "レア",         color: "#38bdf8", glow: "rgba(56,189,248,0.65)", starTop: "#0c4a6e", starBot: "#0284c7" },
-    { id: "epic",      name: "エピック",     color: "#c084fc", glow: "rgba(192,132,252,0.7)", starTop: "#3b0764", starBot: "#7e22ce" },
-    { id: "legendary", name: "レジェンダリー", color: "#facc15", glow: "rgba(250,204,21,0.75)", starTop: "#713f12", starBot: "#eab308" },
-    { id: "mythic",    name: "メシック",     color: "#fb7185", glow: "rgba(251,113,133,0.8)", starTop: "#881337", starBot: "#e11d48" },
-    { id: "ultimate",  name: "アルティメット", color: "#22d3ee", glow: "rgba(34,211,238,0.9)",  starTop: "#164e63", starBot: "#06b6d4" },
-    { id: "nemesis",   name: "ネメシス",     color: "#f43f5e", glow: "rgba(244,63,94,0.95)",  starTop: "#090d16", starBot: "#9f1239" }
-  ];
-
-  // 12x12 ドット絵アイコンカタログ（レアリティ別・全24種）
-  const PIXEL_ICONS = [
-    // コモン
-    { id: "px_slime",   rarity: "common",    name: "ブルースライム", palette: { B: "#38bdf8", L: "#bae6fd", E: "#0f172a" }, grid: [
-      "............","............","....BBBB....","...BLLLLL...","..BLLLLLLB..","..BLBLEBLB..","..BLBLEBLB..","..BBBBBBBB..",".BBBBBBBBBB.","............","............","............"
-    ]},
-    { id: "px_sword",   rarity: "common",    name: "アイアンソード", palette: { S: "#e2e8f0", D: "#64748b", G: "#f59e0b", W: "#78350f" }, grid: [
-      ".........SS.","........SDS.",".......SDS..","......SDS...",".....SDS....","..G.SDS.....","...GDS......","..WGD.......",".W..G.......","............","............","............"
-    ]},
-    { id: "px_shield",  rarity: "common",    name: "ブロンズシールド", palette: { B: "#d97706", L: "#fbbf24", D: "#78350f" }, grid: [
-      "............","..BBBBBBBB..","..BLLLLLLB..","..BLBBBBDB..","..BLBBBBDB..","..BLBBBBDB..","...BDDDDD...","....BDDD....",".....BD.....","............","............","............"
-    ]},
-    // アンコモン
-    { id: "px_leaf",    rarity: "uncommon",  name: "疾風の双葉", palette: { G: "#22c55e", L: "#86efac", D: "#15803d" }, grid: [
-      "............","......GGG...",".....GLLG...","....GLLG....","...GDLG.....","..GDDG..GG..","..GD...GLLG.","..G...GDLG..","..G..GDDG...","..G.........","............","............"
-    ]},
-    { id: "px_potion",  rarity: "uncommon",  name: "ヒールポーション", palette: { C: "#cbd5e1", G: "#4ade80", L: "#bbf7d0", W: "#92400e" }, grid: [
-      ".....WW.....",".....CC.....","....CCCC....","...CGGGG...","..CGLGGGG...","..CGLGGGG...","..CGGGGGG...","..CGGGGGG...","...CCCCCC...","............","............","............"
-    ]},
-    { id: "px_shuriken",rarity: "uncommon",  name: "忍びの手裏剣", palette: { S: "#cbd5e1", D: "#475569", E: "#0f172a" }, grid: [
-      ".....SS.....",".....SD.....","....SSDD....",".SSSSDESSSS.",".DDDDESDDDD.","....DDSS....",".....DS.....",".....SS.....","............","............","............","............"
-    ]},
-    // レア
-    { id: "px_bolt",    rarity: "rare",      name: "サンダーボルト", palette: { Y: "#fde047", O: "#f59e0b", B: "#38bdf8" }, grid: [
-      "......YY....",".....YYY....","....YYY.....","...YYYYYY...","..YYYYYYY...",".....YYY....","....YYY.....","...YYY......","..YY........","............","............","............"
-    ]},
-    { id: "px_ice",     rarity: "rare",      name: "フロストクリスタル", palette: { C: "#67e8f9", B: "#0284c7", W: "#ffffff" }, grid: [
-      ".....WW.....","....CWWC....","...CBWWBC...","..CBWWWWBC..",".CBWWWWWWBC.","..CBWWWWBC..","...CBWWBC...","....CWWC....",".....WW.....","............","............","............"
-    ]},
-    { id: "px_wing",    rarity: "rare",      name: "スカイフェザー", palette: { W: "#f8fafc", B: "#38bdf8", D: "#0369a1" }, grid: [
-      ".......WWW..",".....WWBBW..","....WBBBBW..","...WBBBBD...","..WBBBBD....","..WBBBD.....","..WBBD......","..WBD.......","..W.........","............","............","............"
-    ]},
-    // エピック
-    { id: "px_flame",   rarity: "epic",      name: "ブレイズソウル", palette: { R: "#ef4444", O: "#f97316", Y: "#fde047" }, grid: [
-      ".....R......","....RRR.....","...RORRR....","..ROOORRR...","..ROYYORR...",".ROYYYYORR..",".ROYYYYORR..","..ROYYORR...","...RRRRR....","............","............","............"
-    ]},
-    { id: "px_orb",     rarity: "epic",      name: "シャドウオーブ", palette: { P: "#a855f7", L: "#e9d5ff", D: "#4c1d95" }, grid: [
-      "............","....PPPP....","...PLLLPP...","..PLLPPPPD..","..PLPPPPDD..","..PPPPPPDD..","...PPPPDD...","....DDDD....","............","............","............","............"
-    ]},
-    { id: "px_ghost",   rarity: "epic",      name: "ファントムナイト", palette: { P: "#c084fc", W: "#f3e8ff", E: "#1e1b4b" }, grid: [
-      "....PPPP....","...PWWWWP...","..PWWWWWWP..","..PWEWWEWP..","..PWWWWWWP..","..PWWWWWWP..","..PWWWWWWP..","..PW.WW.WP..","............","............","............","............"
-    ]},
-    // レジェンダリー
-    { id: "px_crown",   rarity: "legendary", name: "王者ゴールドクラウン", palette: { Y: "#facc15", O: "#d97706", R: "#ef4444", B: "#38bdf8" }, grid: [
-      "............","..Y..YY..Y..","..YY.YY.YY..","..YYYYYYYY..","..YRYBYYRY..","..YYYYYYYY..","..OOOOOOOO..","............","............","............","............","............"
-    ]},
-    { id: "px_dragon",  rarity: "legendary", name: "黄金竜の紋章", palette: { Y: "#fde047", O: "#ea580c", R: "#dc2626", W: "#ffffff" }, grid: [
-      "...YY..YY...","..YYYYYYYY..","..YWWYYWWY..","..YYYYYYYY..","...YOOOOY...","..YYRRRRYY..",".YYYRRRRYYY.","..YY....YY..","............","............","............","............"
-    ]},
-    { id: "px_trophy",  rarity: "legendary", name: "チャンピオンカップ", palette: { Y: "#facc15", L: "#fef08a", O: "#b45309" }, grid: [
-      "..YYYYYYYY..",".YLYYYYYYLY.",".YLYYYYYYLY.","..YYYYYYYY..","...YYYYYY...","....YYYY....",".....YY.....","...OOOOOO...","............","............","............","............"
-    ]},
-    // メシック
-    { id: "px_skull",   rarity: "mythic",    name: "クリムゾンスカル", palette: { W: "#ffe4e6", R: "#f43f5e", D: "#881337" }, grid: [
-      "....WWWW....","...WWWWWW...","..WWWWWWWW..","..WRRWWWRR..","..WRRWWWRR..","...WWWWWW...","...DWDDWD...","....DDDD....","............","............","............","............"
-    ]},
-    { id: "px_scythe",  rarity: "mythic",    name: "死神の紅鎌", palette: { R: "#fb7185", C: "#be123c", S: "#475569" }, grid: [
-      "..RRRRRRR...",".RRCCCCCRR..",".RC.....S...","........S...",".......S....","......S.....",".....S......","....S.......","............","............","............","............"
-    ]},
-    { id: "px_heart",   rarity: "mythic",    name: "メシックハート", palette: { R: "#f43f5e", L: "#fecdd3", D: "#9f1239" }, grid: [
-      "............","..RRR..RRR..",".RLLRRRRRRR.",".RLLRRRRRRD.",".RRRRRRRRRD.","..RRRRRRRD..","...RRRRRD...","....RRRD....",".....RD.....","............","............","............"
-    ]},
-    // アルティメット
-    { id: "px_galaxy",  rarity: "ultimate",  name: "コズミックノヴァ", palette: { C: "#22d3ee", P: "#c084fc", W: "#ffffff", B: "#1d4ed8" }, grid: [
-      ".....CC.....","...CPWWPC...","..CPWWWWPC..",".CPWWBBWWPC.",".CWWBBBBWWC.",".CPWWBBWWPC.","..CPWWWWPC..","...CPWWPC...",".....CC.....","............","............","............"
-    ]},
-    { id: "px_mecha",   rarity: "ultimate",  name: "アルティメットコア", palette: { C: "#67e8f9", B: "#0284c7", D: "#0f172a", Y: "#fde047" }, grid: [
-      "...BBBBBB...","..BCCCCCCB..",".BCDYYYYDCB.",".BCDYWWYDCB.",".BCDYYYYDCB.","..BCCCCCCB..","...BBBBBB...","............","............","............","............","............"
-    ]},
-    { id: "px_prism",   rarity: "ultimate",  name: "プリズムスター", palette: { W: "#ffffff", C: "#22d3ee", P: "#e879f9", Y: "#fde047" }, grid: [
-      ".....WW.....","....CWWP....","...CCWWPP...",".YYYYWWWWYYY","..YYWWWWWWY.","...PPWWCC...","....PWWC....",".....WW.....","............","............","............","............"
-    ]},
-    // ネメシス
-    { id: "px_nemesis_eye", rarity: "nemesis", name: "ネメシスの深淵眼", palette: { K: "#090d16", P: "#7e22ce", R: "#f43f5e", W: "#ffffff" }, grid: [
-      "...PPPPPP...","..PKKKKKKP..",".PKRRRRRRKP.",".PKRRWWRRKP.",".PKRRRRRRKP.","..PKKKKKKP..","...PPPPPP...","............","............","............","............","............"
-    ]},
-    { id: "px_nemesis_lord", rarity: "nemesis", name: "ネメシス・オーバーロード", palette: { R: "#e11d48", P: "#9333ea", K: "#020617", Y: "#fde047" }, grid: [
-      "..R..RR..R..",".RRR.RR.RRR.",".RPPPPPPPPR.",".PPYPPPPYPP.",".PPPPPPPPPP.","..PRRRRRRP..","...PPPPPP...","............","............","............","............","............"
-    ]},
-    { id: "px_dark_star", rarity: "nemesis", name: "ダークアワードの覇王星", palette: { N: "#1e1b4b", B: "#3b82f6", R: "#f43f5e", W: "#e0e7ff" }, grid: [
-      ".....RR.....","....RWWB....","...RWWWWB...",".RRRRWWBBBB.","..RRRWWBBB..","...RWWWWB...","..RR....BB..",".R........B.","............","............","............","............"
-    ]}
-  ];
-
-  // 保存状態
-  let state = {
-    pendingAwards: 0,         // 未開封のダークアワード数
-    peakMilestones: {},       // { [charId]: 達成済み10トロ刻みマイルストーン数 (例: 30トロなら3) }
-    unlockedIconIds: [],      // 解放済みドット絵アイコンID配列
-    equippedIconId: ""        // 装備中ドット絵アイコンID
-  };
-
-  function loadAwardState() {
-    try {
-      const raw = localStorage.getItem(AWARD_STATE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          state.pendingAwards = Math.max(0, Number(parsed.pendingAwards) || 0);
-          state.peakMilestones = parsed.peakMilestones || {};
-          state.unlockedIconIds = Array.isArray(parsed.unlockedIconIds) ? parsed.unlockedIconIds : [];
-          state.equippedIconId = typeof parsed.equippedIconId === "string" ? parsed.equippedIconId : "";
-        }
-      }
-    } catch (e) {}
-  }
-  loadAwardState();
-
-  async function saveAwardState() {
-    try {
-      localStorage.setItem(AWARD_STATE_KEY, JSON.stringify(state));
-    } catch (e) {}
-
-    try {
-      if (typeof coopDb !== "undefined" && typeof coopAuth !== "undefined" && coopAuth.currentUser) {
-        const userRef = coopDoc(coopDb, "users", coopAuth.currentUser.uid);
-        const payload = {
-          darkAwardState: state,
-          equippedPixelIconId: state.equippedIconId,
-          updatedAt: Date.now()
-        };
-        if (typeof coopSetDoc === "function") {
-          await coopSetDoc(userRef, payload, { merge: true });
-        } else {
-          await coopUpdateDoc(userRef, payload);
-        }
-      }
-    } catch (e) {}
-  }
-
-  // ドット絵アイコンを Canvas に描画する共通関数
-  function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
-    const icon = PIXEL_ICONS.find((i) => i.id === iconId);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = sizePx * dpr;
-    canvas.height = sizePx * dpr;
-    canvas.style.width = sizePx + "px";
-    canvas.style.height = sizePx + "px";
-
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, sizePx, sizePx);
-
-    if (!icon) {
-      // 未装備時はデフォルトの紺色スタードット
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, sizePx, sizePx);
-      ctx.fillStyle = "#38bdf8";
-      ctx.font = `bold ${Math.floor(sizePx * 0.55)}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("✦", sizePx / 2, sizePx / 2);
-      return;
-    }
-
-    const cell = sizePx / 12;
-    for (let y = 0; y < 12; y++) {
-      const row = icon.grid[y] || "";
-      for (let x = 0; x < 12; x++) {
-        const ch = row[x];
-        if (ch && ch !== "." && icon.palette[ch]) {
-          ctx.fillStyle = icon.palette[ch];
-          ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell), Math.ceil(cell), Math.ceil(cell));
-        }
-      }
-    }
-  }
-  window.renderPixelIconToCanvas = renderPixelIconToCanvas;
-  window.getEquippedPixelIconId = () => state.equippedIconId;
-
-  // キャラごとのトロフィーが「10上がるごと」にダークアワードを1個付与する監視
-  function checkTrophyMilestonesForDarkAwards() {
-    if (typeof window.getAllBrawlerTrophies !== "function") return;
-    const allTrophies = window.getAllBrawlerTrophies();
-    let gainedTotal = 0;
-    let firstInitialized = Object.keys(state.peakMilestones).length === 0;
-
-    for (const [charId, val] of Object.entries(allTrophies)) {
-      const t = Math.max(0, Number(val) || 0);
-      const currentStep = Math.floor(t / 10); // 10トロごとに1段階
-      const prevStep = Number(state.peakMilestones[charId]) || 0;
-
-      if (currentStep > prevStep) {
-        const diff = currentStep - prevStep;
-        state.peakMilestones[charId] = currentStep;
-        // 初回起動時に既に高いトロフィーを持っていた場合は最低1個プレゼント＋基準同期
-        if (firstInitialized && prevStep === 0 && currentStep > 1) {
-          gainedTotal += 1;
-        } else {
-          gainedTotal += diff;
-        }
-      }
-    }
-
-    if (gainedTotal > 0) {
-      state.pendingAwards += gainedTotal;
-      saveAwardState();
-      updateDarkAwardFloatingButton();
-    }
-  }
-
-  // ホーム画面右上に「🌌 ダークアワード ×○」ボタンを表示
-  function ensureDarkAwardFloatingButton() {
-    let btn = document.getElementById("darkAwardTriggerBtn");
-    if (!btn) {
-      btn = document.createElement("button");
-      btn.id = "darkAwardTriggerBtn";
-      btn.type = "button";
-      btn.style.cssText = [
-        "position:fixed",
-        "top:58px",
-        "right:14px",
-        "z-index:9998",
-        "display:none",
-        "align-items:center",
-        "gap:8px",
-        "background:linear-gradient(135deg, #090d16, #1e1b4b, #1e3a8a)",
-        "border:2px solid #60a5fa",
-        "border-radius:16px",
-        "padding:8px 14px",
-        "color:#e0f2fe",
-        "font-weight:900",
-        "font-size:12px",
-        "box-shadow:0 0 20px rgba(30, 58, 138, 0.85)",
-        "cursor:pointer",
-        "animation:darkAwardPulse 1.8s infinite"
-      ].join(";");
-
-      if (!document.getElementById("darkAwardAnimStyle")) {
-        const st = document.createElement("style");
-        st.id = "darkAwardAnimStyle";
-        st.textContent = `
-          @keyframes darkAwardPulse {
-            0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(59,130,246,0.7); }
-            50% { transform: scale(1.05); box-shadow: 0 0 24px rgba(96,165,250,1); }
-          }
-          @keyframes darkStarShake {
-            0% { transform: scale(1) rotate(0deg); }
-            25% { transform: scale(1.16) rotate(-8deg); }
-            50% { transform: scale(0.95) rotate(8deg); }
-            75% { transform: scale(1.12) rotate(-4deg); }
-            100% { transform: scale(1) rotate(0deg); }
-          }
-        `;
-        document.head.appendChild(st);
-      }
-
-      btn.innerHTML = `
-        <span style="font-size:18px;">🌌</span>
-        <div style="display:flex; flex-direction:column; align-items:flex-start; line-height:1.15;">
-          <span style="font-size:11px; color:#93c5fd;">ダークアワード</span>
-          <span id="darkAwardCountText" style="font-size:13px; color:#ffffff;">タップで開封 ×1</span>
-        </div>
-      `;
-      btn.onclick = () => openDarkAwardDropModal();
-      document.body.appendChild(btn);
-    }
-    return btn;
-  }
-
-  function updateDarkAwardFloatingButton() {
-    const btn = ensureDarkAwardFloatingButton();
-    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
-    const authScreen = document.getElementById("authScreen");
-    const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
-
-    if (isPlaying || isAuthVisible || state.pendingAwards <= 0) {
-      btn.style.display = "none";
-      return;
-    }
-
-    btn.style.display = "flex";
-    const countEl = document.getElementById("darkAwardCountText");
-    const nextLabel = `タップで開封 ×${state.pendingAwards}`;
-    if (countEl && countEl.textContent !== nextLabel) {
-      countEl.textContent = nextLabel;
-    }
-  }
-
-  // 紺色グラデーションの星を描画する関数（真ん中のダークスター）
-  function drawDarkNavyStar(canvas, rarityObj, tapProgress) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = 220;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    canvas.style.width = size + "px";
-    canvas.style.height = size + "px";
-
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size, size);
-
-    const cx = size / 2;
-    const cy = size / 2;
-
-    // 背後のオーラ発光
-    const aura = ctx.createRadialGradient(cx, cy, 12, cx, cy, 98);
-    aura.addColorStop(0, rarityObj.glow);
-    aura.addColorStop(0.6, "rgba(15, 23, 42, 0.45)");
-    aura.addColorStop(1, "rgba(2, 6, 23, 0)");
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 98, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 5芒星パス作成
-    const spikes = 5;
-    const outerR = 76 + tapProgress * 4;
-    const innerR = 35 + tapProgress * 2;
-    let rot = (Math.PI / 2) * 3;
-    const step = Math.PI / spikes;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - outerR);
-    for (let i = 0; i < spikes; i++) {
-      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
-      rot += step;
-      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
-      rot += step;
-    }
-    ctx.closePath();
-
-    // 紺色っぽいグラデーション（中心は深いミッドナイトネイビー〜エッジにレアリティの輝き）
-    const starGrad = ctx.createLinearGradient(cx - 60, cy - 70, cx + 60, cy + 75);
-    starGrad.addColorStop(0, "#090d16");
-    starGrad.addColorStop(0.45, "#172554");
-    starGrad.addColorStop(0.8, rarityObj.starBot);
-    starGrad.addColorStop(1, rarityObj.color);
-
-    ctx.fillStyle = starGrad;
-    ctx.shadowColor = rarityObj.color;
-    ctx.shadowBlur = 22;
-    ctx.fill();
-
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = rarityObj.color;
-    ctx.stroke();
-
-    // 星の中央のダークコアハイライト
-    const coreGrad = ctx.createRadialGradient(cx - 10, cy - 12, 2, cx, cy, 28);
-    coreGrad.addColorStop(0, "rgba(191, 219, 254, 0.85)");
-    coreGrad.addColorStop(0.5, "rgba(30, 58, 138, 0.5)");
-    coreGrad.addColorStop(1, "rgba(9, 13, 22, 0)");
-    ctx.fillStyle = coreGrad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 28, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-  }
-
-  // ダークアワード開封モーダル（タップごとにレアリティ進化）
-  function openDarkAwardDropModal() {
-    if (state.pendingAwards <= 0) return;
-
-    let modal = document.getElementById("darkAwardOpenModal");
-    if (!modal) {
-      modal = document.createElement("div");
-      modal.id = "darkAwardOpenModal";
-      modal.style.cssText = [
-        "position:fixed",
-        "inset:0",
-        "z-index:10080",
-        "display:flex",
-        "flex-direction:column",
-        "align-items:center",
-        "justify-content:center",
-        "background:radial-gradient(circle at center, #0f172a 0%, #020617 100%)",
-        "user-select:none",
-        "padding:20px"
-      ].join(";");
-      document.body.appendChild(modal);
-    }
-
-    // 今回の最終到達レアリティを抽選（コモン〜ネメシス）
-    const roll = Math.random() * 100;
-    let targetIdx = 0;
-    if (roll < 30) targetIdx = 0;       // コモン 30%
-    else if (roll < 54) targetIdx = 1;  // アンコモン 24%
-    else if (roll < 72) targetIdx = 2;  // レア 18%
-    else if (roll < 84) targetIdx = 3;  // エピック 12%
-    else if (roll < 92) targetIdx = 4;  // レジェンダリー 8%
-    else if (roll < 96.5) targetIdx = 5;// メシック 4.5%
-    else if (roll < 99) targetIdx = 6;  // アルティメット 2.5%
-    else targetIdx = 7;                 // ネメシス 1.0%
-
-    let currentIdx = 0;
-    let tapsDone = 0;
-    const totalTapsNeeded = 4;
-    let opened = false;
-
-    modal.style.display = "flex";
-    modal.innerHTML = `
-      <div style="font-size:13px; font-weight:900; letter-spacing:2px; color:#60a5fa; margin-bottom:6px;">DARK AWARD</div>
-      <div id="daRarityTitle" style="font-size:32px; font-weight:900; color:#94a3b8; text-shadow:0 0 18px rgba(148,163,184,0.6); margin-bottom:10px;">コモン</div>
-      <div id="daTapDots" style="display:flex; gap:8px; margin-bottom:16px;"></div>
-      <div id="daStarWrap" style="cursor:pointer; display:flex; align-items:center; justify-content:center;">
-        <canvas id="daStarCanvas"></canvas>
-      </div>
-      <div id="daHintText" style="margin-top:18px; font-size:14px; font-weight:900; color:#cbd5e1;">星をタップして進化させよう！</div>
-      <div id="daRewardArea" style="display:none; flex-direction:column; align-items:center; margin-top:14px; background:rgba(15,23,42,0.92); border:2px solid #38bdf8; border-radius:20px; padding:18px 26px; text-align:center;"></div>
-    `;
-
-    const rarityTitleEl = document.getElementById("daRarityTitle");
-    const tapDotsEl = document.getElementById("daTapDots");
-    const starWrapEl = document.getElementById("daStarWrap");
-    const starCanvas = document.getElementById("daStarCanvas");
-    const hintEl = document.getElementById("daHintText");
-    const rewardArea = document.getElementById("daRewardArea");
-
-    function updateDropVisual() {
-      const rObj = RARITIES[currentIdx];
-      rarityTitleEl.textContent = rObj.name;
-      rarityTitleEl.style.color = rObj.color;
-      rarityTitleEl.style.textShadow = `0 0 22px ${rObj.glow}`;
-
-      tapDotsEl.innerHTML = Array.from({ length: totalTapsNeeded }).map((_, idx) => {
-        const active = idx < tapsDone;
-        return `<span style="width:12px; height:12px; border-radius:999px; background:${active ? rObj.color : "rgba(148,163,184,0.25)"}; box-shadow:${active ? `0 0 10px ${rObj.color}` : "none"};"></span>`;
-      }).join("");
-
-      drawDarkNavyStar(starCanvas, rObj, tapsDone);
-    }
-    updateDropVisual();
-
-    starWrapEl.onclick = async () => {
-      if (opened) return;
-
-      tapsDone += 1;
-      starCanvas.style.animation = "none";
-      void starCanvas.offsetWidth;
-      starCanvas.style.animation = "darkStarShake 0.32s ease";
-
-      if (tapsDone < totalTapsNeeded) {
-        // タップごとにレアリティ段階を目標に向かって進化させる
-        const remainingTaps = totalTapsNeeded - tapsDone;
-        const remainingSteps = targetIdx - currentIdx;
-        if (remainingSteps > 0) {
-          const stepUp = Math.max(1, Math.ceil(remainingSteps / (remainingTaps + 1)));
-          currentIdx = Math.min(targetIdx, currentIdx + stepUp);
-        }
-        updateDropVisual();
-        return;
-      }
-
-      // 最後のタップで最終レアリティ確定＆ドット絵アイコン獲得！
-      currentIdx = targetIdx;
-      opened = true;
-      updateDropVisual();
-
-      state.pendingAwards = Math.max(0, state.pendingAwards - 1);
-
-      const finalRarity = RARITIES[currentIdx];
-      const pool = PIXEL_ICONS.filter((ic) => ic.rarity === finalRarity.id);
-      const picked = pool[Math.floor(Math.random() * pool.length)] || PIXEL_ICONS[0];
-
-      const isNew = !state.unlockedIconIds.includes(picked.id);
-      if (isNew) {
-        state.unlockedIconIds.push(picked.id);
-        if (!state.equippedIconId) {
-          state.equippedIconId = picked.id;
-        }
-      }
-      await saveAwardState();
-      updateDarkAwardFloatingButton();
-
-      starWrapEl.style.display = "none";
-      tapDotsEl.style.display = "none";
-      hintEl.style.display = "none";
-
-      rewardArea.style.display = "flex";
-      rewardArea.style.borderColor = finalRarity.color;
-      rewardArea.innerHTML = `
-        <div style="font-size:11px; font-weight:900; color:${finalRarity.color}; margin-bottom:6px;">${isNew ? "✨ NEW ドット絵アイコン獲得！" : "重複変換（すでに所持済み）"}</div>
-        <div style="background:#020617; border:2px solid ${finalRarity.color}; border-radius:16px; padding:12px; margin-bottom:10px; box-shadow:0 0 20px ${finalRarity.glow};">
-          <canvas id="daRewardPixelCanvas"></canvas>
-        </div>
-        <div style="font-size:18px; font-weight:900; color:#ffffff; margin-bottom:12px;">${picked.name}</div>
-        <div style="display:flex; gap:10px;">
-          <button id="daEquipNowBtn" type="button" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#0f172a; font-weight:900; font-size:13px; padding:9px 18px; border-radius:12px; border:none; cursor:pointer;">すぐ装備する</button>
-          <button id="daCloseDropBtn" type="button" style="background:rgba(148,163,184,0.2); color:#f8fafc; font-weight:900; font-size:13px; padding:9px 18px; border-radius:12px; border:1px solid #64748b; cursor:pointer;">閉じる</button>
-        </div>
-      `;
-
-      const rewardCanvas = document.getElementById("daRewardPixelCanvas");
-      if (rewardCanvas) renderPixelIconToCanvas(rewardCanvas, picked.id, 72);
-
-      document.getElementById("daEquipNowBtn").onclick = async () => {
-        state.equippedIconId = picked.id;
-        await saveAwardState();
-        modal.style.display = "none";
-        if (state.pendingAwards > 0) openDarkAwardDropModal();
-      };
-      document.getElementById("daCloseDropBtn").onclick = () => {
-        modal.style.display = "none";
-        if (state.pendingAwards > 0) openDarkAwardDropModal();
-      };
-    };
-  }
-
-  // 左上のプロフィールボタンに装備中のドット絵アイコンを反映
-  function syncPixelIconToProfileBadge() {
-    const profileBtn = document.getElementById("openMyProfileBtn");
-    if (!profileBtn) return;
-
-    let badgeCanvas = document.getElementById("profileBtnPixelCanvas");
-    if (!badgeCanvas) {
-      const firstIconSpan = profileBtn.querySelector("span");
-      if (firstIconSpan) {
-        badgeCanvas = document.createElement("canvas");
-        badgeCanvas.id = "profileBtnPixelCanvas";
-        badgeCanvas.style.cssText = "border-radius:8px; border:1.5px solid #38bdf8; background:#020617; image-rendering:pixelated;";
-        firstIconSpan.replaceWith(badgeCanvas);
-      }
-    }
-    if (badgeCanvas && badgeCanvas.dataset.renderedIcon !== state.equippedIconId) {
-      badgeCanvas.dataset.renderedIcon = state.equippedIconId;
-      renderPixelIconToCanvas(badgeCanvas, state.equippedIconId, 28);
-    }
-  }
-
-  // プロフィールモーダル内に「🎨 ドット絵アイコン装備」セクションを自動注入
-  function injectPixelIconWardrobeIntoProfileModal() {
-    const modal = document.getElementById("playerProfileModal");
-    if (!modal || modal.style.display === "none") return;
-
-    const headerTitle = document.getElementById("ppmHeaderTitle");
-    const isSelf = headerTitle && headerTitle.textContent.includes("マイプロフィール");
-
-    let section = document.getElementById("ppmPixelIconSection");
-    if (!section) {
-      const container = modal.firstElementChild;
-      if (!container) return;
-      section = document.createElement("div");
-      section.id = "ppmPixelIconSection";
-      section.style.cssText = "margin-bottom:14px;";
-      section.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span style="font-size:12px; font-weight:900; color:#38bdf8;">🎨 ドット絵アイコン（ダークアワード報酬）</span>
-          <span id="ppmPixelCountBadge" style="font-size:11px; font-weight:800; color:#94a3b8;"></span>
-        </div>
-        <div id="ppmPixelIconGrid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:6px;"></div>
-      `;
-      // キャッチフレーズ一覧のすぐ上に挿入
-      const titlesList = document.getElementById("ppmTitlesList");
-      if (titlesList && titlesList.parentElement) {
-        container.insertBefore(section, titlesList.parentElement);
-      } else {
-        container.appendChild(section);
-      }
-    }
-
-    section.style.display = isSelf ? "block" : "none";
-    if (!isSelf) return;
-
-    const countBadge = document.getElementById("ppmPixelCountBadge");
-    if (countBadge) {
-      countBadge.textContent = `所持: ${state.unlockedIconIds.length}/${PIXEL_ICONS.length}`;
-    }
-
-    const grid = document.getElementById("ppmPixelIconGrid");
-    if (!grid) return;
-
-    // 解放済みまたは全アイコン一覧を表示
-    grid.innerHTML = PIXEL_ICONS.map((ic) => {
-      const unlocked = state.unlockedIconIds.includes(ic.id);
-      const equipped = state.equippedIconId === ic.id;
-      const rObj = RARITIES.find((r) => r.id === ic.rarity) || RARITIES[0];
-      const borderCol = equipped ? "#22c55e" : (unlocked ? rObj.color : "rgba(71,85,105,0.4)");
-
-      return `
-        <div class="ppm-px-cell" data-icon-id="${ic.id}" data-unlocked="${unlocked ? "1" : "0"}" title="${unlocked ? ic.name + ' (' + rObj.name + ')' : '未解放'}"
-          style="aspect-ratio:1/1; background:#020617; border:2px solid ${borderCol}; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:${unlocked ? "pointer" : "default"}; opacity:${unlocked ? "1" : "0.32"}; position:relative;">
-          <canvas class="ppm-px-canvas" data-icon-id="${ic.id}" style="image-rendering:pixelated;"></canvas>
-          ${equipped ? `<span style="position:absolute; bottom:-4px; right:-4px; background:#16a34a; color:#fff; font-size:9px; font-weight:900; padding:0 4px; border-radius:6px;">✓</span>` : ""}
-        </div>
-      `;
-    }).join("");
-
-    grid.querySelectorAll(".ppm-px-canvas").forEach((c) => {
-      renderPixelIconToCanvas(c, c.dataset.iconId, 34);
-    });
-
-    grid.querySelectorAll(".ppm-px-cell").forEach((cell) => {
-      if (cell.dataset.unlocked === "1") {
-        cell.onclick = async () => {
-          state.equippedIconId = cell.dataset.iconId;
-          await saveAwardState();
-          syncPixelIconToProfileBadge();
-          injectPixelIconWardrobeIntoProfileModal();
-        };
-      }
-    });
-  }
-
-  setInterval(() => {
-    checkTrophyMilestonesForDarkAwards();
-    updateDarkAwardFloatingButton();
-    syncPixelIconToProfileBadge();
-    injectPixelIconWardrobeIntoProfileModal();
-  }, 250);
-})();
+    const grid = document.getElementById
