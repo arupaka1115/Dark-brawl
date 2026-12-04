@@ -11888,23 +11888,91 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
-// 11. キャラ選択画面（角丸＆カード余白 ・ カテゴリー表示 ・ 左下左詰め名前＆トロ数 ・ 詳細ビュー）
+// 11. キャラ選択画面（最新BRAWLER_ROSTER完全連動 ・ 角丸3行横スクロール ・ 詳細ビュー）
 // ============================================================================
 (function installBrawlStarsRosterUI() {
   if (window._brawlStarsRosterInstalled) return;
   window._brawlStarsRosterInstalled = true;
 
-  // 5段階ランク（鈍足・遅い・普通・早い・高速）の色・段階定義
-  const SPEED_LEVEL_META = {
-    "鈍足": { step: 1, color: "#94a3b8" },
-    "遅い": { step: 2, color: "#60a5fa" },
-    "普通": { step: 3, color: "#4ade80" },
-    "早い": { step: 4, color: "#fbbf24" },
-    "高速": { step: 5, color: "#f43f5e" }
+  // カテゴリーID → 日本語ラベル変換
+  const CATEGORY_LABELS = {
+    attack_dealer: "アタックディーラー",
+    sniper: "スナイパー",
+    heavy: "ヘビー",
+    supporter: "サポーター",
+    killer: "キラー",
+    controller: "コントローラー",
+    thrower: "スロワー",
+    speeder: "スピーダー"
   };
 
-  function renderFiveStepScale(labelText) {
-    const meta = SPEED_LEVEL_META[labelText] || SPEED_LEVEL_META["普通"];
+  // themeColor ごとのカード背景・アクセント定義
+  const THEME_COLOR_STYLES = {
+    amber: {
+      cardBg: "linear-gradient(160deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)",
+      accent: "#fbbf24",
+      pattern: "radial-gradient(circle at 75% 25%, rgba(251,191,36,0.32), transparent 60%)"
+    },
+    pink: {
+      cardBg: "linear-gradient(160deg, #3b0764 0%, #86198f 55%, #db2777 100%)",
+      accent: "#f472b6",
+      pattern: "radial-gradient(circle at 25% 20%, rgba(244,114,182,0.38), transparent 60%)"
+    },
+    purple: {
+      cardBg: "linear-gradient(160deg, #1e1b4b 0%, #4c1d95 55%, #7e22ce 100%)",
+      accent: "#c084fc",
+      pattern: "radial-gradient(circle at 80% 20%, rgba(192,132,252,0.35), transparent 58%)"
+    },
+    emerald: {
+      cardBg: "linear-gradient(160deg, #064e3b 0%, #047857 55%, #10b981 100%)",
+      accent: "#6ee7b7",
+      pattern: "radial-gradient(circle at 50% 30%, rgba(110,231,183,0.35), transparent 62%)"
+    },
+    rose: {
+      cardBg: "linear-gradient(160deg, #090d16 0%, #881337 55%, #e11d48 100%)",
+      accent: "#fda4af",
+      pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 8px, transparent 8px, transparent 16px)"
+    },
+    cyan: {
+      cardBg: "linear-gradient(160deg, #083344 0%, #0e7490 55%, #06b6d4 100%)",
+      accent: "#67e8f9",
+      pattern: "radial-gradient(circle at 30% 25%, rgba(103,232,249,0.38), transparent 60%)"
+    },
+    yellow: {
+      cardBg: "linear-gradient(160deg, #422006 0%, #854d0e 52%, #eab308 100%)",
+      accent: "#fef08a",
+      pattern: "radial-gradient(circle at 70% 25%, rgba(254,240,138,0.35), transparent 58%)"
+    }
+  };
+
+  function getVisualTheme(brawler) {
+    const key = String(brawler && brawler.themeColor || "amber").toLowerCase();
+    return THEME_COLOR_STYLES[key] || THEME_COLOR_STYLES.amber;
+  }
+
+  function getCategoryLabel(brawler) {
+    const raw = String(brawler && brawler.category || "");
+    return CATEGORY_LABELS[raw] || raw || "ファイター";
+  }
+
+  // 文字列から5段階（鈍足・遅い・普通・早い・高速）を判定してバー表示
+  function classifyFiveStep(rawStr) {
+    const s = String(rawStr || "");
+    if (s.includes("極遅")) return { label: "鈍足", step: 1, color: "#94a3b8" };
+    if (s.includes("とても遅い") || s.includes("やや遅") || s.includes("遅め") || s.includes("遅い")) {
+      return { label: "遅い", step: 2, color: "#60a5fa" };
+    }
+    if (s.includes("加速") || s.includes("超高速") || s.includes("2倍")) {
+      return { label: "高速", step: 5, color: "#f43f5e" };
+    }
+    if (s.includes("やや速") || s.includes("早め") || s.includes("速い") || s.includes("早い")) {
+      return { label: "早い", step: 4, color: "#fbbf24" };
+    }
+    return { label: "普通", step: 3, color: "#4ade80" };
+  }
+
+  function renderFiveStepScale(rawStr) {
+    const meta = classifyFiveStep(rawStr);
     const bars = [1, 2, 3, 4, 5].map((n) => {
       const active = n <= meta.step;
       return `<span style="flex:1; height:5px; border-radius:999px; background:${active ? meta.color : "rgba(148,163,184,0.22)"};"></span>`;
@@ -11912,185 +11980,19 @@ function applyRemoteCoopPacket(data) {
     return `
       <div style="display:flex; flex-direction:column; gap:4px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:13px; font-weight:900; color:${meta.color};">${labelText}</span>
-          <span style="font-size:10px; font-weight:800; color:#64748b;">Lv.${meta.step}/5</span>
+          <span style="font-size:14px; font-weight:900; color:${meta.color};">${meta.label}</span>
+          <span style="font-size:10px; font-weight:800; color:#94a3b8;">Lv.${meta.step}/5</span>
         </div>
         <div style="display:flex; gap:3px;">${bars}</div>
+        <div style="font-size:10px; font-weight:700; color:#cbd5e1; line-height:1.25;">${rawStr || ""}</div>
       </div>
     `;
   }
 
-  // キャラごとの専用デザイン・5段階ステータス・通常攻撃＆ウルト仕様・火力定義（レアリティなし）
-  const BRAWLER_THEME_PRESETS = {
-    blaze: {
-      cardBg: "linear-gradient(160deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)",
-      accent: "#fbbf24",
-      emblem: "👑",
-      pattern: "radial-gradient(circle at 75% 25%, rgba(251,191,36,0.32), transparent 60%)",
-      roleLabel: "アタックディーラー",
-      hp: 4200,
-      moveSpeed: "普通",
-      reloadSpeed: "早い",
-      mainAtkName: "ヘルファイア・スラッシュ",
-      mainAtkPower: "1,450（＋燃焼 200×3）",
-      mainAtkSpec: "前方扇状に灼熱の斬撃波を放つ中距離攻撃。命中した敵に継続燃焼ダメージを与える。",
-      ultName: "王者の紅蓮爆発",
-      ultPower: "2,600（範囲爆発）",
-      ultSpec: "指定地点へ跳躍して着地と同時に巨大な炎柱を噴き上げ、周囲の敵を吹き飛ばす。"
-    },
-    viper: {
-      cardBg: "linear-gradient(160deg, #3b0764 0%, #86198f 55%, #db2777 100%)",
-      accent: "#f472b6",
-      emblem: "🎤",
-      pattern: "radial-gradient(circle at 25% 20%, rgba(244,114,182,0.38), transparent 60%)",
-      roleLabel: "マークスマン",
-      hp: 3400,
-      moveSpeed: "早い",
-      reloadSpeed: "普通",
-      mainAtkName: "スターライト・ビート",
-      mainAtkPower: "580 × 3発（最大 1,740）",
-      mainAtkSpec: "長射程の高速音波レーザーを3連射する。飛距離が長いほど1発あたりの火力が増幅する。",
-      ultName: "ギャラクシー・アンコール",
-      ultPower: "450 / 秒（持続 4秒）",
-      ultSpec: "周囲に閃光ライブステージを展開し、範囲内の敵に移動速度ダウンと連続ダメージを与える。"
-    },
-    titan: {
-      cardBg: "linear-gradient(160deg, #0f172a 0%, #1e3a5f 55%, #0284c7 100%)",
-      accent: "#38bdf8",
-      emblem: "🛡️",
-      pattern: "repeating-linear-gradient(45deg, rgba(56,189,248,0.08) 0px, rgba(56,189,248,0.08) 6px, transparent 6px, transparent 14px)",
-      roleLabel: "ヘビーウェイト",
-      hp: 7600,
-      moveSpeed: "遅い",
-      reloadSpeed: "早い",
-      mainAtkName: "ヘビーバルカン連打",
-      mainAtkPower: "620 × 3連撃（合計 1,860）",
-      mainAtkSpec: "近距離の敵を圧倒する重装甲パンチの連続コンボ。弾の回転が早く近接戦で無類の強さを誇る。",
-      ultName: "イージス・フォートレス",
-      ultPower: "2,200（反撃衝撃波）",
-      ultSpec: "前方にエネルギー防壁を展開して敵の弾を無効化し、終了時に前方へ重撃ショックウェーブを放つ。"
-    },
-    saital: {
-      cardBg: "linear-gradient(160deg, #422006 0%, #854d0e 52%, #ca8a04 100%)",
-      accent: "#fef08a",
-      emblem: "🌟",
-      pattern: "radial-gradient(circle at 50% 30%, rgba(254,240,138,0.35), transparent 62%)",
-      roleLabel: "コントローラー",
-      hp: 3800,
-      moveSpeed: "普通",
-      reloadSpeed: "遅い",
-      mainAtkName: "プリズム・オーブ",
-      mainAtkPower: "1,520（反射後 1,820）",
-      mainAtkSpec: "壁に反射する長距離の光の魔弾を発射し、着弾地点で小爆発を起こして複数体を巻き込む。",
-      ultName: "セレスティアル・ノヴァ",
-      ultPower: "2,400（味方回復 1,500）",
-      ultSpec: "指定エリアに聖なる光の柱を降らせ、範囲内の敵に大ダメージを与えつつ味方の体力を回復する。"
-    },
-    eric: {
-      cardBg: "linear-gradient(160deg, #090d16 0%, #311042 55%, #6d28d9 100%)",
-      accent: "#c084fc",
-      emblem: "🗡️",
-      pattern: "radial-gradient(circle at 80% 20%, rgba(192,132,252,0.35), transparent 58%)",
-      roleLabel: "アサシン",
-      hp: 3600,
-      moveSpeed: "高速",
-      reloadSpeed: "高速",
-      mainAtkName: "シャドウ・ツインエッジ",
-      mainAtkPower: "960 × 2斬撃（合計 1,920）",
-      mainAtkSpec: "高速ステップで踏み込み、二振りの短剣で素早く2回斬りつける超近接バースト攻撃。",
-      ultName: "ファントム・ステルス",
-      ultPower: "2,850（奇襲クリティカル）",
-      ultSpec: "一定時間透明化して高速移動し、透明解除直後の初撃で敵の背後から致命の一撃を叩き込む。"
-    },
-    frost: {
-      cardBg: "linear-gradient(160deg, #083344 0%, #0e7490 55%, #06b6d4 100%)",
-      accent: "#cffafe",
-      emblem: "❄️",
-      pattern: "radial-gradient(circle at 30% 25%, rgba(207,250,254,0.38), transparent 60%)",
-      roleLabel: "コントローラー",
-      hp: 4400,
-      moveSpeed: "普通",
-      reloadSpeed: "普通",
-      mainAtkName: "グレイシャル・ランス",
-      mainAtkPower: "1,340（敵貫通）",
-      mainAtkSpec: "敵を貫通する氷の槍を直線発射する。命中した敵の移動速度を短時間低下させる。",
-      ultName: "アブソリュート・ゼロ",
-      ultPower: "1,950（＋完全凍結 1.8秒）",
-      ultSpec: "広範囲に極寒の吹雪を発生させ、範囲内の敵を氷漬けにして行動不能にする。"
-    },
-    pom: {
-      cardBg: "linear-gradient(160deg, #4c0519 0%, #9f1239 52%, #e11d48 100%)",
-      accent: "#fda4af",
-      emblem: "🃏",
-      pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.07) 0px, rgba(255,255,255,0.07) 8px, transparent 8px, transparent 16px)",
-      roleLabel: "トリックスター",
-      hp: 4000,
-      moveSpeed: "早い",
-      reloadSpeed: "普通",
-      mainAtkName: "カオス・サプライズボックス",
-      mainAtkPower: "1,560（壁バウンド炸裂）",
-      mainAtkSpec: "壁に跳ね返るびっくり箱を投げつけ、敵に接触するか一定時間後に広範囲へ炸裂する。",
-      ultName: "ダブル・イリュージョン",
-      ultPower: "2,100（デコイ自爆ダメージ）",
-      ultSpec: "前方に分身デコイを召喚して本体は後方へ瞬時にワープ。分身は破壊されるか時間経過で爆発する。"
-    },
-    centaur: {
-      cardBg: "linear-gradient(160deg, #27170c 0%, #78350f 55%, #b45309 100%)",
-      accent: "#fde047",
-      emblem: "🪓",
-      pattern: "radial-gradient(circle at 70% 25%, rgba(253,224,71,0.35), transparent 58%)",
-      roleLabel: "ファイター",
-      hp: 6200,
-      moveSpeed: "早い",
-      reloadSpeed: "遅い",
-      mainAtkName: "ラビリンス・クリーヴ",
-      mainAtkPower: "1,780（広角なぎ払い）",
-      mainAtkSpec: "巨大な戦斧を横一閃になぎ払い、前方の敵すべてに重撃ダメージと軽いノックバックを与える。",
-      ultName: "スタンピード・チャージ",
-      ultPower: "2,750（突進＋スタン）",
-      ultSpec: "前方を猛スピードで突進し、進路上の敵をまとめて跳ね飛ばして壁に激突させる。"
-    },
-    rearn: {
-      cardBg: "linear-gradient(160deg, #1e1b4b 0%, #3730a3 55%, #6366f1 100%)",
-      accent: "#c7d2fe",
-      emblem: "🕸️",
-      pattern: "radial-gradient(circle at 50% 20%, rgba(199,210,254,0.38), transparent 60%)",
-      roleLabel: "サポート / 制御",
-      hp: 3900,
-      moveSpeed: "普通",
-      reloadSpeed: "早い",
-      mainAtkName: "アストラル・スレッド",
-      mainAtkPower: "1,280（連鎖リンク 750）",
-      mainAtkSpec: "近くの敵同士を魔糸で連結する弾を放ち、一方に与えたダメージがリンク先の敵にも伝播する。",
-      ultName: "マリオネット・バインド",
-      ultPower: "2,050（強制引き寄せ）",
-      ultSpec: "巨大な魔糸の結界を展開し、範囲内の敵全員を中央へ強制的に引き寄せて動きを封じる。"
-    },
-    forever: {
-      cardBg: "linear-gradient(160deg, #020617 0%, #1d4ed8 52%, #0891b2 100%)",
-      accent: "#67e8f9",
-      emblem: "⚔️",
-      pattern: "radial-gradient(circle at 50% 25%, rgba(103,232,249,0.42), transparent 60%)",
-      roleLabel: "オールラウンダー",
-      hp: 4800,
-      moveSpeed: "高速",
-      reloadSpeed: "早い",
-      mainAtkName: "エターナル・スラスト",
-      mainAtkPower: "1,650（神速貫通突き）",
-      mainAtkSpec: "目にも留まらぬ神速の一突きを繰り出し、直線上の敵を貫通して高火力を叩き込む。",
-      ultName: "インフィニティ・ブレイド",
-      ultPower: "680 × 5連斬（合計 3,400）",
-      ultSpec: "無数の光の剣を召喚して前方広範囲を連続で切り刻む究極の乱舞奥義。"
-    }
-  };
-
-  function getThemeForBrawler(b, idx) {
-    const idLow = String(b.id || "").toLowerCase();
-    for (const [key, preset] of Object.entries(BRAWLER_THEME_PRESETS)) {
-      if (idLow.includes(key)) return preset;
-    }
-    const fallbacks = Object.values(BRAWLER_THEME_PRESETS);
-    return fallbacks[idx % fallbacks.length];
+  function getBrawlerIconHtml(brawler, sizeClass = "bs-card-svg") {
+    const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
+    if (!svgSrc) return `<span style="font-size:44px;">⚔️</span>`;
+    return `<div class="${sizeClass}" style="display:flex; align-items:center; justify-content:center;">${svgSrc}</div>`;
   }
 
   function injectBrawlRosterStyles() {
@@ -12115,7 +12017,6 @@ function applyRemoteCoopPacket(data) {
         margin: 0;
         padding: 0;
       }
-      /* 3行が横に長く並び、適度な余白と角丸カードで並ぶグリッド */
       .bs-3row-grid-track {
         flex: 1;
         width: 100%;
@@ -12171,6 +12072,16 @@ function applyRemoteCoopPacket(data) {
         border: 3.5px solid #fde047;
         box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 0 22px rgba(250, 204, 21, 0.35);
       }
+      .bs-card-svg svg {
+        width: clamp(54px, 9.5vh, 82px) !important;
+        height: clamp(54px, 9.5vh, 82px) !important;
+        filter: drop-shadow(0 6px 10px rgba(0,0,0,0.65));
+      }
+      .bs-detail-svg svg {
+        width: 68px !important;
+        height: 68px !important;
+        filter: drop-shadow(0 6px 12px rgba(0,0,0,0.7));
+      }
     `;
     document.head.appendChild(style);
   }
@@ -12214,14 +12125,18 @@ function applyRemoteCoopPacket(data) {
     const nameDisp = document.getElementById("homeHeroNameDisplay");
     const subTag = document.getElementById("homeHeroSubTag");
     const catBadge = document.getElementById("homeSelectedCatBadge");
+    const miniIcon = document.getElementById("homeSelectedMiniIcon");
     if (nameDisp) {
-      nameDisp.textContent = `${String(brawlerObj.id || "").toUpperCase()} - ${brawlerObj.name}`;
+      nameDisp.textContent = `${String(brawlerObj.enName || brawlerObj.id || "").toUpperCase()} - ${brawlerObj.name}`;
     }
-    if (subTag && brawlerObj.desc) {
-      subTag.textContent = brawlerObj.desc;
+    if (subTag && (brawlerObj.tagline || brawlerObj.desc)) {
+      subTag.textContent = brawlerObj.tagline || brawlerObj.desc;
     }
-    if (catBadge && (brawlerObj.category || brawlerObj.role)) {
-      catBadge.textContent = brawlerObj.category || brawlerObj.role;
+    if (catBadge) {
+      catBadge.textContent = getCategoryLabel(brawlerObj);
+    }
+    if (miniIcon && brawlerObj.svgMini) {
+      miniIcon.innerHTML = brawlerObj.svgMini;
     }
   }
 
@@ -12269,41 +12184,39 @@ function applyRemoteCoopPacket(data) {
         </div>
       </div>
 
-      <!-- 3行横長スクロールグリッド（カード間余白あり・角丸） -->
+      <!-- 3行横長スクロールグリッド（角丸＆カード間余白あり） -->
       <div id="bsRosterScrollTrack" class="bs-3row-grid-track">
-        ${roster.map((b, idx) => {
-          const theme = getThemeForBrawler(b, idx);
+        ${roster.map((b) => {
+          const theme = getVisualTheme(b);
           const trophy = Number(allTrophies[b.id]) || 0;
           const isSel = String(b.id).toLowerCase() === String(selectedId).toLowerCase();
-          const categoryText = b.category || b.role || theme.roleLabel;
+          const categoryText = getCategoryLabel(b);
 
           return `
             <div class="bs-3row-card ${isSel ? "is-selected" : ""}" data-brawler-id="${b.id}" style="background:${theme.cardBg};">
               <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-              <!-- 上段：選択中バッジ（右上に配置） -->
-              <div style="position:relative; z-index:2; display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
+              <!-- 上段：TESTバッジ / 選択中バッジ -->
+              <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:center; min-height:18px;">
+                ${b.isTest ? `<span style="background:rgba(6,182,212,0.85); color:#090d16; font-size:9px; font-weight:900; padding:1px 7px; border-radius:999px;">TEST</span>` : `<span></span>`}
                 ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
               </div>
 
-              <!-- 中央：キャラアイコン -->
-              <div style="position:relative; z-index:2; flex:1; display:flex; align-items:center; justify-content:center; font-size:clamp(40px, 7vh, 62px); line-height:1; filter:drop-shadow(0 6px 10px rgba(0,0,0,0.65));">
-                ${theme.emblem}
+              <!-- 中央：キャラ固有SVGアイコン -->
+              <div style="position:relative; z-index:2; flex:1; display:flex; align-items:center; justify-content:center;">
+                ${getBrawlerIconHtml(b, "bs-card-svg")}
               </div>
 
               <!-- 左下：左詰めで「カテゴリー」「名前」「トロ数」を設置 -->
               <div style="position:relative; z-index:2; width:100%; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; text-align:left; gap:3px;">
-                <!-- カテゴリーバッジ -->
-                <span style="display:inline-block; background:rgba(2,6,23,0.72); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:clamp(9px, 1.4vh, 11px); font-weight:900; padding:1px 7px; border-radius:6px; line-height:1.25; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                <span style="display:inline-block; background:rgba(2,6,23,0.74); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:clamp(9px, 1.4vh, 11px); font-weight:900; padding:1px 7px; border-radius:6px; line-height:1.25; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                   ${categoryText}
                 </span>
 
-                <!-- 名前（左詰め） -->
                 <div style="font-size:clamp(14px, 2.2vh, 18px); font-weight:900; color:#ffffff; text-shadow:0 2px 6px rgba(0,0,0,0.9); line-height:1.15; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                   ${b.name}
                 </div>
 
-                <!-- トロ数（左詰め） -->
                 <div style="display:inline-flex; align-items:center; gap:3px; background:rgba(2,6,23,0.85); border:1.5px solid #f59e0b; color:#fbbf24; font-size:clamp(11px, 1.7vh, 13px); font-weight:900; padding:1px 9px; border-radius:999px; line-height:1.2;">
                   🏆 ${trophy}
                 </div>
@@ -12330,16 +12243,15 @@ function applyRemoteCoopPacket(data) {
   }
 
   // ==========================================================================
-  // キャラカードをタップしたときに開く「詳細ビュー」（カテゴリー表示・レアリティなし）
-  // 体力・移動速度(5段階)・リロード速度(5段階)・通常攻撃(仕様+火力)・ウルト(仕様+火力)
+  // キャラカードをタップしたときに開く「詳細ビュー」
+  // BRAWLER_ROSTER の stats / attackDesc / ultDesc をそのまま反映
   // ==========================================================================
   function openBrawlerDetailSheet(brawler) {
-    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
-    const idx = Math.max(0, roster.findIndex((x) => x.id === brawler.id));
-    const theme = getThemeForBrawler(brawler, idx);
+    const theme = getVisualTheme(brawler);
     const trophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(brawler.id) : 0;
     const isSelected = String(getCurrentlySelectedId()).toLowerCase() === String(brawler.id).toLowerCase();
-    const categoryText = brawler.category || brawler.role || theme.roleLabel;
+    const categoryText = getCategoryLabel(brawler);
+    const stats = brawler.stats || {};
 
     let detailModal = document.getElementById("bsBrawlerDetailModal");
     if (!detailModal) {
@@ -12362,27 +12274,33 @@ function applyRemoteCoopPacket(data) {
       document.body.appendChild(detailModal);
     }
 
-    const hpBarPct = Math.min(100, Math.round((theme.hp / 8000) * 100));
+    const hpNum = Number(stats.hp) || 7000;
+    const hpBarPct = Math.min(100, Math.round((hpNum / 14000) * 100));
 
     detailModal.style.display = "flex";
     detailModal.innerHTML = `
-      <div style="width:100%; max-width:490px; max-height:92vh; overflow-y:auto; background:#090d16; border:2.5px solid ${theme.accent}; border-radius:24px; box-shadow:0 24px 60px rgba(0,0,0,0.88);">
-        <!-- キャラ専用カラーヘッダー（カテゴリー表示あり・レアリティ表記なし） -->
+      <div style="width:100%; max-width:500px; max-height:92vh; overflow-y:auto; background:#090d16; border:2.5px solid ${theme.accent}; border-radius:24px; box-shadow:0 24px 60px rgba(0,0,0,0.88);">
+        <!-- キャラ専用カラーヘッダー -->
         <div style="position:relative; background:${theme.cardBg}; padding:18px 20px; border-bottom:2px solid ${theme.accent};">
           <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-          <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:flex-start;">
+          <div style="position:relative; z-index:2; display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
             <div style="display:flex; align-items:center; gap:12px;">
-              <div style="font-size:48px; line-height:1; filter:drop-shadow(0 4px 10px rgba(0,0,0,0.65));">${theme.emblem}</div>
+              ${getBrawlerIconHtml(brawler, "bs-detail-svg")}
               <div>
-                <span style="display:inline-block; background:rgba(2,6,23,0.78); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:10px; font-weight:900; padding:2px 9px; border-radius:999px; margin-bottom:4px;">
-                  ${categoryText}
-                </span>
-                <div style="font-size:26px; font-weight:900; color:#ffffff; text-shadow:0 3px 10px rgba(0,0,0,0.6); line-height:1.1;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                  <span style="display:inline-block; background:rgba(2,6,23,0.78); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:10px; font-weight:900; padding:2px 9px; border-radius:999px;">
+                    ${categoryText}
+                  </span>
+                  <span style="display:inline-block; background:rgba(2,6,23,0.82); border:1.5px solid #f59e0b; color:#fbbf24; font-size:11px; font-weight:900; padding:1px 9px; border-radius:999px;">
+                    🏆 ${trophy}
+                  </span>
+                </div>
+                <div style="font-size:25px; font-weight:900; color:#ffffff; text-shadow:0 3px 10px rgba(0,0,0,0.6); line-height:1.1;">
                   ${brawler.name}
                 </div>
-                <div style="display:inline-block; margin-top:5px; background:rgba(2,6,23,0.8); border:1.5px solid #f59e0b; color:#fbbf24; font-size:13px; font-weight:900; padding:2px 10px; border-radius:999px;">
-                  🏆 ${trophy}
+                <div style="font-size:11px; font-weight:800; color:rgba(255,255,255,0.9); margin-top:4px;">
+                  ${brawler.tagline || ""}
                 </div>
               </div>
             </div>
@@ -12399,7 +12317,7 @@ function applyRemoteCoopPacket(data) {
           <div style="background:rgba(15,23,42,0.92); border:1px solid rgba(74,222,128,0.35); border-radius:14px; padding:11px 14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
               <span style="font-size:12px; font-weight:900; color:#4ade80;">❤️ 体力（HP）</span>
-              <span style="font-size:18px; font-weight:900; color:#ffffff;">${theme.hp.toLocaleString()}</span>
+              <span style="font-size:18px; font-weight:900; color:#ffffff;">${hpNum.toLocaleString()}</span>
             </div>
             <div style="width:100%; height:8px; background:#1e293b; border-radius:999px; overflow:hidden;">
               <div style="width:${hpBarPct}%; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80);"></div>
@@ -12410,12 +12328,12 @@ function applyRemoteCoopPacket(data) {
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
             <div style="background:rgba(15,23,42,0.92); border:1px solid rgba(56,189,248,0.35); border-radius:14px; padding:10px 12px;">
               <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:4px;">👟 移動速度</div>
-              ${renderFiveStepScale(theme.moveSpeed)}
+              ${renderFiveStepScale(stats.speed)}
             </div>
 
             <div style="background:rgba(15,23,42,0.92); border:1px solid rgba(251,191,36,0.35); border-radius:14px; padding:10px 12px;">
               <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:4px;">🔄 リロード速度</div>
-              ${renderFiveStepScale(theme.reloadSpeed)}
+              ${renderFiveStepScale(stats.reload)}
             </div>
           </div>
 
@@ -12424,11 +12342,11 @@ function applyRemoteCoopPacket(data) {
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
               <span style="font-size:11px; font-weight:900; color:#fb7185;">🔴 通常攻撃</span>
               <span style="background:rgba(244,63,94,0.2); border:1px solid #f43f5e; color:#fecdd3; font-size:11px; font-weight:900; padding:2px 9px; border-radius:999px;">
-                💥 火力：${theme.mainAtkPower}
+                💥 火力：${stats.power || "-"}
               </span>
             </div>
-            <div style="font-size:15px; font-weight:900; color:#ffffff; margin-bottom:4px;">${theme.mainAtkName}</div>
-            <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">${theme.mainAtkSpec}</div>
+            <div style="font-size:15px; font-weight:900; color:#ffffff; margin-bottom:4px;">${brawler.attackName || ""}</div>
+            <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">${brawler.attackDesc || ""}</div>
           </div>
 
           <!-- 4. ウルト（仕様と火力） -->
@@ -12436,11 +12354,11 @@ function applyRemoteCoopPacket(data) {
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
               <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 ウルト（必殺技）</span>
               <span style="background:rgba(250,204,21,0.2); border:1px solid #facc15; color:#fef08a; font-size:11px; font-weight:900; padding:2px 9px; border-radius:999px;">
-                ⚡ 火力：${theme.ultPower}
+                ⚡ 火力：${stats.ultPower || "-"}
               </span>
             </div>
-            <div style="font-size:15px; font-weight:900; color:#ffffff; margin-bottom:4px;">${theme.ultName}</div>
-            <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">${theme.ultSpec}</div>
+            <div style="font-size:15px; font-weight:900; color:#ffffff; margin-bottom:4px;">${brawler.ultName || ""}</div>
+            <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">${brawler.ultDesc || ""}</div>
           </div>
 
           <!-- 選択決定ボタン -->
