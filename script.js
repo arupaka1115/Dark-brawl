@@ -10765,7 +10765,7 @@ function applyRemoteCoopPacket(data) {
 })();
 
 // ============================================================================
-// 10. 新要素：ダークアワード（アカウントUID別完全分離 ＋ 8段階進化 ＋ ドット絵アイコン）
+// 10. 新要素：ダークアワード（高精細ドット絵アイコン＋レアリティ別背景＆立体縁取り）
 // ============================================================================
 (function installDarkAwardSystem() {
   if (window._darkAwardSystemInstalled) return;
@@ -10774,88 +10774,97 @@ function applyRemoteCoopPacket(data) {
   const BASE_AWARD_KEY = "shadowBrawl_darkAwardState_v1";
 
   const RARITIES = [
-    { id: "common",    name: "コモン",       color: "#94a3b8", glow: "rgba(148,163,184,0.5)", starTop: "#1e293b", starBot: "#475569" },
-    { id: "uncommon",  name: "アンコモン",   color: "#4ade80", glow: "rgba(74,222,128,0.6)",  starTop: "#064e3b", starBot: "#10b981" },
-    { id: "rare",      name: "レア",         color: "#38bdf8", glow: "rgba(56,189,248,0.65)", starTop: "#0c4a6e", starBot: "#0284c7" },
-    { id: "epic",      name: "エピック",     color: "#c084fc", glow: "rgba(192,132,252,0.7)", starTop: "#3b0764", starBot: "#7e22ce" },
-    { id: "legendary", name: "レジェンダリー", color: "#facc15", glow: "rgba(250,204,21,0.75)", starTop: "#713f12", starBot: "#eab308" },
-    { id: "mythic",    name: "メシック",     color: "#fb7185", glow: "rgba(251,113,133,0.8)", starTop: "#881337", starBot: "#e11d48" },
-    { id: "ultimate",  name: "アルティメット", color: "#22d3ee", glow: "rgba(34,211,238,0.9)",  starTop: "#164e63", starBot: "#06b6d4" },
-    { id: "nemesis",   name: "ネメシス",     color: "#f43f5e", glow: "rgba(244,63,94,0.95)",  starTop: "#090d16", starBot: "#9f1239" }
+    { id: "common",    name: "コモン",       color: "#94a3b8", glow: "rgba(148,163,184,0.5)", starTop: "#1e293b", starBot: "#475569", bgA: "#1e293b", bgB: "#334155", bgAccent: "#64748b" },
+    { id: "uncommon",  name: "アンコモン",   color: "#4ade80", glow: "rgba(74,222,128,0.6)",  starTop: "#064e3b", starBot: "#10b981", bgA: "#052e16", bgB: "#14532d", bgAccent: "#22c55e" },
+    { id: "rare",      name: "レア",         color: "#38bdf8", glow: "rgba(56,189,248,0.65)", starTop: "#0c4a6e", starBot: "#0284c7", bgA: "#082f49", bgB: "#0369a1", bgAccent: "#38bdf8" },
+    { id: "epic",      name: "エピック",     color: "#c084fc", glow: "rgba(192,132,252,0.7)", starTop: "#3b0764", starBot: "#7e22ce", bgA: "#2e1065", bgB: "#581c87", bgAccent: "#c084fc" },
+    { id: "legendary", name: "レジェンダリー", color: "#facc15", glow: "rgba(250,204,21,0.75)", starTop: "#713f12", starBot: "#eab308", bgA: "#422006", bgB: "#854d0e", bgAccent: "#fde047" },
+    { id: "mythic",    name: "メシック",     color: "#fb7185", glow: "rgba(251,113,133,0.8)", starTop: "#881337", starBot: "#e11d48", bgA: "#4c0519", bgB: "#9f1239", bgAccent: "#fb7185" },
+    { id: "ultimate",  name: "アルティメット", color: "#22d3ee", glow: "rgba(34,211,238,0.9)",  starTop: "#164e63", starBot: "#06b6d4", bgA: "#083344", bgB: "#1e1b4b", bgAccent: "#67e8f9" },
+    { id: "nemesis",   name: "ネメシス",     color: "#f43f5e", glow: "rgba(244,63,94,0.95)",  starTop: "#090d16", starBot: "#9f1239", bgA: "#020617", bgB: "#4c0519", bgAccent: "#f43f5e" }
   ];
 
+  // 高精細12x12ドット絵アイコンカタログ（全24種）
   const PIXEL_ICONS = [
-    { id: "px_slime",   rarity: "common",    name: "ブルースライム", palette: { B: "#38bdf8", L: "#bae6fd", E: "#0f172a" }, grid: [
-      "............","............","....BBBB....","...BLLLLL...","..BLLLLLLB..","..BLBLEBLB..","..BLBLEBLB..","..BBBBBBBB..",".BBBBBBBBBB.","............","............","............"
+    // コモン
+    { id: "px_slime",   rarity: "common",    name: "ブルースライム", palette: { B: "#0284c7", M: "#38bdf8", L: "#bae6fd", W: "#ffffff", E: "#0f172a" }, grid: [
+      "............","....MMMM....","...MLLLLW...","..MLLLLLLM..","..MLMLMLMM..","..MLEMELMM..","..MLEMELMM..","..MMMMMMMM..",".BMMMMMMMMB.",".BBBBBBBBBB.","............","............"
     ]},
-    { id: "px_sword",   rarity: "common",    name: "アイアンソード", palette: { S: "#e2e8f0", D: "#64748b", G: "#f59e0b", W: "#78350f" }, grid: [
-      ".........SS.","........SDS.",".......SDS..","......SDS...",".....SDS....","..G.SDS.....","...GDS......","..WGD.......",".W..G.......","............","............","............"
+    { id: "px_sword",   rarity: "common",    name: "アイアンソード", palette: { W: "#ffffff", S: "#cbd5e1", D: "#64748b", G: "#f59e0b", Y: "#fde047", H: "#78350f" }, grid: [
+      ".........WS.","........WDS.",".......WDS..","......WDS...",".....WDS....","..Y.WDS.....","...GDS......","..HGD.......",".HH.Y.......",".H..........","............","............"
     ]},
-    { id: "px_shield",  rarity: "common",    name: "ブロンズシールド", palette: { B: "#d97706", L: "#fbbf24", D: "#78350f" }, grid: [
-      "............","..BBBBBBBB..","..BLLLLLLB..","..BLBBBBDB..","..BLBBBBDB..","..BLBBBBDB..","...BDDDDD...","....BDDD....",".....BD.....","............","............","............"
+    { id: "px_shield",  rarity: "common",    name: "ブロンズシールド", palette: { G: "#f59e0b", Y: "#fde047", B: "#334155", S: "#94a3b8", D: "#78350f" }, grid: [
+      "............","..YYYYYYYY..","..YSSSSSSG..","..YSBBBBBG..","..YSBBYBBG..","..YSBBBBBG..","...GBBBBD...","....GBBD....",".....GD.....","............","............","............"
     ]},
-    { id: "px_leaf",    rarity: "uncommon",  name: "疾風の双葉", palette: { G: "#22c55e", L: "#86efac", D: "#15803d" }, grid: [
-      "............","......GGG...",".....GLLG...","....GLLG....","...GDLG.....","..GDDG..GG..","..GD...GLLG.","..G...GDLG..","..G..GDDG...","..G.........","............","............"
+    // アンコモン
+    { id: "px_leaf",    rarity: "uncommon",  name: "疾風の双葉", palette: { G: "#16a34a", M: "#4ade80", L: "#bbf7d0", D: "#14532d" }, grid: [
+      "............","......MMM...",".....MLLM...","....MLLM....","...MDLM.....","..MDDM..MM..","..MD...MLLM.","..G...MDLM..","..G..MDDM...","..D.........","............","............"
     ]},
-    { id: "px_potion",  rarity: "uncommon",  name: "ヒールポーション", palette: { C: "#cbd5e1", G: "#4ade80", L: "#bbf7d0", W: "#92400e" }, grid: [
-      ".....WW.....",".....CC.....","....CCCC....","...CGGGG...","..CGLGGGG...","..CGLGGGG...","..CGGGGGG...","..CGGGGGG...","...CCCCCC...","............","............","............"
+    { id: "px_potion",  rarity: "uncommon",  name: "ヒールポーション", palette: { W: "#92400e", Y: "#fbbf24", C: "#e2e8f0", G: "#22c55e", L: "#bbf7d0", D: "#15803d" }, grid: [
+      ".....WW.....",".....YY.....","....CCCC....","...CGGGG...","..CGLGGGG...","..CGLGGGG...","..CGGGGGD...","..CGGGGDD...","...CCCCCD...","............","............","............"
     ]},
-    { id: "px_shuriken",rarity: "uncommon",  name: "忍びの手裏剣", palette: { S: "#cbd5e1", D: "#475569", E: "#0f172a" }, grid: [
-      ".....SS.....",".....SD.....","....SSDD....",".SSSSDESSSS.",".DDDDESDDDD.","....DDSS....",".....DS.....",".....SS.....","............","............","............","............"
+    { id: "px_shuriken",rarity: "uncommon",  name: "忍びの手裏剣", palette: { W: "#f8fafc", S: "#94a3b8", D: "#334155", G: "#4ade80" }, grid: [
+      ".....WW.....",".....SD.....","....WWDD....",".WWWWGDSSSS.",".DDDDGSDDDD.","....DDWW....",".....DS.....",".....DD.....","............","............","............","............"
     ]},
-    { id: "px_bolt",    rarity: "rare",      name: "サンダーボルト", palette: { Y: "#fde047", O: "#f59e0b", B: "#38bdf8" }, grid: [
-      "......YY....",".....YYY....","....YYY.....","...YYYYYY...","..YYYYYYY...",".....YYY....","....YYY.....","...YYY......","..YY........","............","............","............"
+    // レア
+    { id: "px_bolt",    rarity: "rare",      name: "サンダーボルト", palette: { W: "#ffffff", Y: "#fde047", O: "#f59e0b", B: "#38bdf8" }, grid: [
+      "......WW....",".....WYY....","....WYY.....","...WYYYYO...","..WYYYYYO...",".....YYO....","....YYO.....","...YYO......","..YO........","............","............","............"
     ]},
-    { id: "px_ice",     rarity: "rare",      name: "フロストクリスタル", palette: { C: "#67e8f9", B: "#0284c7", W: "#ffffff" }, grid: [
-      ".....WW.....","....CWWC....","...CBWWBC...","..CBWWWWBC..",".CBWWWWWWBC.","..CBWWWWBC..","...CBWWBC...","....CWWC....",".....WW.....","............","............","............"
+    { id: "px_ice",     rarity: "rare",      name: "フロストクリスタル", palette: { W: "#ffffff", L: "#bae6fd", C: "#38bdf8", B: "#0284c7" }, grid: [
+      ".....WW.....","....WLLW....","...WLLCCW...","..WLLCCCCB..",".WLLCCCCCCB.","..CLCCCCCCB.","...CLCCCCB..","....CLCCB...",".....CB.....","............","............","............"
     ]},
-    { id: "px_wing",    rarity: "rare",      name: "スカイフェザー", palette: { W: "#f8fafc", B: "#38bdf8", D: "#0369a1" }, grid: [
-      ".......WWW..",".....WWBBW..","....WBBBBW..","...WBBBBD...","..WBBBBD....","..WBBBD.....","..WBBD......","..WBD.......","..W.........","............","............","............"
+    { id: "px_wing",    rarity: "rare",      name: "スカイフェザー", palette: { W: "#ffffff", L: "#e0f2fe", B: "#38bdf8", D: "#0369a1" }, grid: [
+      ".......WWW..",".....WWLLW..","....WLLBBW..","...WLLBBD...","..WLLBBD....","..WLBBD.....","..WBBD......","..WBD.......","..D.........","............","............","............"
     ]},
-    { id: "px_flame",   rarity: "epic",      name: "ブレイズソウル", palette: { R: "#ef4444", O: "#f97316", Y: "#fde047" }, grid: [
-      ".....R......","....RRR.....","...RORRR....","..ROOORRR...","..ROYYORR...",".ROYYYYORR..",".ROYYYYORR..","..ROYYORR...","...RRRRR....","............","............","............"
+    // エピック
+    { id: "px_flame",   rarity: "epic",      name: "ブレイズソウル", palette: { P: "#a855f7", R: "#ef4444", O: "#f97316", Y: "#fde047", W: "#ffffff" }, grid: [
+      ".....P......","....PRP.....","...PRORP....","..PROOORP...","..PROYORP...",".PROYYWORP..",".PROYYWORP..","..ROYYORR...","...RRRRR....","............","............","............"
     ]},
-    { id: "px_orb",     rarity: "epic",      name: "シャドウオーブ", palette: { P: "#a855f7", L: "#e9d5ff", D: "#4c1d95" }, grid: [
-      "............","....PPPP....","...PLLLPP...","..PLLPPPPD..","..PLPPPPDD..","..PPPPPPDD..","...PPPPDD...","....DDDD....","............","............","............","............"
+    { id: "px_orb",     rarity: "epic",      name: "シャドウオーブ", palette: { W: "#ffffff", L: "#f3e8ff", P: "#a855f7", D: "#581c87", G: "#facc15" }, grid: [
+      "............","....PPPP....","...PWLLPP...","..PWLLPPPP..","..PWLPPPPD..","..PPPPPPDD..","...PPPPDD...","...GGGGGG...","............","............","............","............"
     ]},
-    { id: "px_ghost",   rarity: "epic",      name: "ファントムナイト", palette: { P: "#c084fc", W: "#f3e8ff", E: "#1e1b4b" }, grid: [
-      "....PPPP....","...PWWWWP...","..PWWWWWWP..","..PWEWWEWP..","..PWWWWWWP..","..PWWWWWWP..","..PWWWWWWP..","..PW.WW.WP..","............","............","............","............"
+    { id: "px_ghost",   rarity: "epic",      name: "ファントムナイト", palette: { P: "#c084fc", L: "#f3e8ff", W: "#ffffff", E: "#1e1b4b", R: "#f43f5e" }, grid: [
+      "....PPPP....","...PWWWWP...","..PWWWWWWP..","..PWERERWP..","..PWWWWWWP..","..PWWWWWWP..","..PWWWWWWP..","..PW.WW.WP..","............","............","............","............"
     ]},
-    { id: "px_crown",   rarity: "legendary", name: "王者ゴールドクラウン", palette: { Y: "#facc15", O: "#d97706", R: "#ef4444", B: "#38bdf8" }, grid: [
-      "............","..Y..YY..Y..","..YY.YY.YY..","..YYYYYYYY..","..YRYBYYRY..","..YYYYYYYY..","..OOOOOOOO..","............","............","............","............","............"
+    // レジェンダリー
+    { id: "px_crown",   rarity: "legendary", name: "王者ゴールドクラウン", palette: { W: "#fef9c3", Y: "#facc15", O: "#d97706", R: "#ef4444", B: "#38bdf8" }, grid: [
+      "............","..W..WW..W..","..YY.YY.YY..","..YYYYYYYY..","..YRYBYYRY..","..YYYYYYYY..","..OOOOOOOO..","............","............","............","............","............"
     ]},
-    { id: "px_dragon",  rarity: "legendary", name: "黄金竜の紋章", palette: { Y: "#fde047", O: "#ea580c", R: "#dc2626", W: "#ffffff" }, grid: [
+    { id: "px_dragon",  rarity: "legendary", name: "黄金竜の紋章", palette: { W: "#ffffff", Y: "#fde047", O: "#ea580c", R: "#dc2626" }, grid: [
       "...YY..YY...","..YYYYYYYY..","..YWWYYWWY..","..YYYYYYYY..","...YOOOOY...","..YYRRRRYY..",".YYYRRRRYYY.","..YY....YY..","............","............","............","............"
     ]},
-    { id: "px_trophy",  rarity: "legendary", name: "チャンピオンカップ", palette: { Y: "#facc15", L: "#fef08a", O: "#b45309" }, grid: [
-      "..YYYYYYYY..",".YLYYYYYYLY.",".YLYYYYYYLY.","..YYYYYYYY..","...YYYYYY...","....YYYY....",".....YY.....","...OOOOOO...","............","............","............","............"
+    { id: "px_trophy",  rarity: "legendary", name: "チャンピオンカップ", palette: { W: "#ffffff", L: "#fef08a", Y: "#facc15", O: "#b45309" }, grid: [
+      "..WYYYYYYY..",".WLYYYYYYLO.",".WLYYYYYYLO.","..YYYYYYYO..","...YYYYYO...","....YYYO....",".....YO.....","...OOOOOO...","............","............","............","............"
     ]},
-    { id: "px_skull",   rarity: "mythic",    name: "クリムゾンスカル", palette: { W: "#ffe4e6", R: "#f43f5e", D: "#881337" }, grid: [
-      "....WWWW....","...WWWWWW...","..WWWWWWWW..","..WRRWWWRR..","..WRRWWWRR..","...WWWWWW...","...DWDDWD...","....DDDD....","............","............","............","............"
+    // メシック
+    { id: "px_skull",   rarity: "mythic",    name: "クリムゾンスカル", palette: { W: "#ffffff", L: "#ffe4e6", R: "#f43f5e", D: "#881337" }, grid: [
+      "....WWWW....","...WLLLLW...","..WLLLLLLW..","..WLRRWRRW..","..WLRRWRRW..","...WLLLLW...","...DWDDWD...","....DDDD....","............","............","............","............"
     ]},
-    { id: "px_scythe",  rarity: "mythic",    name: "死神の紅鎌", palette: { R: "#fb7185", C: "#be123c", S: "#475569" }, grid: [
-      "..RRRRRRR...",".RRCCCCCRR..",".RC.....S...","........S...",".......S....","......S.....",".....S......","....S.......","............","............","............","............"
+    { id: "px_scythe",  rarity: "mythic",    name: "死神の紅鎌", palette: { W: "#ffe4e6", R: "#fb7185", C: "#be123c", S: "#94a3b8", D: "#334155" }, grid: [
+      "..WRRRRRR...",".WRCCCCCRR..",".WC.....S...","........D...",".......S....","......D.....",".....S......","....D.......","............","............","............","............"
     ]},
-    { id: "px_heart",   rarity: "mythic",    name: "メシックハート", palette: { R: "#f43f5e", L: "#fecdd3", D: "#9f1239" }, grid: [
-      "............","..RRR..RRR..",".RLLRRRRRRR.",".RLLRRRRRRD.",".RRRRRRRRRD.","..RRRRRRRD..","...RRRRRD...","....RRRD....",".....RD.....","............","............","............"
+    { id: "px_heart",   rarity: "mythic",    name: "メシックハート", palette: { W: "#ffffff", L: "#fecdd3", R: "#f43f5e", D: "#9f1239" }, grid: [
+      "............","..RRR..RRR..",".RWLRRRRRRR.",".WLLRRRRRRD.",".RRRRRRRRRD.","..RRRRRRRD..","...RRRRRD...","....RRRD....",".....RD.....","............","............","............"
     ]},
-    { id: "px_galaxy",  rarity: "ultimate",  name: "コズミックノヴァ", palette: { C: "#22d3ee", P: "#c084fc", W: "#ffffff", B: "#1d4ed8" }, grid: [
+    // アルティメット
+    { id: "px_galaxy",  rarity: "ultimate",  name: "コズミックノヴァ", palette: { W: "#ffffff", C: "#22d3ee", P: "#c084fc", B: "#1d4ed8" }, grid: [
       ".....CC.....","...CPWWPC...","..CPWWWWPC..",".CPWWBBWWPC.",".CWWBBBBWWC.",".CPWWBBWWPC.","..CPWWWWPC..","...CPWWPC...",".....CC.....","............","............","............"
     ]},
-    { id: "px_mecha",   rarity: "ultimate",  name: "アルティメットコア", palette: { C: "#67e8f9", B: "#0284c7", D: "#0f172a", Y: "#fde047" }, grid: [
+    { id: "px_mecha",   rarity: "ultimate",  name: "アルティメットコア", palette: { W: "#ffffff", C: "#67e8f9", B: "#0284c7", D: "#0f172a", Y: "#fde047" }, grid: [
       "...BBBBBB...","..BCCCCCCB..",".BCDYYYYDCB.",".BCDYWWYDCB.",".BCDYYYYDCB.","..BCCCCCCB..","...BBBBBB...","............","............","............","............","............"
     ]},
     { id: "px_prism",   rarity: "ultimate",  name: "プリズムスター", palette: { W: "#ffffff", C: "#22d3ee", P: "#e879f9", Y: "#fde047" }, grid: [
       ".....WW.....","....CWWP....","...CCWWPP...",".YYYYWWWWYYY","..YYWWWWWWY.","...PPWWCC...","....PWWC....",".....WW.....","............","............","............","............"
     ]},
-    { id: "px_nemesis_eye", rarity: "nemesis", name: "ネメシスの深淵眼", palette: { K: "#090d16", P: "#7e22ce", R: "#f43f5e", W: "#ffffff" }, grid: [
-      "...PPPPPP...","..PKKKKKKP..",".PKRRRRRRKP.",".PKRRWWRRKP.",".PKRRRRRRKP.","..PKKKKKKP..","...PPPPPP...","............","............","............","............","............"
+    // ネメシス
+    { id: "px_nemesis_eye", rarity: "nemesis", name: "ネメシスの深淵眼", palette: { K: "#090d16", P: "#9333ea", R: "#f43f5e", W: "#ffffff", Y: "#fde047" }, grid: [
+      "...PPPPPP...","..PKKKKKKP..",".PKRRRRRRKP.",".PKRRYWRRKP.",".PKRRRRRRKP.","..PKKKKKKP..","...PPPPPP...","............","............","............","............","............"
     ]},
-    { id: "px_nemesis_lord", rarity: "nemesis", name: "ネメシス・オーバーロード", palette: { R: "#e11d48", P: "#9333ea", K: "#020617", Y: "#fde047" }, grid: [
-      "..R..RR..R..",".RRR.RR.RRR.",".RPPPPPPPPR.",".PPYPPPPYPP.",".PPPPPPPPPP.","..PRRRRRRP..","...PPPPPP...","............","............","............","............","............"
+    { id: "px_nemesis_lord", rarity: "nemesis", name: "ネメシス・オーバーロード", palette: { R: "#e11d48", P: "#9333ea", K: "#020617", Y: "#fde047", W: "#ffffff" }, grid: [
+      "..R..RR..R..",".RRR.RR.RRR.",".RPPPPPPPPR.",".PPWPPPPWPP.",".PPPPPPPPPP.","..PRRRRRRP..","...PPPPPP...","............","............","............","............","............"
     ]},
-    { id: "px_dark_star", rarity: "nemesis", name: "ダークアワードの覇王星", palette: { N: "#1e1b4b", B: "#3b82f6", R: "#f43f5e", W: "#e0e7ff" }, grid: [
-      ".....RR.....","....RWWB....","...RWWWWB...",".RRRRWWBBBB.","..RRRWWBBB..","...RWWWWB...","..RR....BB..",".R........B.","............","............","............","............"
+    { id: "px_dark_star", rarity: "nemesis", name: "ダークアワードの覇王星", palette: { N: "#1e1b4b", B: "#3b82f6", R: "#f43f5e", W: "#ffffff", Y: "#fde047" }, grid: [
+      ".....RR.....","....RWWB....","...RWYWWB...",".RRRRWWBBBB.","..RRRWWBBB..","...RWWWWB...","..RR....BB..",".R........B.","............","............","............","............"
     ]}
   ];
 
@@ -10896,7 +10905,7 @@ function applyRemoteCoopPacket(data) {
     } catch (e) {}
 
     updateDarkAwardFloatingButton();
-    syncPixelIconToProfileBadge();
+    syncPixelIconToProfileBadge(true);
   }
 
   window._onAccountChangedForDarkAward = function(nextUid) {
@@ -10917,7 +10926,7 @@ function applyRemoteCoopPacket(data) {
       localStorage.setItem(getAwardKey(uid), JSON.stringify(state));
     } catch (e) {}
     updateDarkAwardFloatingButton();
-    syncPixelIconToProfileBadge();
+    syncPixelIconToProfileBadge(true);
   };
 
   resetAndLoadAwardState(null);
@@ -10945,6 +10954,92 @@ function applyRemoteCoopPacket(data) {
     } catch (e) {}
   }
 
+  // レアリティ別の高精細ピクセル背景を描画する関数
+  function drawRarityPixelBackground(ctx, sizePx, rObj) {
+    const step = sizePx / 12;
+
+    // 1. ベースグラデーション背景
+    const bgGrad = ctx.createLinearGradient(0, 0, sizePx, sizePx);
+    bgGrad.addColorStop(0, rObj.bgA);
+    bgGrad.addColorStop(1, rObj.bgB);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, sizePx, sizePx);
+
+    // 2. レアリティ別のピクセル模様
+    if (rObj.id === "common" || rObj.id === "uncommon") {
+      // ピクセルチェック柄＋四隅リベット
+      ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+      for (let gy = 0; gy < 12; gy++) {
+        for (let gx = 0; gx < 12; gx++) {
+          if ((gx + gy) % 2 === 0) {
+            ctx.fillRect(Math.floor(gx * step), Math.floor(gy * step), Math.ceil(step), Math.ceil(step));
+          }
+        }
+      }
+      ctx.fillStyle = rObj.bgAccent;
+      const cornerCoords = [[1, 1], [10, 1], [1, 10], [10, 10]];
+      for (const [cx, cy] of cornerCoords) {
+        ctx.fillRect(Math.floor(cx * step), Math.floor(cy * step), Math.ceil(step), Math.ceil(step));
+      }
+    } else if (rObj.id === "rare" || rObj.id === "epic" || rObj.id === "legendary") {
+      // 中央からの放射状サンバースト光線＋キラキラドット
+      const center = sizePx / 2;
+      const rad = ctx.createRadialGradient(center, center, 1, center, center, sizePx * 0.65);
+      rad.addColorStop(0, rObj.glow);
+      rad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, sizePx, sizePx);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      for (let i = 0; i < 12; i++) {
+        ctx.fillRect(Math.floor(i * step), Math.floor(i * step), Math.ceil(step), Math.ceil(step));
+        ctx.fillRect(Math.floor((11 - i) * step), Math.floor(i * step), Math.ceil(step), Math.ceil(step));
+        ctx.fillRect(Math.floor(5.5 * step), Math.floor(i * step), Math.ceil(step), Math.ceil(step));
+        ctx.fillRect(Math.floor(i * step), Math.floor(5.5 * step), Math.ceil(step), Math.ceil(step));
+      }
+
+      // きらめきピクセル
+      ctx.fillStyle = "#ffffff";
+      const sparkles = [[2, 2], [9, 3], [2, 9], [10, 8]];
+      for (const [sx, sy] of sparkles) {
+        ctx.fillRect(Math.floor(sx * step), Math.floor(sy * step), Math.ceil(step * 0.7), Math.ceil(step * 0.7));
+      }
+    } else {
+      // メシック / アルティメット / ネメシス：深淵オーラ＋エネルギーリング＋稲妻ドット
+      const center = sizePx / 2;
+      const rad = ctx.createRadialGradient(center, center, 2, center, center, sizePx * 0.62);
+      rad.addColorStop(0, rObj.bgAccent);
+      rad.addColorStop(0.55, rObj.glow);
+      rad.addColorStop(1, "rgba(2, 6, 23, 0.9)");
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, sizePx, sizePx);
+
+      // 外周ルーンピクセル枠
+      ctx.fillStyle = rObj.color;
+      for (let i = 1; i < 11; i += 2) {
+        ctx.fillRect(Math.floor(i * step), 0, Math.ceil(step), Math.ceil(step * 0.8));
+        ctx.fillRect(Math.floor(i * step), Math.floor(11.2 * step), Math.ceil(step), Math.ceil(step * 0.8));
+        ctx.fillRect(0, Math.floor(i * step), Math.ceil(step * 0.8), Math.ceil(step));
+        ctx.fillRect(Math.floor(11.2 * step), Math.floor(i * step), Math.ceil(step * 0.8), Math.ceil(step));
+      }
+
+      // 閃光パーティクル
+      ctx.fillStyle = "#ffffff";
+      const sparks = [[1, 2], [10, 2], [2, 10], [9, 9], [5, 1], [6, 10]];
+      for (const [sx, sy] of sparks) {
+        ctx.fillRect(Math.floor(sx * step), Math.floor(sy * step), Math.ceil(step * 0.75), Math.ceil(step * 0.75));
+      }
+    }
+
+    // 3. 上部のガラス風ハイライト光沢
+    const gloss = ctx.createLinearGradient(0, 0, 0, sizePx * 0.45);
+    gloss.addColorStop(0, "rgba(255, 255, 255, 0.22)");
+    gloss.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = gloss;
+    ctx.fillRect(0, 0, sizePx, sizePx * 0.45);
+  }
+
+  // ドット絵アイコンを「背景＋立体アウトライン＋ドロップシャドウ付き」で描画する共通関数
   function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
     const icon = PIXEL_ICONS.find((i) => i.id === iconId);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -10958,24 +11053,77 @@ function applyRemoteCoopPacket(data) {
     ctx.clearRect(0, 0, sizePx, sizePx);
 
     if (!icon) {
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(0, 0, sizePx, sizePx);
-      ctx.fillStyle = "#38bdf8";
+      // 未装備時も紺色スター背景＋発光スターを描画
+      drawRarityPixelBackground(ctx, sizePx, RARITIES[2]);
+      ctx.fillStyle = "#e0f2fe";
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 6;
       ctx.font = `bold ${Math.floor(sizePx * 0.55)}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("✦", sizePx / 2, sizePx / 2);
+      ctx.fillText("✦", sizePx / 2, sizePx / 2 + 1);
+      ctx.shadowBlur = 0;
       return;
     }
 
-    const cell = sizePx / 12;
+    const rObj = RARITIES.find((r) => r.id === icon.rarity) || RARITIES[0];
+
+    // 1. レアリティ専用ドット背景を描画
+    drawRarityPixelBackground(ctx, sizePx, rObj);
+
+    // 2. ドット絵を少し内側に余白を持たせて中央配置（背景と枠がしっかり見えるように）
+    const pad = sizePx * 0.1;
+    const innerSize = sizePx - pad * 2;
+    const cell = innerSize / 12;
+
+    // 3. ドロップシャドウ（右下へ1pxずらした黒影）
+    ctx.fillStyle = "rgba(2, 6, 23, 0.65)";
+    for (let y = 0; y < 12; y++) {
+      const row = icon.grid[y] || "";
+      for (let x = 0; x < 12; x++) {
+        const ch = row[x];
+        if (ch && ch !== "." && icon.palette[ch]) {
+          ctx.fillRect(
+            Math.floor(pad + x * cell + cell * 0.35),
+            Math.floor(pad + y * cell + cell * 0.45),
+            Math.ceil(cell),
+            Math.ceil(cell)
+          );
+        }
+      }
+    }
+
+    // 4. ピクセルアウトライン（上下左右の濃色縁取りでくっきり浮き立たせる）
+    ctx.fillStyle = "#090d16";
+    const outlinePad = Math.max(1, cell * 0.18);
+    for (let y = 0; y < 12; y++) {
+      const row = icon.grid[y] || "";
+      for (let x = 0; x < 12; x++) {
+        const ch = row[x];
+        if (ch && ch !== "." && icon.palette[ch]) {
+          ctx.fillRect(
+            Math.floor(pad + x * cell - outlinePad),
+            Math.floor(pad + y * cell - outlinePad),
+            Math.ceil(cell + outlinePad * 2),
+            Math.ceil(cell + outlinePad * 2)
+          );
+        }
+      }
+    }
+
+    // 5. ドット絵本体カラー描画
     for (let y = 0; y < 12; y++) {
       const row = icon.grid[y] || "";
       for (let x = 0; x < 12; x++) {
         const ch = row[x];
         if (ch && ch !== "." && icon.palette[ch]) {
           ctx.fillStyle = icon.palette[ch];
-          ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell), Math.ceil(cell), Math.ceil(cell));
+          ctx.fillRect(
+            Math.floor(pad + x * cell),
+            Math.floor(pad + y * cell),
+            Math.ceil(cell),
+            Math.ceil(cell)
+          );
         }
       }
     }
@@ -11205,7 +11353,7 @@ function applyRemoteCoopPacket(data) {
         <canvas id="daStarCanvas"></canvas>
       </div>
       <div id="daHintText" style="margin-top:18px; font-size:14px; font-weight:900; color:#cbd5e1;">星をタップして進化させよう！</div>
-      <div id="daRewardArea" style="display:none; flex-direction:column; align-items:center; margin-top:14px; background:rgba(15,23,42,0.92); border:2px solid #38bdf8; border-radius:20px; padding:18px 26px; text-align:center;"></div>
+      <div id="daRewardArea" style="display:none; flex-direction:column; align-items:center; margin-top:14px; background:rgba(15,23,42,0.94); border:2px solid #38bdf8; border-radius:20px; padding:20px 28px; text-align:center;"></div>
     `;
 
     const rarityTitleEl = document.getElementById("daRarityTitle");
@@ -11268,6 +11416,7 @@ function applyRemoteCoopPacket(data) {
       }
       await saveAwardState();
       updateDarkAwardFloatingButton();
+      syncPixelIconToProfileBadge(true);
 
       starWrapEl.style.display = "none";
       tapDotsEl.style.display = "none";
@@ -11275,12 +11424,13 @@ function applyRemoteCoopPacket(data) {
 
       rewardArea.style.display = "flex";
       rewardArea.style.borderColor = finalRarity.color;
+      rewardArea.style.boxShadow = `0 0 36px ${finalRarity.glow}`;
       rewardArea.innerHTML = `
-        <div style="font-size:11px; font-weight:900; color:${finalRarity.color}; margin-bottom:6px;">${isNew ? "✨ NEW ドット絵アイコン獲得！" : "重複変換（すでに所持済み）"}</div>
-        <div style="background:#020617; border:2px solid ${finalRarity.color}; border-radius:16px; padding:12px; margin-bottom:10px; box-shadow:0 0 20px ${finalRarity.glow};">
-          <canvas id="daRewardPixelCanvas"></canvas>
+        <div style="font-size:11px; font-weight:900; color:${finalRarity.color}; margin-bottom:8px;">${isNew ? "✨ NEW ドット絵アイコン獲得！" : "重複変換（すでに所持済み）"}</div>
+        <div style="border:3px solid ${finalRarity.color}; border-radius:18px; overflow:hidden; margin-bottom:12px; box-shadow:0 0 24px ${finalRarity.glow};">
+          <canvas id="daRewardPixelCanvas" style="display:block; image-rendering:pixelated;"></canvas>
         </div>
-        <div style="font-size:18px; font-weight:900; color:#ffffff; margin-bottom:12px;">${picked.name}</div>
+        <div style="font-size:19px; font-weight:900; color:#ffffff; margin-bottom:14px;">${picked.name}</div>
         <div style="display:flex; gap:10px;">
           <button id="daEquipNowBtn" type="button" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#0f172a; font-weight:900; font-size:13px; padding:9px 18px; border-radius:12px; border:none; cursor:pointer;">すぐ装備する</button>
           <button id="daCloseDropBtn" type="button" style="background:rgba(148,163,184,0.2); color:#f8fafc; font-weight:900; font-size:13px; padding:9px 18px; border-radius:12px; border:1px solid #64748b; cursor:pointer;">閉じる</button>
@@ -11288,11 +11438,12 @@ function applyRemoteCoopPacket(data) {
       `;
 
       const rewardCanvas = document.getElementById("daRewardPixelCanvas");
-      if (rewardCanvas) renderPixelIconToCanvas(rewardCanvas, picked.id, 72);
+      if (rewardCanvas) renderPixelIconToCanvas(rewardCanvas, picked.id, 88);
 
       document.getElementById("daEquipNowBtn").onclick = async () => {
         state.equippedIconId = picked.id;
         await saveAwardState();
+        syncPixelIconToProfileBadge(true);
         modal.style.display = "none";
         if (state.pendingAwards > 0) openDarkAwardDropModal();
       };
@@ -11303,9 +11454,12 @@ function applyRemoteCoopPacket(data) {
     };
   }
 
-  function syncPixelIconToProfileBadge() {
+  function syncPixelIconToProfileBadge(forceRedraw = false) {
     const profileBtn = document.getElementById("openMyProfileBtn");
     if (!profileBtn) return;
+
+    const equippedIcon = PIXEL_ICONS.find((i) => i.id === state.equippedIconId);
+    const rObj = equippedIcon ? (RARITIES.find((r) => r.id === equippedIcon.rarity) || RARITIES[0]) : null;
 
     let badgeCanvas = document.getElementById("profileBtnPixelCanvas");
     if (!badgeCanvas) {
@@ -11313,13 +11467,18 @@ function applyRemoteCoopPacket(data) {
       if (firstIconSpan) {
         badgeCanvas = document.createElement("canvas");
         badgeCanvas.id = "profileBtnPixelCanvas";
-        badgeCanvas.style.cssText = "border-radius:8px; border:1.5px solid #38bdf8; background:#020617; image-rendering:pixelated;";
+        badgeCanvas.style.cssText = "border-radius:8px; border:2px solid #38bdf8; image-rendering:pixelated; display:block;";
         firstIconSpan.replaceWith(badgeCanvas);
       }
     }
-    if (badgeCanvas && badgeCanvas.dataset.renderedIcon !== state.equippedIconId) {
-      badgeCanvas.dataset.renderedIcon = state.equippedIconId;
-      renderPixelIconToCanvas(badgeCanvas, state.equippedIconId, 28);
+    if (badgeCanvas) {
+      badgeCanvas.style.borderColor = rObj ? rObj.color : "#38bdf8";
+      badgeCanvas.style.boxShadow = rObj ? `0 0 8px ${rObj.glow}` : "none";
+      const renderKey = "v2_" + state.equippedIconId;
+      if (forceRedraw || badgeCanvas.dataset.renderedIcon !== renderKey) {
+        badgeCanvas.dataset.renderedIcon = renderKey;
+        renderPixelIconToCanvas(badgeCanvas, state.equippedIconId, 32);
+      }
     }
   }
 
@@ -11342,7 +11501,7 @@ function applyRemoteCoopPacket(data) {
           <span style="font-size:12px; font-weight:900; color:#38bdf8;">🎨 ドット絵アイコン（ダークアワード報酬）</span>
           <span id="ppmPixelCountBadge" style="font-size:11px; font-weight:800; color:#94a3b8;"></span>
         </div>
-        <div id="ppmPixelIconGrid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:6px;"></div>
+        <div id="ppmPixelIconGrid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:7px;"></div>
       `;
       const titlesList = document.getElementById("ppmTitlesList");
       if (titlesList && titlesList.parentElement) {
@@ -11367,19 +11526,21 @@ function applyRemoteCoopPacket(data) {
       const unlocked = state.unlockedIconIds.includes(ic.id);
       const equipped = state.equippedIconId === ic.id;
       const rObj = RARITIES.find((r) => r.id === ic.rarity) || RARITIES[0];
-      const borderCol = equipped ? "#22c55e" : (unlocked ? rObj.color : "rgba(71,85,105,0.4)");
+      const borderCol = equipped ? "#22c55e" : (unlocked ? rObj.color : "rgba(71,85,105,0.45)");
+      const shadowCss = equipped ? "0 0 10px rgba(34,197,94,0.8)" : (unlocked ? `0 0 8px ${rObj.glow}` : "none");
 
       return `
         <div class="ppm-px-cell" data-icon-id="${ic.id}" data-unlocked="${unlocked ? "1" : "0"}" title="${unlocked ? ic.name + ' (' + rObj.name + ')' : '未解放'}"
-          style="aspect-ratio:1/1; background:#020617; border:2px solid ${borderCol}; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:${unlocked ? "pointer" : "default"}; opacity:${unlocked ? "1" : "0.32"}; position:relative;">
-          <canvas class="ppm-px-canvas" data-icon-id="${ic.id}" style="image-rendering:pixelated;"></canvas>
-          ${equipped ? `<span style="position:absolute; bottom:-4px; right:-4px; background:#16a34a; color:#fff; font-size:9px; font-weight:900; padding:0 4px; border-radius:6px;">✓</span>` : ""}
+          style="aspect-ratio:1/1; border:2px solid ${borderCol}; border-radius:11px; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:${unlocked ? "pointer" : "default"}; opacity:${unlocked ? "1" : "0.28"}; position:relative; box-shadow:${shadowCss};">
+          <canvas class="ppm-px-canvas" data-icon-id="${ic.id}" style="width:100%; height:100%; display:block; image-rendering:pixelated;"></canvas>
+          <span style="position:absolute; bottom:0; left:0; right:0; height:3px; background:${rObj.color};"></span>
+          ${equipped ? `<span style="position:absolute; top:2px; right:2px; background:#16a34a; color:#fff; font-size:9px; font-weight:900; padding:0 4px; border-radius:5px; line-height:1.3;">✓</span>` : ""}
         </div>
       `;
     }).join("");
 
     grid.querySelectorAll(".ppm-px-canvas").forEach((c) => {
-      renderPixelIconToCanvas(c, c.dataset.iconId, 34);
+      renderPixelIconToCanvas(c, c.dataset.iconId, 44);
     });
 
     grid.querySelectorAll(".ppm-px-cell").forEach((cell) => {
@@ -11387,7 +11548,7 @@ function applyRemoteCoopPacket(data) {
         cell.onclick = async () => {
           state.equippedIconId = cell.dataset.iconId;
           await saveAwardState();
-          syncPixelIconToProfileBadge();
+          syncPixelIconToProfileBadge(true);
           injectPixelIconWardrobeIntoProfileModal();
         };
       }
@@ -11397,7 +11558,7 @@ function applyRemoteCoopPacket(data) {
   setInterval(() => {
     checkTrophyMilestonesForDarkAwards();
     updateDarkAwardFloatingButton();
-    syncPixelIconToProfileBadge();
+    syncPixelIconToProfileBadge(false);
     injectPixelIconWardrobeIntoProfileModal();
   }, 250);
 })();
