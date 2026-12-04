@@ -11888,7 +11888,7 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
-// 11. キャラ選択画面（全画面詳細ビュー ・ 中央キャラ回転 ・ 10刻みトロフィー報酬＆500フレーズ）
+// 11. キャラ選択画面（右前向きドット絵アイコン左端配置 ・ 全画面詳細ビュー ・ 報酬ロード）
 // ============================================================================
 (function installBrawlStarsRosterUI() {
   if (window._brawlStarsRosterInstalled) return;
@@ -11920,49 +11920,361 @@ function applyRemoteCoopPacket(data) {
     forever: "弱者を逃さぬ黄金の閃光"
   };
 
+  // ==========================================================================
+  // 16x16 ドット絵（ピクセルアート）ポートレート生成（左端配置・右前向き構図）
+  // ==========================================================================
+  const PIXEL_ART_DEFS = {
+    blaze: {
+      palette: {
+        K: "#090d16", // 黒アウトライン
+        Y: "#facc15", // 王冠ゴールド
+        O: "#d97706", // 王冠シャドウ
+        W: "#f8fafc", // 骸骨ホワイト
+        S: "#cbd5e1", // 骸骨シャドウ
+        R: "#ef4444", // 赤い瞳・マント
+        D: "#991b1b"  // マント影
+      },
+      rows: [
+        "....Y..Y..Y.....",
+        "....YYYYYYY.....",
+        "....OYYYYYO.....",
+        "...KWWWWWWWK....",
+        "..KWWWWWWWWWK...",
+        "..KWWWWKWWKWK...",
+        "..KWWWWRWWRWK...",
+        "..KWWWWWWWWWK...",
+        "...KWWWWWWWK....",
+        "....KWSWSWK.....",
+        "..DDRRRRRRRDD...",
+        ".DRRRRRRRRRRRD..",
+        "DRRRKWWWWWKRRRD.",
+        "DRRRKWSWSWKRRRD.",
+        "DRRRRRRRRRRRRRD.",
+        "DRRRRRRRRRRRRRD."
+      ]
+    },
+    viper: {
+      palette: {
+        K: "#1e1b4b",
+        P: "#f472b6", // ピンク髪
+        M: "#db2777", // 髪影・リボン
+        F: "#ffe4e6", // 肌
+        C: "#fda4af", // ほっぺ
+        E: "#be185d", // 瞳
+        W: "#ffffff", // ハイライト
+        D: "#831843"  // 衣装
+      },
+      rows: [
+        "....PPPPPPP.....",
+        "...PPPPPPPPP....",
+        "..MMPPPPPPPPM...",
+        ".MMPPPPPPPPPPM..",
+        ".MPPPFFFFFPPPPM.",
+        ".MPPFFFFFFFPPPM.",
+        "MPPPFFEWFFEWFPPM",
+        "MPPPFFEEFFEEFPPM",
+        "MPPPFCFFFFFCFPPM",
+        "MPPPPFFFFFFPPPPM",
+        "MMPPPPKFFKPPPPMM",
+        "MMPPPDDDDDDPPPMM",
+        ".MPPDDDDDDDDPPM.",
+        ".MPDDDDDDDDDDPM.",
+        "..MDDDDDDDDDDM..",
+        "..MDDDDDDDDDDM.."
+      ]
+    },
+    titan: {
+      palette: {
+        K: "#090d16",
+        L: "#e2d6f3", // 発光バイザー・スパイク
+        G: "#64587c", // 装甲グレー
+        D: "#2d2640", // 黒曜ヘルメット
+        B: "#1e192b"  // 重装甲ボディ
+      },
+      rows: [
+        "......LLL.......",
+        ".....LLLLL......",
+        "...KDDDDDDDK....",
+        "..KDDDDDDDDDK...",
+        "..KDDLLLLLLLDK..",
+        "..KDDLLLLLLLDK..",
+        "..KDDDDDDDDDK...",
+        "...KDDDDDDDK....",
+        ".LLGGGGGGGGGGLL.",
+        "GGGGGBBBBBBBGGGG",
+        "GGGGBBBBBBBBBGGG",
+        "GGGGBBBLLBBBBGGG",
+        "GGGGBBLLLLBBBGGG",
+        "GGGGBBBLLBBBBGGG",
+        "GGGGBBBBBBBBBGGG",
+        "GGGGBBBBBBBBBGGG"
+      ]
+    },
+    saital: {
+      palette: {
+        K: "#064e3b",
+        M: "#6ee7b7", // ミント帽子
+        G: "#34d399", // 帽子つば・単眼鏡
+        W: "#ffffff", // 白髪・ハイライト
+        F: "#f8fafc", // エルフ肌
+        Y: "#fef08a", // 単眼鏡フレーム
+        E: "#1e293b", // 瞳
+        C: "#fef3c7"  // クリームケープ
+      },
+      rows: [
+        "......MMM.......",
+        ".....MMMMM......",
+        "....MMMMMMM.....",
+        "...MMMMMMMMM....",
+        ".GGGGGGGGGGGGG..",
+        "..WFFFFFFFFFW...",
+        ".WWFFFFFFFFFWW..",
+        "WWFFFEFFYYGFFWW.",
+        "WWFFFFFFYGGGFWW.",
+        "WWFFFFFFYYGFFWW.",
+        "WWFFFFFFFFFFFFW.",
+        ".WCCCCCCCCCCCW..",
+        ".CCCCCCCCCCCCC..",
+        "CCCCCCCGCCCCCCC.",
+        "MMMMMMGGGMMMMMMM",
+        "MMMMMMMGMMMMMMMM"
+      ]
+    },
+    eric: {
+      palette: {
+        K: "#090d16", // 黒頭巾・装束
+        N: "#1e293b", // 忍び布
+        M: "#cbd5e1", // 額当てメタル
+        F: "#fcd34d", // 肌
+        R: "#e11d48", // 紅蓮マフラー
+        D: "#9f1239", // マフラー影
+        W: "#ffffff"  // 鋭い眼光
+      },
+      rows: [
+        "....KKKKKKK.....",
+        "...KKKKKKKKK....",
+        "..MMMMMMMMMMM...",
+        "..MMMMMMMMMMM...",
+        "..KKKKKKKKKKK...",
+        "..KKFFFFFFFKK...",
+        "..KKFFKWWKFFK...",
+        "..KKFFFFFFFFK...",
+        "..RRRRRRRRRRR...",
+        ".DRRRRRRRRRRRD..",
+        "DRRRRRRRRRRRRRD.",
+        "NNNNDRRRRRDNNNN.",
+        "NNNNNDRRRDNNNNN.",
+        "NNNNNNNNNNNNNNN.",
+        "NNNNNNNNNNNNNNN.",
+        "NNNNNNNNNNNNNNN."
+      ]
+    },
+    frost: {
+      palette: {
+        C: "#67e8f9", // 氷王冠
+        B: "#06b6d4", // 氷影・瞳
+        F: "#e0f2fe", // 氷肌
+        W: "#ffffff", // 白銀ファー
+        D: "#0891b2", // 帝王衣
+        K: "#083344"
+      },
+      rows: [
+        "...C..C..C..C...",
+        "...C.CCC.CCC.C..",
+        "...CCCCCCCCCCC..",
+        "...BCCCCCCCCCB..",
+        "..KFFFFFFFFFFFK.",
+        "..KFFFFFFFFFFFK.",
+        "..KFFBBFFFFBBFK.",
+        "..KFFBWFFFFBWFK.",
+        "..KFFFFFFFFFFFK.",
+        "...KFFFFFFFFFK..",
+        ".WWWWWWWWWWWWWW.",
+        "WWWWWWWWWWWWWWWW",
+        "DDDDWWWWWWWWDDDD",
+        "DDDDDDDDDDDDDDDD",
+        "DDDDDDDDDDDDDDDD",
+        "DDDDDDDDDDDDDDDD"
+      ]
+    },
+    pom: {
+      palette: {
+        P: "#a855f7", // 魔女帽子
+        V: "#6b21a8", // 帽子影
+        Y: "#facc15", // 金髪・バックル
+        F: "#fcd34d", // 肌
+        E: "#1e293b", // 瞳
+        D: "#3b0764", // 魔女服
+        L: "#ec4899"  // リル要素
+      },
+      rows: [
+        "......PPP.......",
+        ".....PPPPP......",
+        "....PPPPPPP.....",
+        "...PPPYPYPPP....",
+        ".VVVVVVVVVVVVV..",
+        "..YYFFFFFFFYY...",
+        ".YYYFFFFFFFYYY..",
+        ".YYFFFEFFFEFFYY.",
+        ".YYFFFFFFFFFFYY.",
+        "..YYFFFFFFFFYY..",
+        "...DDDDDDDDDD...",
+        "..DDDDDDDDDDDD..",
+        ".DDDDLLLLLLDDDD.",
+        ".DDDDLLLLLLDDDD.",
+        "DDDDDDDDDDDDDDDD",
+        "DDDDDDDDDDDDDDDD"
+      ]
+    },
+    centaur: {
+      palette: {
+        C: "#06b6d4", // 兜シアン
+        L: "#38bdf8", // 戦斧ハイライト
+        F: "#fed7aa", // 肌
+        H: "#78350f", // 茶髪・馬体
+        E: "#1e293b", // 瞳
+        O: "#d97706", // 鎧オレンジ
+        W: "#e2e8f0"  // 斧柄
+      },
+      rows: [
+        "....CCCCCCC.....",
+        "...CCCCCCCCC....",
+        "..CCCCCCCCCCC...",
+        "..HHFFFFFFFHH...",
+        "..HHFFFEFFFEH...",
+        "..HHFFFFFFFFH...",
+        "...HFFFFFFFFH...",
+        "....OOOOOOOO....",
+        "..OOOOOOOOOOOO..",
+        ".OOOOOOOOOOOOOOL",
+        ".OOOOOOOOOOOOLLL",
+        "HHHHHHHHHHHHWLLL",
+        "HHHHHHHHHHHHWLL.",
+        "HHHHHHHHHHHHW...",
+        "HHHHHHHHHHHHW...",
+        "HHHHHHHHHHHHW..."
+      ]
+    },
+    rearn: {
+      palette: {
+        P: "#7e22ce", // 十字バー・紫衣
+        L: "#d8b4fe", // 操り糸
+        W: "#f3e8ff", // 人形肌
+        A: "#a855f7", // 呪いの瞳
+        D: "#4c1d95"  // ゴシック服
+      },
+      rows: [
+        ".PPPPPPPPPPPPPP.",
+        "..L....L.....L..",
+        "..L..WWWWW...L..",
+        "..L.WWWWWWW..L..",
+        "..L.WWWAWWAW.L..",
+        "..L.WWWWWWWW.L..",
+        "..L..WWWWWW..L..",
+        "...L.DDDDDD.L...",
+        "WWWWDDDDDDDDWWWW",
+        "WWWWDDDDDDDDWWWW",
+        "....DDDDDDDD....",
+        "...DDDDDDDDDD...",
+        "...DDDDDDDDDD...",
+        "..DDDDDDDDDDDD..",
+        "..DDDDDDDDDDDD..",
+        "..DDDDDDDDDDDD.."
+      ]
+    },
+    forever: {
+      palette: {
+        K: "#0f172a", // 黒縞・触角
+        Y: "#facc15", // 蜂ゴールド
+        L: "#fde047", // 蜂ハイライト
+        C: "#38bdf8", // ゴーグルレンズ
+        W: "#e0f2fe"  // 羽
+      },
+      rows: [
+        "..KK........KK..",
+        "...KK......KK...",
+        "....LLLLLLLL....",
+        "...LLLLLLLLLL...",
+        "...KKKKKKKKKK...",
+        "...KKCCKKCCKK...",
+        "...KKKKKKKKKK...",
+        "....LLLLLLLL....",
+        "WW..YYYYYYYY..WW",
+        "WWWYYYYYYYYYYWWW",
+        "WWKKKKKKKKKKKKWW",
+        "..YYYYYYYYYYYY..",
+        "..KKKKKKKKKKKK..",
+        "...YYYYYYYYYY...",
+        "...KKKKKKKKKK...",
+        "....YYYYYYYY...."
+      ]
+    }
+  };
+
+  // ドット絵SVGビルダー（左端配置＆右前向き構図）
+  function buildPixelPortraitSvg(brawlerId, className = "") {
+    const idLow = String(brawlerId || "blaze").toLowerCase();
+    const def = PIXEL_ART_DEFS[idLow] || PIXEL_ART_DEFS.blaze;
+    let rects = "";
+    for (let y = 0; y < def.rows.length; y++) {
+      const row = def.rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch !== "." && def.palette[ch]) {
+          rects += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${def.palette[ch]}"/>`;
+        }
+      }
+    }
+    return `
+      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="${className}" style="display:block; image-rendering:pixelated;">
+        ${rects}
+      </svg>
+    `;
+  }
+
   // themeColor ごとのカード背景・アクセント定義
   const THEME_COLOR_STYLES = {
     amber: {
-      cardBg: "linear-gradient(160deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)",
+      cardBg: "linear-gradient(155deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)",
       accent: "#fbbf24",
       glow: "rgba(251, 191, 36, 0.45)",
-      pattern: "radial-gradient(circle at 75% 25%, rgba(251,191,36,0.32), transparent 60%)"
+      pattern: "radial-gradient(circle at 20% 50%, rgba(251,191,36,0.28), transparent 65%)"
     },
     pink: {
-      cardBg: "linear-gradient(160deg, #3b0764 0%, #86198f 55%, #db2777 100%)",
+      cardBg: "linear-gradient(155deg, #3b0764 0%, #86198f 55%, #db2777 100%)",
       accent: "#f472b6",
       glow: "rgba(244, 114, 182, 0.45)",
-      pattern: "radial-gradient(circle at 25% 20%, rgba(244,114,182,0.38), transparent 60%)"
+      pattern: "radial-gradient(circle at 20% 50%, rgba(244,114,182,0.34), transparent 65%)"
     },
     purple: {
-      cardBg: "linear-gradient(160deg, #1e1b4b 0%, #4c1d95 55%, #7e22ce 100%)",
+      cardBg: "linear-gradient(155deg, #1e1b4b 0%, #4c1d95 55%, #7e22ce 100%)",
       accent: "#c084fc",
       glow: "rgba(192, 132, 252, 0.45)",
-      pattern: "radial-gradient(circle at 80% 20%, rgba(192,132,252,0.35), transparent 58%)"
+      pattern: "radial-gradient(circle at 20% 50%, rgba(192,132,252,0.32), transparent 65%)"
     },
     emerald: {
-      cardBg: "linear-gradient(160deg, #064e3b 0%, #047857 55%, #10b981 100%)",
+      cardBg: "linear-gradient(155deg, #064e3b 0%, #047857 55%, #10b981 100%)",
       accent: "#6ee7b7",
       glow: "rgba(110, 231, 183, 0.45)",
-      pattern: "radial-gradient(circle at 50% 30%, rgba(110,231,183,0.35), transparent 62%)"
+      pattern: "radial-gradient(circle at 20% 50%, rgba(110,231,183,0.32), transparent 65%)"
     },
     rose: {
-      cardBg: "linear-gradient(160deg, #090d16 0%, #881337 55%, #e11d48 100%)",
+      cardBg: "linear-gradient(155deg, #090d16 0%, #881337 55%, #e11d48 100%)",
       accent: "#fda4af",
       glow: "rgba(253, 164, 175, 0.45)",
       pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 8px, transparent 8px, transparent 16px)"
     },
     cyan: {
-      cardBg: "linear-gradient(160deg, #083344 0%, #0e7490 55%, #06b6d4 100%)",
+      cardBg: "linear-gradient(155deg, #083344 0%, #0e7490 55%, #06b6d4 100%)",
       accent: "#67e8f9",
       glow: "rgba(103, 232, 249, 0.45)",
-      pattern: "radial-gradient(circle at 30% 25%, rgba(103,232,249,0.38), transparent 60%)"
+      pattern: "radial-gradient(circle at 20% 50%, rgba(103,232,249,0.35), transparent 65%)"
     },
     yellow: {
-      cardBg: "linear-gradient(160deg, #422006 0%, #854d0e 52%, #eab308 100%)",
+      cardBg: "linear-gradient(155deg, #422006 0%, #854d0e 52%, #eab308 100%)",
       accent: "#fef08a",
       glow: "rgba(254, 240, 138, 0.45)",
-      pattern: "radial-gradient(circle at 70% 25%, rgba(254,240,138,0.35), transparent 58%)"
+      pattern: "radial-gradient(circle at 20% 50%, rgba(254,240,138,0.32), transparent 65%)"
     }
   };
 
@@ -12015,10 +12327,10 @@ function applyRemoteCoopPacket(data) {
     `;
   }
 
-  function getBrawlerIconHtml(brawler, sizeClass = "bs-card-svg") {
+  function getBrawlerMainSvgHtml(brawler) {
     const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
-    if (!svgSrc) return `<span style="font-size:48px;">⚔️</span>`;
-    return `<div class="${sizeClass}" style="display:flex; align-items:center; justify-content:center;">${svgSrc}</div>`;
+    if (!svgSrc) return buildPixelPortraitSvg(brawler && brawler.id);
+    return `<div style="display:flex; align-items:center; justify-content:center;">${svgSrc}</div>`;
   }
 
   // 10トロフィーごとの報酬データ生成（10〜500まで計50段階）
@@ -12052,7 +12364,6 @@ function applyRemoteCoopPacket(data) {
     return steps;
   }
 
-  // 受取済み報酬の保存・取得（localStorage）
   function getClaimedRewardsSet(brawlerId) {
     try {
       const raw = localStorage.getItem(`bs_claimed_rewards_${brawlerId}`);
@@ -12100,7 +12411,7 @@ function applyRemoteCoopPacket(data) {
         display: grid;
         grid-template-rows: repeat(3, 1fr);
         grid-auto-flow: column;
-        grid-auto-columns: minmax(215px, 28vw);
+        grid-auto-columns: minmax(255px, 31vw);
         gap: 10px;
         padding: 10px 14px;
         margin: 0;
@@ -12122,20 +12433,22 @@ function applyRemoteCoopPacket(data) {
         background: linear-gradient(90deg, #f59e0b, #fde047);
         border-radius: 999px;
       }
+      /* カード本体：左端にドット絵アイコンがくっつき、右側に情報が並ぶ横長ブロスタ風カード */
       .bs-3row-card {
         width: 100%;
         height: 100%;
         border-radius: 18px;
         position: relative;
         display: flex;
-        flex-direction: column;
-        justify-content: space-between;
+        flex-direction: row;
+        align-items: stretch;
+        justify-content: flex-start;
         overflow: hidden;
         cursor: pointer;
-        border: 2px solid rgba(255, 255, 255, 0.2);
+        border: 2px solid rgba(255, 255, 255, 0.22);
         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
         box-sizing: border-box;
-        padding: 10px 12px;
+        padding: 0;
         transition: filter 0.14s ease, transform 0.14s ease;
       }
       .bs-3row-card:hover {
@@ -12148,10 +12461,27 @@ function applyRemoteCoopPacket(data) {
         border: 3.5px solid #fde047;
         box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 0 22px rgba(250, 204, 21, 0.35);
       }
-      .bs-card-svg svg {
-        width: clamp(54px, 9.5vh, 82px) !important;
-        height: clamp(54px, 9.5vh, 82px) !important;
-        filter: drop-shadow(0 6px 10px rgba(0,0,0,0.65));
+      /* 左端にくっつくドット絵ポートレート枠 */
+      .bs-pixel-left-dock {
+        flex: 0 0 42%;
+        height: 100%;
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-start;
+        padding: 0;
+        margin: 0;
+        position: relative;
+        z-index: 2;
+        background: linear-gradient(90deg, rgba(2,6,23,0.32) 0%, rgba(2,6,23,0.0) 100%);
+        border-right: 1.5px solid rgba(255,255,255,0.14);
+      }
+      .bs-pixel-left-dock svg {
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        object-position: left bottom;
+        filter: drop-shadow(3px 0 8px rgba(0,0,0,0.65));
       }
 
       /* 全画面詳細ビューの3カラムレイアウト */
@@ -12190,7 +12520,6 @@ function applyRemoteCoopPacket(data) {
         }
       }
 
-      /* 中央キャラクターのくるくる回転アニメーション */
       @keyframes bsCharacterTurntableSpin {
         0% {
           transform: perspective(650px) rotateY(0deg) translateY(0px);
@@ -12324,7 +12653,7 @@ function applyRemoteCoopPacket(data) {
         </div>
       </div>
 
-      <!-- 3行横長スクロールグリッド（角丸＆カード間余白あり） -->
+      <!-- 3行横長スクロールグリッド（左端にドット絵アイコン密着＆右前向き構図） -->
       <div id="bsRosterScrollTrack" class="bs-3row-grid-track">
         ${roster.map((b) => {
           const theme = getVisualTheme(b);
@@ -12336,28 +12665,29 @@ function applyRemoteCoopPacket(data) {
             <div class="bs-3row-card ${isSel ? "is-selected" : ""}" data-brawler-id="${b.id}" style="background:${theme.cardBg};">
               <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-              <!-- 上段：選択中バッジ -->
-              <div style="position:relative; z-index:2; display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
-                ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
+              <!-- 左端にくっつくドット絵ポートレート（右前を見据える構図） -->
+              <div class="bs-pixel-left-dock">
+                ${buildPixelPortraitSvg(b.id)}
               </div>
 
-              <!-- 中央：キャラ固有SVGアイコン -->
-              <div style="position:relative; z-index:2; flex:1; display:flex; align-items:center; justify-content:center;">
-                ${getBrawlerIconHtml(b, "bs-card-svg")}
-              </div>
-
-              <!-- 左下：左詰めで「カテゴリー」「名前」「トロ数」を設置 -->
-              <div style="position:relative; z-index:2; width:100%; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; text-align:left; gap:3px;">
-                <span style="display:inline-block; background:rgba(2,6,23,0.74); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:clamp(9px, 1.4vh, 11px); font-weight:900; padding:1px 7px; border-radius:6px; line-height:1.25; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                  ${categoryText}
-                </span>
-
-                <div style="font-size:clamp(14px, 2.2vh, 18px); font-weight:900; color:#ffffff; text-shadow:0 2px 6px rgba(0,0,0,0.9); line-height:1.15; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                  ${b.name}
+              <!-- 右側エリア：上段に選択中バッジ、下段左詰めにカテゴリー・名前・トロ数 -->
+              <div style="position:relative; z-index:2; flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; padding:8px 10px;">
+                <div style="display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
+                  ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
                 </div>
 
-                <div style="display:inline-flex; align-items:center; gap:3px; background:rgba(2,6,23,0.85); border:1.5px solid #f59e0b; color:#fbbf24; font-size:clamp(11px, 1.7vh, 13px); font-weight:900; padding:1px 9px; border-radius:999px; line-height:1.2;">
-                  🏆 ${trophy}
+                <div style="width:100%; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; text-align:left; gap:3px;">
+                  <span style="display:inline-block; background:rgba(2,6,23,0.78); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:clamp(9px, 1.35vh, 11px); font-weight:900; padding:1px 7px; border-radius:6px; line-height:1.25; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    ${categoryText}
+                  </span>
+
+                  <div style="font-size:clamp(14px, 2.2vh, 18px); font-weight:900; color:#ffffff; text-shadow:0 2px 6px rgba(0,0,0,0.9); line-height:1.15; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    ${b.name}
+                  </div>
+
+                  <div style="display:inline-flex; align-items:center; gap:3px; background:rgba(2,6,23,0.88); border:1.5px solid #f59e0b; color:#fbbf24; font-size:clamp(11px, 1.65vh, 13px); font-weight:900; padding:1px 9px; border-radius:999px; line-height:1.2;">
+                    🏆 ${trophy}
+                  </div>
                 </div>
               </div>
             </div>
@@ -12383,7 +12713,6 @@ function applyRemoteCoopPacket(data) {
 
   // ==========================================================================
   // キャラカードをタップしたときに開く「全画面詳細ビュー」
-  // 左：名前・カテゴリー・トロフィーボタン / 中央：くるくる回転キャラ / 右：性能一覧
   // ==========================================================================
   function openBrawlerDetailSheet(brawler) {
     injectBrawlRosterStyles();
@@ -12409,7 +12738,6 @@ function applyRemoteCoopPacket(data) {
     detailModal.style.display = "flex";
     detailModal.style.background = `radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 65%, #020617 100%)`;
     detailModal.innerHTML = `
-      <!-- 背景のキャラ固有カラーグラデーション -->
       <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.32; pointer-events:none;"></div>
       <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
@@ -12429,26 +12757,31 @@ function applyRemoteCoopPacket(data) {
         </button>
       </div>
 
-      <!-- メイン3カラム領域：左(名前・トロ・カテゴリー) / 中央(くるくる回転キャラ) / 右(性能) -->
+      <!-- メイン3カラム領域 -->
       <div class="bs-detail-main-grid" style="position:relative; z-index:2;">
-        <!-- 【左側】カテゴリー・名前・トロフィーボタン（押すと報酬表示） -->
+        <!-- 【左側】ドット絵アイコン＋カテゴリー・名前・トロフィーボタン -->
         <div style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:12px; background:rgba(2,6,23,0.72); border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; padding:18px; backdrop-filter:blur(8px);">
-          <span style="display:inline-block; background:rgba(2,6,23,0.88); border:1.5px solid ${theme.accent}; color:${theme.accent}; font-size:12px; font-weight:900; padding:3px 12px; border-radius:999px;">
-            ${categoryText}
-          </span>
-
-          <div>
-            <div style="font-size:clamp(26px, 3.6vw, 36px); font-weight:900; color:#ffffff; text-shadow:0 3px 12px rgba(0,0,0,0.8); line-height:1.1;">
-              ${brawler.name}
+          <div style="display:flex; align-items:center; gap:12px; width:100%;">
+            <div style="width:58px; height:58px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; flex-shrink:0;">
+              ${buildPixelPortraitSvg(brawler.id)}
             </div>
-            <div style="font-size:12px; font-weight:800; color:#cbd5e1; margin-top:6px; line-height:1.4;">
-              ${brawler.tagline || ""}
+            <div>
+              <span style="display:inline-block; background:rgba(2,6,23,0.88); border:1.5px solid ${theme.accent}; color:${theme.accent}; font-size:11px; font-weight:900; padding:2px 10px; border-radius:999px; margin-bottom:4px;">
+                ${categoryText}
+              </span>
+              <div style="font-size:clamp(24px, 3.2vw, 32px); font-weight:900; color:#ffffff; text-shadow:0 3px 12px rgba(0,0,0,0.8); line-height:1.1;">
+                ${brawler.name}
+              </div>
             </div>
           </div>
 
-          <!-- トロフィー報酬ボタン（押すと10刻み報酬と500フレーズを表示） -->
+          <div style="font-size:12px; font-weight:800; color:#cbd5e1; line-height:1.4;">
+            ${brawler.tagline || ""}
+          </div>
+
+          <!-- トロフィー報酬ボタン -->
           <button id="bsOpenTrophyRewardsBtn" type="button"
-            style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(180,83,9,0.35)); border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45); transition:transform 0.14s ease;">
+            style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(180,83,9,0.35)); border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45);">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
               <span style="font-size:22px; font-weight:900; color:#fbbf24;">🏆 ${trophy}</span>
               <span style="background:#fbbf24; color:#090d16; font-size:10px; font-weight:900; padding:3px 9px; border-radius:999px;">
@@ -12456,7 +12789,6 @@ function applyRemoteCoopPacket(data) {
               </span>
             </div>
 
-            <!-- 500までの進捗バー -->
             <div style="width:100%; height:7px; background:rgba(2,6,23,0.8); border-radius:999px; overflow:hidden; margin-bottom:6px;">
               <div style="width:${pctTo500}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
             </div>
@@ -12480,24 +12812,20 @@ function applyRemoteCoopPacket(data) {
 
         <!-- 【中央】キャラクター画像がくるくる回るステージ -->
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; height:100%; min-height:210px;">
-          <!-- 背面オーラ -->
           <div style="position:absolute; width:220px; height:220px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
 
-          <!-- くるくる回るキャラクター -->
-          <div id="bsSpinningHeroBox" class="bs-spinning-hero" title="タップで回転速度切替">
-            ${getBrawlerIconHtml(brawler, "")}
+          <div id="bsSpinningHeroBox" class="bs-spinning-hero">
+            ${getBrawlerMainSvgHtml(brawler)}
           </div>
 
-          <!-- 足元の光る台座リング -->
           <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
           <div style="margin-top:8px; font-size:10px; font-weight:800; color:#94a3b8;">
             🔄 360° ターンテーブル表示中
           </div>
         </div>
 
-        <!-- 【右側】性能一覧（体力・移動速度・リロード速度・通常攻撃・ウルト） -->
+        <!-- 【右側】性能一覧 -->
         <div style="max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
-          <!-- 1. 体力（HP） -->
           <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:10px 14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
               <span style="font-size:12px; font-weight:900; color:#4ade80;">❤️ 体力（HP）</span>
@@ -12508,7 +12836,6 @@ function applyRemoteCoopPacket(data) {
             </div>
           </div>
 
-          <!-- 2. 移動速度 ＆ リロード速度（5段階：鈍足・遅い・普通・早い・高速） -->
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
             <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.4); border-radius:14px; padding:9px 11px;">
               <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:3px;">👟 移動速度</div>
@@ -12521,7 +12848,6 @@ function applyRemoteCoopPacket(data) {
             </div>
           </div>
 
-          <!-- 3. 通常攻撃（仕様と火力） -->
           <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(244,63,94,0.45); border-left:5px solid #f43f5e; border-radius:14px; padding:10px 13px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
               <span style="font-size:11px; font-weight:900; color:#fb7185;">🔴 通常攻撃</span>
@@ -12533,7 +12859,6 @@ function applyRemoteCoopPacket(data) {
             <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.attackDesc || ""}</div>
           </div>
 
-          <!-- 4. ウルト（仕様と火力） -->
           <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.45); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
               <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 ウルト（必殺技）</span>
@@ -12598,7 +12923,6 @@ function applyRemoteCoopPacket(data) {
       rewardModal.style.display = "flex";
       rewardModal.innerHTML = `
         <div style="width:100%; max-width:540px; max-height:88vh; display:flex; flex-direction:column; background:#090d16; border:2.5px solid #f59e0b; border-radius:24px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.9);">
-          <!-- ヘッダー -->
           <div style="padding:14px 18px; background:${theme.cardBg}; border-bottom:2px solid #f59e0b; display:flex; align-items:center; justify-content:space-between;">
             <div>
               <div style="font-size:11px; font-weight:900; color:#fef08a;">TROPHY ROAD（10🏆刻み報酬）</div>
@@ -12611,7 +12935,6 @@ function applyRemoteCoopPacket(data) {
             </button>
           </div>
 
-          <!-- 500🏆 最終フレーズハイライトバナー -->
           <div style="padding:12px 16px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(234,179,8,0.12)); border-bottom:1px solid rgba(245,158,11,0.4); display:flex; align-items:center; justify-content:space-between; gap:10px;">
             <div>
               <div style="font-size:10px; font-weight:900; color:#fbbf24;">👑 500🏆 到達特別フレーズ</div>
@@ -12622,7 +12945,6 @@ function applyRemoteCoopPacket(data) {
             </span>
           </div>
 
-          <!-- 10トロフィーずつの報酬リスト（10〜500） -->
           <div style="flex:1; overflow-y:auto; padding:12px 16px; display:flex; flex-direction:column; gap:8px;">
             ${rewardSteps.map((step) => {
               const reached = trophy >= step.trophy;
