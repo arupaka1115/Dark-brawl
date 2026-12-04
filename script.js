@@ -11888,7 +11888,7 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
-// 11. キャラ選択画面（右前向きドット絵アイコン左端配置 ・ 全画面詳細ビュー ・ ダークアワード＆500フレーズ）
+// 11. キャラ選択画面（パーツ欠け修正ドット絵）＆ プロフィール画面刷新
 // ============================================================================
 (function installBrawlStarsRosterUI() {
   if (window._brawlStarsRosterInstalled) return;
@@ -11921,7 +11921,7 @@ function applyRemoteCoopPacket(data) {
   };
 
   // ==========================================================================
-  // 16x16 ドット絵（ピクセルアート）ポートレート生成（左端配置・右前向き構図）
+  // 16x16 ドット絵（パーツが端で欠けないよう全周に1px安全余白を確保・右前向き構図）
   // ==========================================================================
   const PIXEL_ART_DEFS = {
     blaze: {
@@ -11935,6 +11935,7 @@ function applyRemoteCoopPacket(data) {
         D: "#991b1b"
       },
       rows: [
+        "................",
         "....Y..Y..Y.....",
         "....YYYYYYY.....",
         "....OYYYYYO.....",
@@ -11947,10 +11948,9 @@ function applyRemoteCoopPacket(data) {
         "....KWSWSWK.....",
         "..DDRRRRRRRDD...",
         ".DRRRRRRRRRRRD..",
-        "DRRRKWWWWWKRRRD.",
-        "DRRRKWSWSWKRRRD.",
-        "DRRRRRRRRRRRRRD.",
-        "DRRRRRRRRRRRRRD."
+        ".DRRKWWWWWKRRD..",
+        ".DRRKWSWSWKRRD..",
+        "................"
       ]
     },
     viper: {
@@ -11965,22 +11965,22 @@ function applyRemoteCoopPacket(data) {
         D: "#831843"
       },
       rows: [
+        "................",
         "....PPPPPPP.....",
         "...PPPPPPPPP....",
         "..MMPPPPPPPPM...",
         ".MMPPPPPPPPPPM..",
         ".MPPPFFFFFPPPPM.",
         ".MPPFFFFFFFPPPM.",
-        "MPPPFFEWFFEWFPPM",
-        "MPPPFFEEFFEEFPPM",
-        "MPPPFCFFFFFCFPPM",
-        "MPPPPFFFFFFPPPPM",
-        "MMPPPPKFFKPPPPMM",
-        "MMPPPDDDDDDPPPMM",
-        ".MPPDDDDDDDDPPM.",
-        ".MPDDDDDDDDDDPM.",
-        "..MDDDDDDDDDDM..",
-        "..MDDDDDDDDDDM.."
+        ".MPPFFEWFFEWFPPM",
+        ".MPPFFEEFFEEFPPM",
+        ".MPPFCFFFFFCFPPM",
+        ".MPPPFFFFFFPPPPM",
+        ".MMPPPKFFKPPPPM.",
+        ".MMPPPDDDDDDPPM.",
+        "..MPPDDDDDDDDPM.",
+        "..MPDDDDDDDDDDM.",
+        "................"
       ]
     },
     titan: {
@@ -11992,6 +11992,7 @@ function applyRemoteCoopPacket(data) {
         B: "#1e192b"
       },
       rows: [
+        "................",
         "......LLL.......",
         ".....LLLLL......",
         "...KDDDDDDDK....",
@@ -12001,13 +12002,12 @@ function applyRemoteCoopPacket(data) {
         "..KDDDDDDDDDK...",
         "...KDDDDDDDK....",
         ".LLGGGGGGGGGGLL.",
-        "GGGGGBBBBBBBGGGG",
-        "GGGGBBBBBBBBBGGG",
-        "GGGGBBBLLBBBBGGG",
-        "GGGGBBLLLLBBBGGG",
-        "GGGGBBBLLBBBBGGG",
-        "GGGGBBBBBBBBBGGG",
-        "GGGGBBBBBBBBBGGG"
+        ".GGGGBBBBBBBGGG.",
+        ".GGGBBBBBBBBBGG.",
+        ".GGGBBBLLBBBBGG.",
+        ".GGGBBLLLLBBBGG.",
+        ".GGGBBBBBBBBBGG.",
+        "................"
       ]
     },
     saital: {
@@ -12022,22 +12022,22 @@ function applyRemoteCoopPacket(data) {
         C: "#fef3c7"
       },
       rows: [
+        "................",
         "......MMM.......",
         ".....MMMMM......",
         "....MMMMMMM.....",
         "...MMMMMMMMM....",
-        ".GGGGGGGGGGGGG..",
+        "..GGGGGGGGGGG...",
         "..WFFFFFFFFFW...",
         ".WWFFFFFFFFFWW..",
-        "WWFFFEFFYYGFFWW.",
-        "WWFFFFFFYGGGFWW.",
-        "WWFFFFFFYYGFFWW.",
-        "WWFFFFFFFFFFFFW.",
-        ".WCCCCCCCCCCCW..",
-        ".CCCCCCCCCCCCC..",
-        "CCCCCCCGCCCCCCC.",
-        "MMMMMMGGGMMMMMMM",
-        "MMMMMMMGMMMMMMMM"
+        ".WFFFEFFYYGFFW..",
+        ".WFFFFFFYGGGFW..",
+        ".WFFFFFFYYGFFW..",
+        ".WFFFFFFFFFFFW..",
+        "..WCCCCCCCCCW...",
+        "..CCCCCCCCCCC...",
+        ".MMMMMMGMMMMMMM.",
+        "................"
       ]
     },
     eric: {
@@ -12051,6 +12051,7 @@ function applyRemoteCoopPacket(data) {
         W: "#ffffff"
       },
       rows: [
+        "................",
         "....KKKKKKK.....",
         "...KKKKKKKKK....",
         "..MMMMMMMMMMM...",
@@ -12061,12 +12062,11 @@ function applyRemoteCoopPacket(data) {
         "..KKFFFFFFFFK...",
         "..RRRRRRRRRRR...",
         ".DRRRRRRRRRRRD..",
-        "DRRRRRRRRRRRRRD.",
-        "NNNNDRRRRRDNNNN.",
-        "NNNNNDRRRDNNNNN.",
-        "NNNNNNNNNNNNNNN.",
-        "NNNNNNNNNNNNNNN.",
-        "NNNNNNNNNNNNNNN."
+        ".DRRRRRRRRRRRD..",
+        ".NNNDRRRRRDNNN..",
+        ".NNNNDRRRDNNNN..",
+        ".NNNNNNNNNNNNN..",
+        "................"
       ]
     },
     frost: {
@@ -12079,6 +12079,7 @@ function applyRemoteCoopPacket(data) {
         K: "#083344"
       },
       rows: [
+        "................",
         "...C..C..C..C...",
         "...C.CCC.CCC.C..",
         "...CCCCCCCCCCC..",
@@ -12090,11 +12091,10 @@ function applyRemoteCoopPacket(data) {
         "..KFFFFFFFFFFFK.",
         "...KFFFFFFFFFK..",
         ".WWWWWWWWWWWWWW.",
-        "WWWWWWWWWWWWWWWW",
-        "DDDDWWWWWWWWDDDD",
-        "DDDDDDDDDDDDDDDD",
-        "DDDDDDDDDDDDDDDD",
-        "DDDDDDDDDDDDDDDD"
+        ".WWWWWWWWWWWWWW.",
+        ".DDDWWWWWWWWDDD.",
+        ".DDDDDDDDDDDDDD.",
+        "................"
       ]
     },
     pom: {
@@ -12108,11 +12108,12 @@ function applyRemoteCoopPacket(data) {
         L: "#ec4899"
       },
       rows: [
+        "................",
         "......PPP.......",
         ".....PPPPP......",
         "....PPPPPPP.....",
         "...PPPYPYPPP....",
-        ".VVVVVVVVVVVVV..",
+        "..VVVVVVVVVVV...",
         "..YYFFFFFFFYY...",
         ".YYYFFFFFFFYYY..",
         ".YYFFFEFFFEFFYY.",
@@ -12121,9 +12122,8 @@ function applyRemoteCoopPacket(data) {
         "...DDDDDDDDDD...",
         "..DDDDDDDDDDDD..",
         ".DDDDLLLLLLDDDD.",
-        ".DDDDLLLLLLDDDD.",
-        "DDDDDDDDDDDDDDDD",
-        "DDDDDDDDDDDDDDDD"
+        ".DDDDDDDDDDDDDD.",
+        "................"
       ]
     },
     centaur: {
@@ -12137,6 +12137,7 @@ function applyRemoteCoopPacket(data) {
         W: "#e2e8f0"
       },
       rows: [
+        "................",
         "....CCCCCCC.....",
         "...CCCCCCCCC....",
         "..CCCCCCCCCCC...",
@@ -12146,13 +12147,12 @@ function applyRemoteCoopPacket(data) {
         "...HFFFFFFFFH...",
         "....OOOOOOOO....",
         "..OOOOOOOOOOOO..",
-        ".OOOOOOOOOOOOOOL",
-        ".OOOOOOOOOOOOLLL",
-        "HHHHHHHHHHHHWLLL",
-        "HHHHHHHHHHHHWLL.",
-        "HHHHHHHHHHHHW...",
-        "HHHHHHHHHHHHW...",
-        "HHHHHHHHHHHHW..."
+        ".OOOOOOOOOOOOLL.",
+        ".OOOOOOOOOOOLLL.",
+        ".HHHHHHHHHHHWLL.",
+        ".HHHHHHHHHHHW...",
+        ".HHHHHHHHHHHW...",
+        "................"
       ]
     },
     rearn: {
@@ -12164,6 +12164,7 @@ function applyRemoteCoopPacket(data) {
         D: "#4c1d95"
       },
       rows: [
+        "................",
         ".PPPPPPPPPPPPPP.",
         "..L....L.....L..",
         "..L..WWWWW...L..",
@@ -12172,14 +12173,13 @@ function applyRemoteCoopPacket(data) {
         "..L.WWWWWWWW.L..",
         "..L..WWWWWW..L..",
         "...L.DDDDDD.L...",
-        "WWWWDDDDDDDDWWWW",
-        "WWWWDDDDDDDDWWWW",
+        ".WWWDDDDDDDDWWW.",
+        ".WWWDDDDDDDDWWW.",
         "....DDDDDDDD....",
         "...DDDDDDDDDD...",
-        "...DDDDDDDDDD...",
         "..DDDDDDDDDDDD..",
         "..DDDDDDDDDDDD..",
-        "..DDDDDDDDDDDD.."
+        "................"
       ]
     },
     forever: {
@@ -12191,6 +12191,7 @@ function applyRemoteCoopPacket(data) {
         W: "#e0f2fe"
       },
       rows: [
+        "................",
         "..KK........KK..",
         "...KK......KK...",
         "....LLLLLLLL....",
@@ -12199,14 +12200,13 @@ function applyRemoteCoopPacket(data) {
         "...KKCCKKCCKK...",
         "...KKKKKKKKKK...",
         "....LLLLLLLL....",
-        "WW..YYYYYYYY..WW",
-        "WWWYYYYYYYYYYWWW",
-        "WWKKKKKKKKKKKKWW",
+        ".W..YYYYYYYY..W.",
+        ".WWYYYYYYYYYYWW.",
+        ".WKKKKKKKKKKKKW.",
         "..YYYYYYYYYYYY..",
         "..KKKKKKKKKKKK..",
         "...YYYYYYYYYY...",
-        "...KKKKKKKKKK...",
-        "....YYYYYYYY...."
+        "................"
       ]
     }
   };
@@ -12225,7 +12225,7 @@ function applyRemoteCoopPacket(data) {
       }
     }
     return `
-      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="${className}" style="display:block; image-rendering:pixelated;">
+      <svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" class="${className}" style="display:block; image-rendering:pixelated;">
         ${rects}
       </svg>
     `;
@@ -12372,7 +12372,6 @@ function applyRemoteCoopPacket(data) {
       localStorage.setItem(`bs_claimed_rewards_${brawlerId}`, JSON.stringify(Array.from(set)));
     } catch (e) {}
 
-    // ダークアワード所持数への加算連携
     try {
       if (typeof window.addDarkAward === "function") {
         window.addDarkAward(1);
@@ -12416,7 +12415,7 @@ function applyRemoteCoopPacket(data) {
         display: grid;
         grid-template-rows: repeat(3, 1fr);
         grid-auto-flow: column;
-        grid-auto-columns: minmax(255px, 31vw);
+        grid-auto-columns: minmax(265px, 32vw);
         gap: 10px;
         padding: 10px 14px;
         margin: 0;
@@ -12445,7 +12444,7 @@ function applyRemoteCoopPacket(data) {
         position: relative;
         display: flex;
         flex-direction: row;
-        align-items: stretch;
+        align-items: center;
         justify-content: flex-start;
         overflow: hidden;
         cursor: pointer;
@@ -12465,26 +12464,27 @@ function applyRemoteCoopPacket(data) {
         border: 3.5px solid #fde047;
         box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 0 22px rgba(250, 204, 21, 0.35);
       }
+      /* パーツが一切欠けないよう正方形アスペクト比で左端にくっつくドット絵枠 */
       .bs-pixel-left-dock {
-        flex: 0 0 42%;
         height: 100%;
+        aspect-ratio: 1 / 1;
+        flex-shrink: 0;
         display: flex;
-        align-items: flex-end;
-        justify-content: flex-start;
-        padding: 0;
+        align-items: center;
+        justify-content: center;
+        padding: 4px;
         margin: 0;
+        box-sizing: border-box;
         position: relative;
         z-index: 2;
-        background: linear-gradient(90deg, rgba(2,6,23,0.32) 0%, rgba(2,6,23,0.0) 100%);
+        background: linear-gradient(90deg, rgba(2,6,23,0.38) 0%, rgba(2,6,23,0.06) 100%);
         border-right: 1.5px solid rgba(255,255,255,0.14);
       }
       .bs-pixel-left-dock svg {
         width: 100%;
         height: 100%;
-        max-height: 100%;
-        object-fit: contain;
-        object-position: left bottom;
-        filter: drop-shadow(3px 0 8px rgba(0,0,0,0.65));
+        display: block;
+        filter: drop-shadow(2px 2px 6px rgba(0,0,0,0.65));
       }
 
       #bsBrawlerDetailModal {
@@ -12552,6 +12552,46 @@ function applyRemoteCoopPacket(data) {
         width: clamp(135px, 24vh, 210px) !important;
         height: clamp(135px, 24vh, 210px) !important;
         filter: drop-shadow(0 14px 22px rgba(0,0,0,0.75));
+      }
+
+      /* 新プロフィール画面レイアウト */
+      #bsCustomProfileOverlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 10065;
+        display: none;
+        flex-direction: column;
+        background: #020617;
+        color: #f8fafc;
+        user-select: none;
+        overflow: hidden;
+      }
+      .bs-profile-split {
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: minmax(270px, 0.92fr) minmax(320px, 1.38fr);
+        gap: 14px;
+        padding: 12px 16px;
+        box-sizing: border-box;
+        overflow: hidden;
+      }
+      @media (max-width: 780px) {
+        .bs-profile-split {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
+          overflow-y: auto;
+          padding: 10px 12px;
+        }
+      }
+      .bs-profile-hero-preview svg {
+        width: clamp(130px, 22vh, 195px) !important;
+        height: clamp(130px, 22vh, 195px) !important;
+        filter: drop-shadow(0 12px 20px rgba(0,0,0,0.75));
       }
     `;
     document.head.appendChild(style);
@@ -12665,11 +12705,13 @@ function applyRemoteCoopPacket(data) {
             <div class="bs-3row-card ${isSel ? "is-selected" : ""}" data-brawler-id="${b.id}" style="background:${theme.cardBg};">
               <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
+              <!-- 左端にくっつくドット絵ポートレート（パーツ欠け防止済み） -->
               <div class="bs-pixel-left-dock">
                 ${buildPixelPortraitSvg(b.id)}
               </div>
 
-              <div style="position:relative; z-index:2; flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; padding:8px 10px;">
+              <!-- 右側エリア -->
+              <div style="position:relative; z-index:2; flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:space-between; padding:8px 10px; box-sizing:border-box;">
                 <div style="display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
                   ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
                 </div>
@@ -12757,7 +12799,7 @@ function applyRemoteCoopPacket(data) {
       <div class="bs-detail-main-grid" style="position:relative; z-index:2;">
         <div style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:12px; background:rgba(2,6,23,0.72); border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; padding:18px; backdrop-filter:blur(8px);">
           <div style="display:flex; align-items:center; gap:12px; width:100%;">
-            <div style="width:58px; height:58px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; flex-shrink:0;">
+            <div style="width:62px; height:62px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; padding:3px; box-sizing:border-box; flex-shrink:0;">
               ${buildPixelPortraitSvg(brawler.id)}
             </div>
             <div>
@@ -12774,7 +12816,6 @@ function applyRemoteCoopPacket(data) {
             ${brawler.tagline || ""}
           </div>
 
-          <!-- トロフィー報酬ボタン（10🏆ごとにダークアワード） -->
           <button id="bsOpenTrophyRewardsBtn" type="button"
             style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(180,83,9,0.35)); border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45);">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
@@ -12794,7 +12835,6 @@ function applyRemoteCoopPacket(data) {
             </div>
           </button>
 
-          <!-- 500到達限定フレーズ -->
           <div style="width:100%; background:rgba(15,23,42,0.85); border:1px dashed ${trophy >= 500 ? "#fde047" : "rgba(148,163,184,0.35)"}; border-radius:12px; padding:9px 12px;">
             <div style="font-size:10px; font-weight:900; color:${trophy >= 500 ? "#fde047" : "#94a3b8"};">
               👑 500🏆 限定フレーズ ${trophy >= 500 ? "【解放済み！】" : `（あと ${500 - trophy} 🏆）`}
@@ -12805,7 +12845,6 @@ function applyRemoteCoopPacket(data) {
           </div>
         </div>
 
-        <!-- 【中央】キャラクター画像がくるくる回るステージ -->
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; height:100%; min-height:210px;">
           <div style="position:absolute; width:220px; height:220px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
 
@@ -12819,7 +12858,6 @@ function applyRemoteCoopPacket(data) {
           </div>
         </div>
 
-        <!-- 【右側】性能一覧 -->
         <div style="max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
           <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:10px 14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
@@ -12990,17 +13028,239 @@ function applyRemoteCoopPacket(data) {
     renderRewardList();
   }
 
-  function hookOpenBrawlerSelectButton() {
-    const btn = document.getElementById("openBrawlerSelectBtn");
-    if (btn && !btn.dataset.bsHooked) {
-      btn.dataset.bsHooked = "1";
-      btn.addEventListener("click", (e) => {
+  // ==========================================================================
+  // 新プロフィール画面
+  // 左側：左にアイコン＋名前 → その下に大きく選択中キャラの見た目 → その下にキャッチフレーズ
+  // 右側全体：全キャラクターのトロフィー数一覧
+  // ==========================================================================
+  function getPlayerProfileInfo() {
+    let name = "プレイヤー";
+    const nameEl = document.getElementById("homePlayerName") || document.getElementById("playerNameDisplay") || document.querySelector("[data-player-name]");
+    if (nameEl && nameEl.textContent.trim()) {
+      name = nameEl.textContent.trim();
+    } else {
+      try {
+        const storedName = localStorage.getItem("playerName") || localStorage.getItem("shadowBrawl_playerName") || localStorage.getItem("username");
+        if (storedName && storedName.trim()) name = storedName.trim();
+      } catch (e) {}
+    }
+
+    let equippedTitle = "";
+    try {
+      equippedTitle = localStorage.getItem("bs_equipped_title") || "";
+    } catch (e) {}
+    return { name, equippedTitle };
+  }
+
+  function setEquippedProfileTitle(titleText) {
+    try {
+      localStorage.setItem("bs_equipped_title", titleText);
+    } catch (e) {}
+    const homeTitleEl = document.getElementById("homePlayerTitleDisplay") || document.getElementById("playerTitleDisplay");
+    if (homeTitleEl) homeTitleEl.textContent = `「${titleText}」`;
+  }
+
+  window.openCustomProfileModal = function() {
+    injectBrawlRosterStyles();
+    let overlay = document.getElementById("bsCustomProfileOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "bsCustomProfileOverlay";
+      document.body.appendChild(overlay);
+    }
+    overlay.style.display = "flex";
+    renderCustomProfile();
+  };
+
+  function renderCustomProfile() {
+    const overlay = document.getElementById("bsCustomProfileOverlay");
+    if (!overlay) return;
+
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    const selectedId = getCurrentlySelectedId();
+    const activeBrawler = roster.find((b) => String(b.id).toLowerCase() === String(selectedId).toLowerCase()) || roster[0] || { id: "blaze", name: "ブレイズ", themeColor: "amber" };
+    const theme = getVisualTheme(activeBrawler);
+    const allTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
+    const totalTrophies = typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0;
+
+    const profile = getPlayerProfileInfo();
+    const activeDefaultPhrase = getBrawler500Title(activeBrawler);
+    const currentPhrase = profile.equippedTitle || activeDefaultPhrase;
+
+    overlay.innerHTML = `
+      <!-- 上部ヘッダー -->
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:6px 12px; border-radius:10px; cursor:pointer;">
+            ◀ 戻る
+          </button>
+          <span style="font-size:16px; font-weight:900; color:#ffffff;">プレイヤープロフィール</span>
+        </div>
+
+        <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
+          🏆 総トロフィー: ${totalTrophies}
+        </div>
+      </div>
+
+      <!-- メイン2分割：左側(アイコン+名前 / 大きく選択中キャラ見た目 / キャッチフレーズ) ・ 右側全体(キャラ達のトロ数一覧) -->
+      <div class="bs-profile-split">
+        <!-- 【左側】 -->
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:space-between; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:16px; position:relative; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+          <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
+
+          <!-- 1. 一番上：左にアイコン ＋ その右に名前 -->
+          <div style="position:relative; z-index:2; width:100%; display:flex; align-items:center; gap:12px; background:rgba(2,6,23,0.78); border:1.5px solid rgba(255,255,255,0.18); border-radius:16px; padding:10px 14px; box-sizing:border-box;">
+            <div style="width:50px; height:50px; border-radius:12px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; padding:3px; box-sizing:border-box; flex-shrink:0;">
+              ${buildPixelPortraitSvg(activeBrawler.id)}
+            </div>
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:10px; font-weight:900; color:#94a3b8;">PLAYER PROFILE</div>
+              <div id="bsProfilePlayerNameText" style="font-size:20px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                ${profile.name}
+              </div>
+            </div>
+            <button id="bsEditPlayerNameBtn" type="button" title="名前を変更" style="background:#1e293b; border:1px solid #64748b; color:#e2e8f0; font-size:11px; font-weight:900; padding:5px 8px; border-radius:8px; cursor:pointer; flex-shrink:0;">
+              ✎
+            </button>
+          </div>
+
+          <!-- 2. 真ん中：自分が選んだキャラクターの見た目を大きく表示 -->
+          <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; margin:6px 0;">
+            <div style="position:absolute; width:190px; height:190px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
+            <div class="bs-profile-hero-preview">
+              ${getBrawlerMainSvgHtml(activeBrawler)}
+            </div>
+            <div style="width:135px; height:24px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow};"></div>
+            <div style="margin-top:6px; font-size:12px; font-weight:900; color:#ffffff; background:rgba(2,6,23,0.75); padding:2px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.18);">
+              使用キャラ：${activeBrawler.name}
+            </div>
+          </div>
+
+          <!-- 3. 一番下：キャッチフレーズ -->
+          <div style="position:relative; z-index:2; width:100%; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(234,179,8,0.12)); border:1.5px solid #fbbf24; border-radius:14px; padding:10px 14px; text-align:center; box-sizing:border-box;">
+            <div style="font-size:10px; font-weight:900; color:#fbbf24; letter-spacing:0.6px; margin-bottom:2px;">
+              ✨ 装備中のキャッチフレーズ
+            </div>
+            <div style="font-size:16px; font-weight:900; color:#ffffff; text-shadow:0 2px 8px rgba(0,0,0,0.8);">
+              「${currentPhrase}」
+            </div>
+          </div>
+        </div>
+
+        <!-- 【右側全部】キャラクター達のトロフィー数一覧 -->
+        <div style="display:flex; flex-direction:column; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden;">
+          <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
+            <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー一覧</span>
+            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップでフレーズ装備</span>
+          </div>
+
+          <div style="flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+            ${roster.map((b) => {
+              const bTheme = getVisualTheme(b);
+              const tVal = Number(allTrophies[b.id]) || 0;
+              const pct = Math.min(100, Math.round((tVal / 500) * 100));
+              const phrase = getBrawler500Title(b);
+              const isEquippedPhrase = currentPhrase === phrase;
+
+              return `
+                <div class="bs-profile-brawler-row" data-phrase="${phrase}" style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border-radius:14px; background:rgba(15,23,42,0.9); border:1.5px solid ${isEquippedPhrase ? "#fde047" : "rgba(255,255,255,0.12)"}; cursor:pointer; transition:border-color 0.15s ease;">
+                  <!-- 左：ドット絵アイコン ＋ 名前 ＋ フレーズ -->
+                  <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                    <div style="width:44px; height:44px; border-radius:11px; overflow:hidden; border:1.5px solid ${bTheme.accent}; background:${bTheme.cardBg}; padding:2px; box-sizing:border-box; flex-shrink:0;">
+                      ${buildPixelPortraitSvg(b.id)}
+                    </div>
+                    <div style="min-width:0; flex:1;">
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-size:14px; font-weight:900; color:#ffffff;">${b.name}</span>
+                        ${isEquippedPhrase ? `<span style="background:#fde047; color:#090d16; font-size:9px; font-weight:900; padding:1px 6px; border-radius:999px;">装備中</span>` : ""}
+                      </div>
+                      <div style="font-size:11px; font-weight:800; color:${tVal >= 500 ? "#fde047" : "#94a3b8"}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        「${phrase}」
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 右：トロフィー数 ＆ 500進捗バー -->
+                  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; min-width:96px;">
+                    <div style="font-size:14px; font-weight:900; color:#fbbf24;">
+                      🏆 ${tVal} <span style="font-size:10px; color:#94a3b8;">/ 500</span>
+                    </div>
+                    <div style="width:92px; height:6px; background:#1e293b; border-radius:999px; overflow:hidden;">
+                      <div style="width:${pct}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("bsProfileCloseBtn").onclick = () => {
+      overlay.style.display = "none";
+    };
+
+    document.getElementById("bsEditPlayerNameBtn").onclick = () => {
+      const nextName = prompt("新しいプレイヤー名を入力してください", profile.name);
+      if (nextName && nextName.trim()) {
+        const trimmed = nextName.trim();
+        try {
+          localStorage.setItem("playerName", trimmed);
+          localStorage.setItem("shadowBrawl_playerName", trimmed);
+        } catch (e) {}
+        const nameEl = document.getElementById("homePlayerName") || document.getElementById("playerNameDisplay");
+        if (nameEl) nameEl.textContent = trimmed;
+        renderCustomProfile();
+      }
+    };
+
+    overlay.querySelectorAll(".bs-profile-brawler-row").forEach((row) => {
+      row.onclick = () => {
+        const phrase = row.dataset.phrase;
+        if (phrase) {
+          setEquippedProfileTitle(phrase);
+          renderCustomProfile();
+        }
+      };
+    });
+  }
+
+  function hookButtons() {
+    // キャラ選択ボタンのフック
+    const selectBtn = document.getElementById("openBrawlerSelectBtn");
+    if (selectBtn && !selectBtn.dataset.bsHooked) {
+      selectBtn.dataset.bsHooked = "1";
+      selectBtn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
         window.openBrawlStarsRosterModal();
       }, true);
     }
+
+    // プロフィールボタンのフック（IDやテキストから自動検出）
+    const profileCandidates = [
+      document.getElementById("openProfileBtn"),
+      document.getElementById("profileBtn"),
+      document.getElementById("playerProfileBtn"),
+      ...Array.from(document.querySelectorAll("button, [role='button']")).filter((el) => {
+        const id = (el.id || "").toLowerCase();
+        const txt = (el.textContent || "").trim();
+        return id.includes("profile") || txt === "プロフィール" || txt.includes("プロフィール");
+      })
+    ].filter(Boolean);
+
+    for (const pBtn of profileCandidates) {
+      if (!pBtn.dataset.bsProfileHooked) {
+        pBtn.dataset.bsProfileHooked = "1";
+        pBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          window.openCustomProfileModal();
+        }, true);
+      }
+    }
   }
 
-  setInterval(hookOpenBrawlerSelectButton, 300);
+  setInterval(hookButtons, 300);
 })();
