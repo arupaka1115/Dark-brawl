@@ -9717,32 +9717,28 @@ function applyRemoteCoopPacket(data) {
 })();
 
 // ============================================================================
-// 8. キャラクター別トロフィー＆連勝ボーナスシステム（上部バー削除・正確なキャラ別数値同期）
+// 8. キャラクター別トロフィー＆連勝ボーナスシステム（アカウントUID別完全分離）
 // ============================================================================
 (function installBrawlerTrophySystem() {
   if (window._brawlerTrophySystemInstalled) return;
   window._brawlerTrophySystemInstalled = true;
 
-  const STORAGE_KEY = "shadowBrawl_brawlerTrophies_v3";
-  const STREAK_KEY = "shadowBrawl_winStreak_v1";
+  const BASE_STORAGE_KEY = "shadowBrawl_brawlerTrophies_v3";
+  const BASE_STREAK_KEY = "shadowBrawl_winStreak_v1";
 
+  let currentUid = null;
   let trophyMap = {};
   let winStreak = 0;
   let matchStatePhase = "idle";
   let activeMatchCharId = null;
   let serverSyncCompleted = false;
-  let loadedUid = null;
 
-  // 旧上部バーが残っていたら削除
   const oldTopBar = document.getElementById("alwaysVisibleTrophyBar");
   if (oldTopBar) oldTopBar.remove();
 
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) trophyMap = JSON.parse(saved) || {};
-    const savedStreak = localStorage.getItem(STREAK_KEY);
-    if (savedStreak !== null) winStreak = Math.max(0, parseInt(savedStreak, 10) || 0);
-  } catch (e) {}
+  function getScopedStorageKey(baseKey, uid) {
+    return uid ? `${baseKey}_${uid}` : `${baseKey}_guest`;
+  }
 
   function ensureAllRosterEntries() {
     if (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) {
@@ -9753,7 +9749,25 @@ function applyRemoteCoopPacket(data) {
       }
     }
   }
-  ensureAllRosterEntries();
+
+  function resetLocalMemoryState(uid) {
+    trophyMap = {};
+    winStreak = 0;
+    matchStatePhase = "idle";
+    activeMatchCharId = null;
+    serverSyncCompleted = false;
+
+    try {
+      const saved = localStorage.getItem(getScopedStorageKey(BASE_STORAGE_KEY, uid));
+      if (saved) trophyMap = JSON.parse(saved) || {};
+      const savedStreak = localStorage.getItem(getScopedStorageKey(BASE_STREAK_KEY, uid));
+      if (savedStreak !== null) winStreak = Math.max(0, parseInt(savedStreak, 10) || 0);
+    } catch (e) {}
+
+    ensureAllRosterEntries();
+  }
+
+  resetLocalMemoryState(null);
 
   function calcWinTrophyGain(newStreak) {
     if (newStreak <= 1) return 8;
@@ -9791,17 +9805,17 @@ function applyRemoteCoopPacket(data) {
 
   async function saveTrophiesAndStreak(forceServerWrite = false) {
     ensureAllRosterEntries();
+    const uid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : currentUid;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(trophyMap));
-      localStorage.setItem(STREAK_KEY, String(winStreak));
+      localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEY, uid), JSON.stringify(trophyMap));
+      localStorage.setItem(getScopedStorageKey(BASE_STREAK_KEY, uid), String(winStreak));
     } catch (e) {}
 
     if (!serverSyncCompleted && !forceServerWrite) return;
 
     try {
       if (typeof coopDb !== "undefined" && typeof coopAuth !== "undefined" && coopAuth.currentUser) {
-        const uid = coopAuth.currentUser.uid;
-        const userRef = coopDoc(coopDb, "users", uid);
+        const userRef = coopDoc(coopDb, "users", coopAuth.currentUser.uid);
         const payload = {
           brawlerTrophies: Object.assign({}, trophyMap),
           totalTrophies: getTotalTrophies(),
@@ -9817,38 +9831,65 @@ function applyRemoteCoopPacket(data) {
     } catch (e) {}
   }
 
-  async function restoreAccountProgressFromServer(user) {
-    if (!user || !user.uid) return;
-    if (loadedUid === user.uid && serverSyncCompleted) return;
+  // アカウント切り替え時に前のアカウントのデータを一切引き継がず、新アカウントのデータを復元する
+  async function switchAndLoadAccount(user) {
+    const nextUid = (user && user.uid) ? user.uid : null;
+    if (nextUid !== currentUid) {
+      currentUid = nextUid;
+      resetLocalMemoryState(nextUid);
+      if (typeof window._onAccountChangedForProfile === "function") {
+        window._onAccountChangedForProfile(nextUid);
+      }
+      if (typeof window._onAccountChangedForDarkAward === "function") {
+        window._onAccountChangedForDarkAward(nextUid);
+      }
+    }
+
+    if (!nextUid || serverSyncCompleted) return;
 
     try {
       if (typeof coopDb === "undefined" || typeof coopGetDoc !== "function") return;
-      const snap = await coopGetDoc(coopDoc(coopDb, "users", user.uid));
+      const snap = await coopGetDoc(coopDoc(coopDb, "users", nextUid));
+
+      // 通信中に別アカウントへ切り替わっていたら破棄
+      if (currentUid !== nextUid) return;
 
       if (snap.exists()) {
         const d = snap.data() || {};
         const serverMap = d.brawlerTrophies || {};
 
+        // サーバーのデータが存在する場合はサーバー値を正として採用（他アカウントの残骸混入防止）
+        trophyMap = {};
         for (const k of Object.keys(serverMap)) {
-          const sVal = Number(serverMap[k]) || 0;
-          const lVal = Number(trophyMap[k]) || 0;
-          trophyMap[k] = Math.max(sVal, lVal);
+          trophyMap[k] = Math.max(0, Number(serverMap[k]) || 0);
         }
         ensureAllRosterEntries();
 
-        if (typeof d.winStreak === "number" && d.winStreak >= 0) {
-          winStreak = d.winStreak;
-          try { localStorage.setItem(STREAK_KEY, String(winStreak)); } catch (e) {}
-        }
+        winStreak = (typeof d.winStreak === "number" && d.winStreak >= 0) ? d.winStreak : 0;
+        try {
+          localStorage.setItem(getScopedStorageKey(BASE_STORAGE_KEY, nextUid), JSON.stringify(trophyMap));
+          localStorage.setItem(getScopedStorageKey(BASE_STREAK_KEY, nextUid), String(winStreak));
+        } catch (e) {}
 
         if (typeof window._restoreEquippedTitleFromServer === "function") {
-          await window._restoreEquippedTitleFromServer(d, trophyMap);
+          await window._restoreEquippedTitleFromServer(d, trophyMap, nextUid);
         }
-      } else if (typeof window._restoreEquippedTitleFromServer === "function") {
-        await window._restoreEquippedTitleFromServer({}, trophyMap);
+        if (typeof window._restoreDarkAwardFromServer === "function") {
+          window._restoreDarkAwardFromServer(d, nextUid);
+        }
+      } else {
+        // 新規アカウントは完全に0からスタート
+        trophyMap = {};
+        ensureAllRosterEntries();
+        winStreak = 0;
+        if (typeof window._restoreEquippedTitleFromServer === "function") {
+          await window._restoreEquippedTitleFromServer({}, trophyMap, nextUid);
+        }
+        if (typeof window._restoreDarkAwardFromServer === "function") {
+          window._restoreDarkAwardFromServer({}, nextUid);
+        }
       }
 
-      loadedUid = user.uid;
       serverSyncCompleted = true;
       await saveTrophiesAndStreak(true);
     } catch (e) {
@@ -9857,15 +9898,12 @@ function applyRemoteCoopPacket(data) {
   }
 
   setInterval(() => {
-    if (typeof coopAuth !== "undefined" && coopAuth.currentUser) {
-      if (loadedUid !== coopAuth.currentUser.uid || !serverSyncCompleted) {
-        restoreAccountProgressFromServer(coopAuth.currentUser);
-      }
-    } else {
-      loadedUid = null;
-      serverSyncCompleted = false;
+    const authUser = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser : null;
+    const authUid = authUser ? authUser.uid : null;
+    if (authUid !== currentUid || (authUid && !serverSyncCompleted)) {
+      switchAndLoadAccount(authUser);
     }
-  }, 350);
+  }, 250);
 
   function getCurrentSelectedCharId() {
     if (typeof window._detectMyCurrentBrawler === "function") {
@@ -10015,7 +10053,6 @@ function applyRemoteCoopPacket(data) {
     }, 6500);
   }
 
-  // キャラ選択画面のカードに正確なトロフィー数を同期（誤った数値「9」などの混入を防止）
   function injectTrophiesIntoRosterCards() {
     if (typeof BRAWLER_ROSTER === "undefined" || !Array.isArray(BRAWLER_ROSTER)) return;
     ensureAllRosterEntries();
@@ -10026,7 +10063,6 @@ function applyRemoteCoopPacket(data) {
       if (el.offsetParent === null) continue;
 
       const attrId = (el.getAttribute("data-brawler") || el.getAttribute("data-char") || el.getAttribute("data-id") || "").toLowerCase();
-      // 既存のバッジを除いた純粋なテキストでキャラ名照合
       const clone = el.cloneNode(true);
       clone.querySelectorAll(".brawler-card-trophy-badge").forEach((n) => n.remove());
       const cleanText = (clone.textContent || "").trim();
@@ -10100,24 +10136,37 @@ function applyRemoteCoopPacket(data) {
 })();
 
 // ============================================================================
-// 9. プロフィール機能（右上に配置 ＋ フレンドプロフィール閲覧強化 ＋ 管理者特別称号）
+// 9. プロフィール機能（アカウントUID別完全分離 ＋ 右上配置 ＋ フレンド閲覧 ＋ 管理者称号）
 // ============================================================================
 (function installPlayerProfileSystem() {
   if (window._playerProfileSystemInstalled) return;
   window._playerProfileSystemInstalled = true;
 
-  const EQUIPPED_TITLE_KEY = "shadowBrawl_equippedTitleCharId_v2";
+  const BASE_EQUIPPED_KEY = "shadowBrawl_equippedTitleCharId_v2";
   const ADMIN_ACCOUNT_NAME = "管理者のテスト";
   const ADMIN_SPECIAL_ID = "__admin_code_ship_brawl__";
   const ADMIN_SPECIAL_TITLE = "Code. Ship. Brawl!";
 
+  let profileUid = null;
   let equippedTitleCharId = "";
 
-  try {
-    equippedTitleCharId = localStorage.getItem(EQUIPPED_TITLE_KEY) || "";
-  } catch (e) {
-    equippedTitleCharId = "";
+  function getTitleKey(uid) {
+    return uid ? `${BASE_EQUIPPED_KEY}_${uid}` : `${BASE_EQUIPPED_KEY}_guest`;
   }
+
+  window._onAccountChangedForProfile = function(nextUid) {
+    profileUid = nextUid;
+    equippedTitleCharId = "";
+    if (typeof playerStats !== "undefined" && playerStats) {
+      playerStats.catchphrase = "";
+    }
+    try {
+      equippedTitleCharId = localStorage.getItem(getTitleKey(nextUid)) || "";
+    } catch (e) {
+      equippedTitleCharId = "";
+    }
+    updateProfileButtonBadge();
+  };
 
   function ensureSpecialTitleStyles() {
     if (document.getElementById("adminSpecialTitleStyle")) return;
@@ -10242,28 +10291,24 @@ function applyRemoteCoopPacket(data) {
     return null;
   }
 
-  window._restoreEquippedTitleFromServer = async function(serverUserData, mergedTrophyDict) {
+  window._restoreEquippedTitleFromServer = async function(serverUserData, mergedTrophyDict, uid) {
+    profileUid = uid;
     const serverName = (serverUserData && (serverUserData.username || serverUserData.name)) || getCurrentMyName();
     const serverEquipped = (serverUserData && typeof serverUserData.equippedTitleCharId === "string")
       ? serverUserData.equippedTitleCharId
       : "";
 
-    let candidateId = serverEquipped || equippedTitleCharId;
+    let candidateId = serverEquipped;
     if (isAdminTestUser(serverName) && !candidateId) {
       candidateId = ADMIN_SPECIAL_ID;
     }
 
     const resolved = resolveActiveCatchphraseInfo(candidateId, mergedTrophyDict, serverName);
-    if (resolved) {
-      equippedTitleCharId = resolved.id;
-      try { localStorage.setItem(EQUIPPED_TITLE_KEY, equippedTitleCharId); } catch (e) {}
-    } else if (serverEquipped) {
-      equippedTitleCharId = "";
-      try { localStorage.setItem(EQUIPPED_TITLE_KEY, ""); } catch (e) {}
-    }
+    equippedTitleCharId = resolved ? resolved.id : "";
+    try { localStorage.setItem(getTitleKey(uid), equippedTitleCharId); } catch (e) {}
 
-    if (equippedTitleCharId && equippedTitleCharId !== serverEquipped) {
-      await equipCatchphraseByCharId(equippedTitleCharId, true);
+    if (typeof playerStats !== "undefined" && playerStats) {
+      playerStats.catchphrase = resolved ? resolved.title : "";
     }
     updateProfileButtonBadge();
   };
@@ -10277,9 +10322,10 @@ function applyRemoteCoopPacket(data) {
 
     equippedTitleCharId = resolved ? resolved.id : "";
     const validTitle = resolved ? resolved.title : "";
+    const uid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : profileUid;
 
     try {
-      localStorage.setItem(EQUIPPED_TITLE_KEY, equippedTitleCharId);
+      localStorage.setItem(getTitleKey(uid), equippedTitleCharId);
     } catch (e) {}
 
     if (typeof playerStats !== "undefined" && playerStats) {
@@ -10306,7 +10352,6 @@ function applyRemoteCoopPacket(data) {
     updateProfileButtonBadge();
   }
 
-  // 自分のプロフィールボタンを画面「右上」に設置
   function ensureProfileTriggerButton() {
     let btn = document.getElementById("openMyProfileBtn");
     if (!btn) {
@@ -10342,7 +10387,6 @@ function applyRemoteCoopPacket(data) {
       btn.onclick = () => window.openPlayerProfileModal(null);
       document.body.appendChild(btn);
     } else {
-      // 既に存在していた場合も確実に右上位置へ更新
       btn.style.left = "auto";
       btn.style.right = "14px";
       btn.style.top = "12px";
@@ -10367,7 +10411,7 @@ function applyRemoteCoopPacket(data) {
 
     if (isAdminTestUser(myName) && !equippedTitleCharId) {
       equippedTitleCharId = ADMIN_SPECIAL_ID;
-      try { localStorage.setItem(EQUIPPED_TITLE_KEY, ADMIN_SPECIAL_ID); } catch (e) {}
+      try { localStorage.setItem(getTitleKey(profileUid), ADMIN_SPECIAL_ID); } catch (e) {}
     }
 
     const activeInfo = resolveActiveCatchphraseInfo(equippedTitleCharId, myTrophies, myName);
@@ -10622,7 +10666,6 @@ function applyRemoteCoopPacket(data) {
       return;
     }
 
-    // フレンドのプロフィール表示
     if (headerTitle) headerTitle.textContent = "👤 フレンドプロフィール";
     if (nameEl) nameEl.textContent = fallbackName;
     if (uidEl) uidEl.textContent = `ID: ${targetUid}`;
@@ -10664,12 +10707,10 @@ function applyRemoteCoopPacket(data) {
     }
   };
 
-  // フレンド一覧モーダル内のあらゆるフレンド行に「👤 プロフ」ボタンを確実に注入
   function injectFriendProfileButtons() {
     const friendsModal = document.getElementById("friendsModal");
     if (!friendsModal || friendsModal.classList.contains("hidden")) return;
 
-    // 1. onclick属性を持つ招待・削除ボタンの隣に挿入
     const allBtns = friendsModal.querySelectorAll("button");
     for (const btn of allBtns) {
       if (btn.dataset.profileInjected || btn.classList.contains("friend-prof-open-btn")) continue;
@@ -10697,7 +10738,6 @@ function applyRemoteCoopPacket(data) {
       }
     }
 
-    // 2. data-uid / data-friend-uid 属性を持つ行要素にも注入
     const uidRows = friendsModal.querySelectorAll("[data-uid], [data-friend-uid]");
     for (const row of uidRows) {
       if (row.querySelector(".friend-prof-open-btn")) continue;
@@ -10725,13 +10765,13 @@ function applyRemoteCoopPacket(data) {
 })();
 
 // ============================================================================
-// 10. 新要素：ダークアワード（8段階レアリティ進化ドロップ ＋ 装備できるドット絵アイコン）
+// 10. 新要素：ダークアワード（アカウントUID別完全分離 ＋ 8段階進化 ＋ ドット絵アイコン）
 // ============================================================================
 (function installDarkAwardSystem() {
   if (window._darkAwardSystemInstalled) return;
   window._darkAwardSystemInstalled = true;
 
-  const AWARD_STATE_KEY = "shadowBrawl_darkAwardState_v1";
+  const BASE_AWARD_KEY = "shadowBrawl_darkAwardState_v1";
 
   const RARITIES = [
     { id: "common",    name: "コモン",       color: "#94a3b8", glow: "rgba(148,163,184,0.5)", starTop: "#1e293b", starBot: "#475569" },
@@ -10819,6 +10859,8 @@ function applyRemoteCoopPacket(data) {
     ]}
   ];
 
+  let awardUid = null;
+  let serverAwardLoaded = false;
   let state = {
     pendingAwards: 0,
     peakMilestones: {},
@@ -10826,9 +10868,22 @@ function applyRemoteCoopPacket(data) {
     equippedIconId: ""
   };
 
-  function loadAwardState() {
+  function getAwardKey(uid) {
+    return uid ? `${BASE_AWARD_KEY}_${uid}` : `${BASE_AWARD_KEY}_guest`;
+  }
+
+  function resetAndLoadAwardState(uid) {
+    awardUid = uid;
+    serverAwardLoaded = false;
+    state = {
+      pendingAwards: 0,
+      peakMilestones: {},
+      unlockedIconIds: [],
+      equippedIconId: ""
+    };
+
     try {
-      const raw = localStorage.getItem(AWARD_STATE_KEY);
+      const raw = localStorage.getItem(getAwardKey(uid));
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
@@ -10839,12 +10894,38 @@ function applyRemoteCoopPacket(data) {
         }
       }
     } catch (e) {}
+
+    updateDarkAwardFloatingButton();
+    syncPixelIconToProfileBadge();
   }
-  loadAwardState();
+
+  window._onAccountChangedForDarkAward = function(nextUid) {
+    resetAndLoadAwardState(nextUid);
+  };
+
+  window._restoreDarkAwardFromServer = function(serverData, uid) {
+    if (uid !== awardUid) resetAndLoadAwardState(uid);
+    const s = (serverData && serverData.darkAwardState) || {};
+    state = {
+      pendingAwards: Math.max(0, Number(s.pendingAwards) || 0),
+      peakMilestones: Object.assign({}, s.peakMilestones || {}),
+      unlockedIconIds: Array.isArray(s.unlockedIconIds) ? s.unlockedIconIds.slice() : [],
+      equippedIconId: typeof s.equippedIconId === "string" ? s.equippedIconId : (serverData.equippedPixelIconId || "")
+    };
+    serverAwardLoaded = true;
+    try {
+      localStorage.setItem(getAwardKey(uid), JSON.stringify(state));
+    } catch (e) {}
+    updateDarkAwardFloatingButton();
+    syncPixelIconToProfileBadge();
+  };
+
+  resetAndLoadAwardState(null);
 
   async function saveAwardState() {
+    const uid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : awardUid;
     try {
-      localStorage.setItem(AWARD_STATE_KEY, JSON.stringify(state));
+      localStorage.setItem(getAwardKey(uid), JSON.stringify(state));
     } catch (e) {}
 
     try {
@@ -10903,6 +10984,7 @@ function applyRemoteCoopPacket(data) {
   window.getEquippedPixelIconId = () => state.equippedIconId;
 
   function checkTrophyMilestonesForDarkAwards() {
+    if (awardUid && !serverAwardLoaded) return;
     if (typeof window.getAllBrawlerTrophies !== "function") return;
     const allTrophies = window.getAllBrawlerTrophies();
     let gainedTotal = 0;
@@ -10931,7 +11013,6 @@ function applyRemoteCoopPacket(data) {
     }
   }
 
-  // 右上のプロフィールボタンのすぐ下にダークアワード通知を配置
   function ensureDarkAwardFloatingButton() {
     let btn = document.getElementById("darkAwardTriggerBtn");
     if (!btn) {
