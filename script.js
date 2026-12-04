@@ -10143,7 +10143,7 @@ function applyRemoteCoopPacket(data) {
   window._playerProfileSystemInstalled = true;
 
   const BASE_EQUIPPED_KEY = "shadowBrawl_equippedTitleCharId_v2";
-  const ADMIN_ACCOUNT_NAME = "管理者のテスト";
+  const ADMIN_ACCOUNT_NAME = "あるぱか";
   const ADMIN_SPECIAL_ID = "__admin_code_ship_brawl__";
   const ADMIN_SPECIAL_TITLE = "Code. Ship. Brawl!";
 
