@@ -619,7 +619,7 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
                 playable: true,
                 isTest: true,
                 themeColor: "cyan",
-                tagline: "【テスト実装・今後正規実装予定】疾走加速と重斧の半人半馬戦士",
+                tagline: "疾走加速と重斧の半人半馬戦士",
                 attackName: "チャージアックス",
                 attackDesc: "長押し／ドラッグで最大5秒チャージ！最初は250だった火力がフルチャージで700まで上昇し、横幅（攻撃角度）も大きく広がる。弾数2・リロード極遅。",
                 ultName: "15m疾風突撃",
