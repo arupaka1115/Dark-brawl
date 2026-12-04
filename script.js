@@ -11888,7 +11888,7 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
-// 11. キャラ選択画面（レアリティなし ・ 3行横長グリッド ・ 画面いっぱい敷き詰め ・ 詳細ビュー）
+// 11. キャラ選択画面（角丸＆カード余白 ・ カテゴリー表示 ・ 左下左詰め名前＆トロ数 ・ 詳細ビュー）
 // ============================================================================
 (function installBrawlStarsRosterUI() {
   if (window._brawlStarsRosterInstalled) return;
@@ -12115,7 +12115,7 @@ function applyRemoteCoopPacket(data) {
         margin: 0;
         padding: 0;
       }
-      /* 3行が横に長く並び、画面全体を余白なく埋めるグリッド */
+      /* 3行が横に長く並び、適度な余白と角丸カードで並ぶグリッド */
       .bs-3row-grid-track {
         flex: 1;
         width: 100%;
@@ -12123,13 +12123,14 @@ function applyRemoteCoopPacket(data) {
         display: grid;
         grid-template-rows: repeat(3, 1fr);
         grid-auto-flow: column;
-        grid-auto-columns: minmax(210px, 28vw);
-        gap: 3px;
-        padding: 0;
+        grid-auto-columns: minmax(215px, 28vw);
+        gap: 10px;
+        padding: 10px 14px;
         margin: 0;
         overflow-x: auto;
         overflow-y: hidden;
-        background: #020617;
+        background: radial-gradient(circle at 50% 30%, #0f172a 0%, #020617 100%);
+        box-sizing: border-box;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: thin;
         scrollbar-color: #fbbf24 #090d16;
@@ -12142,31 +12143,33 @@ function applyRemoteCoopPacket(data) {
       }
       .bs-3row-grid-track::-webkit-scrollbar-thumb {
         background: linear-gradient(90deg, #f59e0b, #fde047);
+        border-radius: 999px;
       }
       .bs-3row-card {
         width: 100%;
         height: 100%;
+        border-radius: 18px;
         position: relative;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        justify-content: center;
+        justify-content: space-between;
         overflow: hidden;
         cursor: pointer;
-        border: 2px solid rgba(255, 255, 255, 0.14);
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
         box-sizing: border-box;
-        padding: 6px 8px;
+        padding: 10px 12px;
         transition: filter 0.14s ease, transform 0.14s ease;
       }
       .bs-3row-card:hover {
         filter: brightness(1.1);
       }
       .bs-3row-card:active {
-        transform: scale(0.98);
+        transform: scale(0.97);
       }
       .bs-3row-card.is-selected {
         border: 3.5px solid #fde047;
-        box-shadow: inset 0 0 26px rgba(250, 204, 21, 0.55);
+        box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 0 22px rgba(250, 204, 21, 0.35);
       }
     `;
     document.head.appendChild(style);
@@ -12252,7 +12255,7 @@ function applyRemoteCoopPacket(data) {
     const totalTrophies = typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0;
 
     overlay.innerHTML = `
-      <!-- コンパクト上部バー（余白ゼロで即3行グリッドへ接続） -->
+      <!-- コンパクト上部バー -->
       <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 14px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:10px;">
           <button id="bsRosterBackBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:6px 12px; border-radius:10px; cursor:pointer;">
@@ -12266,32 +12269,44 @@ function applyRemoteCoopPacket(data) {
         </div>
       </div>
 
-      <!-- 画面いっぱいに敷き詰める3行横長スクロールグリッド -->
+      <!-- 3行横長スクロールグリッド（カード間余白あり・角丸） -->
       <div id="bsRosterScrollTrack" class="bs-3row-grid-track">
         ${roster.map((b, idx) => {
           const theme = getThemeForBrawler(b, idx);
           const trophy = Number(allTrophies[b.id]) || 0;
           const isSel = String(b.id).toLowerCase() === String(selectedId).toLowerCase();
+          const categoryText = b.category || b.role || theme.roleLabel;
 
           return `
             <div class="bs-3row-card ${isSel ? "is-selected" : ""}" data-brawler-id="${b.id}" style="background:${theme.cardBg};">
               <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-              ${isSel ? `<span style="position:absolute; top:6px; right:6px; z-index:3; background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
+              <!-- 上段：選択中バッジ（右上に配置） -->
+              <div style="position:relative; z-index:2; display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
+                ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
+              </div>
 
-              <!-- キャラアイコン -->
-              <div style="position:relative; z-index:2; font-size:clamp(42px, 7.5vh, 66px); line-height:1; filter:drop-shadow(0 6px 10px rgba(0,0,0,0.65)); margin-bottom:6px;">
+              <!-- 中央：キャラアイコン -->
+              <div style="position:relative; z-index:2; flex:1; display:flex; align-items:center; justify-content:center; font-size:clamp(40px, 7vh, 62px); line-height:1; filter:drop-shadow(0 6px 10px rgba(0,0,0,0.65));">
                 ${theme.emblem}
               </div>
 
-              <!-- アイコンの下：名前 -->
-              <div style="position:relative; z-index:2; font-size:clamp(14px, 2.2vh, 18px); font-weight:900; color:#ffffff; text-shadow:0 2px 6px rgba(0,0,0,0.85); line-height:1.15; text-align:center; max-width:95%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${b.name}
-              </div>
+              <!-- 左下：左詰めで「カテゴリー」「名前」「トロ数」を設置 -->
+              <div style="position:relative; z-index:2; width:100%; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; text-align:left; gap:3px;">
+                <!-- カテゴリーバッジ -->
+                <span style="display:inline-block; background:rgba(2,6,23,0.72); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:clamp(9px, 1.4vh, 11px); font-weight:900; padding:1px 7px; border-radius:6px; line-height:1.25; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  ${categoryText}
+                </span>
 
-              <!-- 名前の下：トロ数 -->
-              <div style="position:relative; z-index:2; margin-top:4px; background:rgba(2,6,23,0.82); border:1.5px solid #f59e0b; color:#fbbf24; font-size:clamp(11px, 1.8vh, 14px); font-weight:900; padding:2px 10px; border-radius:999px; line-height:1.2;">
-                🏆 ${trophy}
+                <!-- 名前（左詰め） -->
+                <div style="font-size:clamp(14px, 2.2vh, 18px); font-weight:900; color:#ffffff; text-shadow:0 2px 6px rgba(0,0,0,0.9); line-height:1.15; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  ${b.name}
+                </div>
+
+                <!-- トロ数（左詰め） -->
+                <div style="display:inline-flex; align-items:center; gap:3px; background:rgba(2,6,23,0.85); border:1.5px solid #f59e0b; color:#fbbf24; font-size:clamp(11px, 1.7vh, 13px); font-weight:900; padding:1px 9px; border-radius:999px; line-height:1.2;">
+                  🏆 ${trophy}
+                </div>
               </div>
             </div>
           `;
@@ -12315,7 +12330,7 @@ function applyRemoteCoopPacket(data) {
   }
 
   // ==========================================================================
-  // キャラカードをタップしたときに開く「詳細ビュー」（レアリティ表記なし）
+  // キャラカードをタップしたときに開く「詳細ビュー」（カテゴリー表示・レアリティなし）
   // 体力・移動速度(5段階)・リロード速度(5段階)・通常攻撃(仕様+火力)・ウルト(仕様+火力)
   // ==========================================================================
   function openBrawlerDetailSheet(brawler) {
@@ -12324,6 +12339,7 @@ function applyRemoteCoopPacket(data) {
     const theme = getThemeForBrawler(brawler, idx);
     const trophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(brawler.id) : 0;
     const isSelected = String(getCurrentlySelectedId()).toLowerCase() === String(brawler.id).toLowerCase();
+    const categoryText = brawler.category || brawler.role || theme.roleLabel;
 
     let detailModal = document.getElementById("bsBrawlerDetailModal");
     if (!detailModal) {
@@ -12351,7 +12367,7 @@ function applyRemoteCoopPacket(data) {
     detailModal.style.display = "flex";
     detailModal.innerHTML = `
       <div style="width:100%; max-width:490px; max-height:92vh; overflow-y:auto; background:#090d16; border:2.5px solid ${theme.accent}; border-radius:24px; box-shadow:0 24px 60px rgba(0,0,0,0.88);">
-        <!-- キャラ専用カラーヘッダー（レアリティ表記なし） -->
+        <!-- キャラ専用カラーヘッダー（カテゴリー表示あり・レアリティ表記なし） -->
         <div style="position:relative; background:${theme.cardBg}; padding:18px 20px; border-bottom:2px solid ${theme.accent};">
           <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
@@ -12359,6 +12375,9 @@ function applyRemoteCoopPacket(data) {
             <div style="display:flex; align-items:center; gap:12px;">
               <div style="font-size:48px; line-height:1; filter:drop-shadow(0 4px 10px rgba(0,0,0,0.65));">${theme.emblem}</div>
               <div>
+                <span style="display:inline-block; background:rgba(2,6,23,0.78); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:10px; font-weight:900; padding:2px 9px; border-radius:999px; margin-bottom:4px;">
+                  ${categoryText}
+                </span>
                 <div style="font-size:26px; font-weight:900; color:#ffffff; text-shadow:0 3px 10px rgba(0,0,0,0.6); line-height:1.1;">
                   ${brawler.name}
                 </div>
