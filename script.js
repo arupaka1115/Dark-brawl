@@ -10149,6 +10149,7 @@ function applyRemoteCoopPacket(data) {
 
   let profileUid = null;
   let equippedTitleCharId = "";
+  let cachedServerAccountName = "";
 
   function getTitleKey(uid) {
     return uid ? `${BASE_EQUIPPED_KEY}_${uid}` : `${BASE_EQUIPPED_KEY}_guest`;
@@ -10157,6 +10158,7 @@ function applyRemoteCoopPacket(data) {
   window._onAccountChangedForProfile = function(nextUid) {
     profileUid = nextUid;
     equippedTitleCharId = "";
+    cachedServerAccountName = "";
     if (typeof playerStats !== "undefined" && playerStats) {
       playerStats.catchphrase = "";
     }
@@ -10212,6 +10214,7 @@ function applyRemoteCoopPacket(data) {
   }
 
   function getCurrentMyName() {
+    if (cachedServerAccountName) return cachedServerAccountName;
     if (typeof playerStats !== "undefined" && playerStats) {
       if (playerStats.username) return String(playerStats.username).trim();
       if (playerStats.name) return String(playerStats.name).trim();
@@ -10222,6 +10225,10 @@ function applyRemoteCoopPacket(data) {
     }
     if (typeof coopAuth !== "undefined" && coopAuth && coopAuth.currentUser) {
       if (coopAuth.currentUser.displayName) return String(coopAuth.currentUser.displayName).trim();
+      if (coopAuth.currentUser.email) {
+        const prefix = coopAuth.currentUser.email.split("@")[0];
+        if (prefix) return decodeURIComponent(prefix);
+      }
     }
     const homeEl = document.getElementById("homeScreen") || document.body;
     if (homeEl && homeEl.textContent && homeEl.textContent.includes(ADMIN_ACCOUNT_NAME)) {
@@ -10293,22 +10300,29 @@ function applyRemoteCoopPacket(data) {
 
   window._restoreEquippedTitleFromServer = async function(serverUserData, mergedTrophyDict, uid) {
     profileUid = uid;
-    const serverName = (serverUserData && (serverUserData.username || serverUserData.name)) || getCurrentMyName();
+    const serverName = (serverUserData && (serverUserData.username || serverUserData.name)) || "";
+    if (serverName) cachedServerAccountName = String(serverName).trim();
+
+    const effectiveName = cachedServerAccountName || getCurrentMyName();
     const serverEquipped = (serverUserData && typeof serverUserData.equippedTitleCharId === "string")
       ? serverUserData.equippedTitleCharId
       : "";
 
     let candidateId = serverEquipped;
-    if (isAdminTestUser(serverName) && !candidateId) {
+    if (isAdminTestUser(effectiveName) && !candidateId) {
       candidateId = ADMIN_SPECIAL_ID;
     }
 
-    const resolved = resolveActiveCatchphraseInfo(candidateId, mergedTrophyDict, serverName);
+    const resolved = resolveActiveCatchphraseInfo(candidateId, mergedTrophyDict, effectiveName);
     equippedTitleCharId = resolved ? resolved.id : "";
     try { localStorage.setItem(getTitleKey(uid), equippedTitleCharId); } catch (e) {}
 
     if (typeof playerStats !== "undefined" && playerStats) {
       playerStats.catchphrase = resolved ? resolved.title : "";
+    }
+
+    if (resolved && resolved.id !== serverEquipped) {
+      await equipCatchphraseByCharId(resolved.id, true);
     }
     updateProfileButtonBadge();
   };
@@ -10412,6 +10426,7 @@ function applyRemoteCoopPacket(data) {
     if (isAdminTestUser(myName) && !equippedTitleCharId) {
       equippedTitleCharId = ADMIN_SPECIAL_ID;
       try { localStorage.setItem(getTitleKey(profileUid), ADMIN_SPECIAL_ID); } catch (e) {}
+      equipCatchphraseByCharId(ADMIN_SPECIAL_ID, true);
     }
 
     const activeInfo = resolveActiveCatchphraseInfo(equippedTitleCharId, myTrophies, myName);
