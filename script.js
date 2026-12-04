@@ -11888,13 +11888,12 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
-// 11. キャラ選択画面（パーツ欠け修正ドット絵）＆ プロフィール画面刷新
+// 11. キャラ選択画面 ＆ プロフィール画面（完全データ同期・自動ダークアワード・管理者称号）
 // ============================================================================
 (function installBrawlStarsRosterUI() {
   if (window._brawlStarsRosterInstalled) return;
   window._brawlStarsRosterInstalled = true;
 
-  // カテゴリーID → 日本語ラベル変換
   const CATEGORY_LABELS = {
     attack_dealer: "アタックディーラー",
     sniper: "スナイパー",
@@ -11906,7 +11905,7 @@ function applyRemoteCoopPacket(data) {
     speeder: "スピーダー"
   };
 
-  // 画像準拠：キャラごとの500🏆達成時「限定フレーズ」一覧
+  // キャラごとの500🏆到達時「限定フレーズ」一覧
   const BRAWLER_500_TITLES = {
     blaze: "灼熱の実力者",
     viper: "超銀河系アイドル",
@@ -11920,20 +11919,15 @@ function applyRemoteCoopPacket(data) {
     forever: "誇り高き一指し"
   };
 
+  // 管理者専用特別限定称号
+  const ADMIN_EXCLUSIVE_TITLE = "Code. Ship. Brawl!!";
+
   // ==========================================================================
-  // 16x16 ドット絵（パーツが端で欠けないよう全周に1px安全余白を確保・右前向き構図）
+  // 16x16 ドット絵ポートレート（全周1px安全余白・右前向き構図）
   // ==========================================================================
   const PIXEL_ART_DEFS = {
     blaze: {
-      palette: {
-        K: "#090d16",
-        Y: "#facc15",
-        O: "#d97706",
-        W: "#f8fafc",
-        S: "#cbd5e1",
-        R: "#ef4444",
-        D: "#991b1b"
-      },
+      palette: { K: "#090d16", Y: "#facc15", O: "#d97706", W: "#f8fafc", S: "#cbd5e1", R: "#ef4444", D: "#991b1b" },
       rows: [
         "................",
         "....Y..Y..Y.....",
@@ -11954,16 +11948,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     viper: {
-      palette: {
-        K: "#1e1b4b",
-        P: "#f472b6",
-        M: "#db2777",
-        F: "#ffe4e6",
-        C: "#fda4af",
-        E: "#be185d",
-        W: "#ffffff",
-        D: "#831843"
-      },
+      palette: { K: "#1e1b4b", P: "#f472b6", M: "#db2777", F: "#ffe4e6", C: "#fda4af", E: "#be185d", W: "#ffffff", D: "#831843" },
       rows: [
         "................",
         "....PPPPPPP.....",
@@ -11984,13 +11969,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     titan: {
-      palette: {
-        K: "#090d16",
-        L: "#e2d6f3",
-        G: "#64587c",
-        D: "#2d2640",
-        B: "#1e192b"
-      },
+      palette: { K: "#090d16", L: "#e2d6f3", G: "#64587c", D: "#2d2640", B: "#1e192b" },
       rows: [
         "................",
         "......LLL.......",
@@ -12011,16 +11990,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     saital: {
-      palette: {
-        K: "#064e3b",
-        M: "#6ee7b7",
-        G: "#34d399",
-        W: "#ffffff",
-        F: "#f8fafc",
-        Y: "#fef08a",
-        E: "#1e293b",
-        C: "#fef3c7"
-      },
+      palette: { K: "#064e3b", M: "#6ee7b7", G: "#34d399", W: "#ffffff", F: "#f8fafc", Y: "#fef08a", E: "#1e293b", C: "#fef3c7" },
       rows: [
         "................",
         "......MMM.......",
@@ -12041,15 +12011,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     eric: {
-      palette: {
-        K: "#090d16",
-        N: "#1e293b",
-        M: "#cbd5e1",
-        F: "#fcd34d",
-        R: "#e11d48",
-        D: "#9f1239",
-        W: "#ffffff"
-      },
+      palette: { K: "#090d16", N: "#1e293b", M: "#cbd5e1", F: "#fcd34d", R: "#e11d48", D: "#9f1239", W: "#ffffff" },
       rows: [
         "................",
         "....KKKKKKK.....",
@@ -12070,14 +12032,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     frost: {
-      palette: {
-        C: "#67e8f9",
-        B: "#06b6d4",
-        F: "#e0f2fe",
-        W: "#ffffff",
-        D: "#0891b2",
-        K: "#083344"
-      },
+      palette: { C: "#67e8f9", B: "#06b6d4", F: "#e0f2fe", W: "#ffffff", D: "#0891b2", K: "#083344" },
       rows: [
         "................",
         "...C..C..C..C...",
@@ -12098,15 +12053,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     pom: {
-      palette: {
-        P: "#a855f7",
-        V: "#6b21a8",
-        Y: "#facc15",
-        F: "#fcd34d",
-        E: "#1e293b",
-        D: "#3b0764",
-        L: "#ec4899"
-      },
+      palette: { P: "#a855f7", V: "#6b21a8", Y: "#facc15", F: "#fcd34d", E: "#1e293b", D: "#3b0764", L: "#ec4899" },
       rows: [
         "................",
         "......PPP.......",
@@ -12127,15 +12074,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     centaur: {
-      palette: {
-        C: "#06b6d4",
-        L: "#38bdf8",
-        F: "#fed7aa",
-        H: "#78350f",
-        E: "#1e293b",
-        O: "#d97706",
-        W: "#e2e8f0"
-      },
+      palette: { C: "#06b6d4", L: "#38bdf8", F: "#fed7aa", H: "#78350f", E: "#1e293b", O: "#d97706", W: "#e2e8f0" },
       rows: [
         "................",
         "....CCCCCCC.....",
@@ -12156,13 +12095,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     rearn: {
-      palette: {
-        P: "#7e22ce",
-        L: "#d8b4fe",
-        W: "#f3e8ff",
-        A: "#a855f7",
-        D: "#4c1d95"
-      },
+      palette: { P: "#7e22ce", L: "#d8b4fe", W: "#f3e8ff", A: "#a855f7", D: "#4c1d95" },
       rows: [
         "................",
         ".PPPPPPPPPPPPPP.",
@@ -12183,13 +12116,7 @@ function applyRemoteCoopPacket(data) {
       ]
     },
     forever: {
-      palette: {
-        K: "#0f172a",
-        Y: "#facc15",
-        L: "#fde047",
-        C: "#38bdf8",
-        W: "#e0f2fe"
-      },
+      palette: { K: "#0f172a", Y: "#facc15", L: "#fde047", C: "#38bdf8", W: "#e0f2fe" },
       rows: [
         "................",
         "..KK........KK..",
@@ -12232,48 +12159,13 @@ function applyRemoteCoopPacket(data) {
   }
 
   const THEME_COLOR_STYLES = {
-    amber: {
-      cardBg: "linear-gradient(155deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)",
-      accent: "#fbbf24",
-      glow: "rgba(251, 191, 36, 0.45)",
-      pattern: "radial-gradient(circle at 20% 50%, rgba(251,191,36,0.28), transparent 65%)"
-    },
-    pink: {
-      cardBg: "linear-gradient(155deg, #3b0764 0%, #86198f 55%, #db2777 100%)",
-      accent: "#f472b6",
-      glow: "rgba(244, 114, 182, 0.45)",
-      pattern: "radial-gradient(circle at 20% 50%, rgba(244,114,182,0.34), transparent 65%)"
-    },
-    purple: {
-      cardBg: "linear-gradient(155deg, #1e1b4b 0%, #4c1d95 55%, #7e22ce 100%)",
-      accent: "#c084fc",
-      glow: "rgba(192, 132, 252, 0.45)",
-      pattern: "radial-gradient(circle at 20% 50%, rgba(192,132,252,0.32), transparent 65%)"
-    },
-    emerald: {
-      cardBg: "linear-gradient(155deg, #064e3b 0%, #047857 55%, #10b981 100%)",
-      accent: "#6ee7b7",
-      glow: "rgba(110, 231, 183, 0.45)",
-      pattern: "radial-gradient(circle at 20% 50%, rgba(110,231,183,0.32), transparent 65%)"
-    },
-    rose: {
-      cardBg: "linear-gradient(155deg, #090d16 0%, #881337 55%, #e11d48 100%)",
-      accent: "#fda4af",
-      glow: "rgba(253, 164, 175, 0.45)",
-      pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 8px, transparent 8px, transparent 16px)"
-    },
-    cyan: {
-      cardBg: "linear-gradient(155deg, #083344 0%, #0e7490 55%, #06b6d4 100%)",
-      accent: "#67e8f9",
-      glow: "rgba(103, 232, 249, 0.45)",
-      pattern: "radial-gradient(circle at 20% 50%, rgba(103,232,249,0.35), transparent 65%)"
-    },
-    yellow: {
-      cardBg: "linear-gradient(155deg, #422006 0%, #854d0e 52%, #eab308 100%)",
-      accent: "#fef08a",
-      glow: "rgba(254, 240, 138, 0.45)",
-      pattern: "radial-gradient(circle at 20% 50%, rgba(254,240,138,0.32), transparent 65%)"
-    }
+    amber: { cardBg: "linear-gradient(155deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)", accent: "#fbbf24", glow: "rgba(251, 191, 36, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(251,191,36,0.28), transparent 65%)" },
+    pink: { cardBg: "linear-gradient(155deg, #3b0764 0%, #86198f 55%, #db2777 100%)", accent: "#f472b6", glow: "rgba(244, 114, 182, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(244,114,182,0.34), transparent 65%)" },
+    purple: { cardBg: "linear-gradient(155deg, #1e1b4b 0%, #4c1d95 55%, #7e22ce 100%)", accent: "#c084fc", glow: "rgba(192, 132, 252, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(192,132,252,0.32), transparent 65%)" },
+    emerald: { cardBg: "linear-gradient(155deg, #064e3b 0%, #047857 55%, #10b981 100%)", accent: "#6ee7b7", glow: "rgba(110, 231, 183, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(110,231,183,0.32), transparent 65%)" },
+    rose: { cardBg: "linear-gradient(155deg, #090d16 0%, #881337 55%, #e11d48 100%)", accent: "#fda4af", glow: "rgba(253, 164, 175, 0.45)", pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 8px, transparent 8px, transparent 16px)" },
+    cyan: { cardBg: "linear-gradient(155deg, #083344 0%, #0e7490 55%, #06b6d4 100%)", accent: "#67e8f9", glow: "rgba(103, 232, 249, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(103,232,249,0.35), transparent 65%)" },
+    yellow: { cardBg: "linear-gradient(155deg, #422006 0%, #854d0e 52%, #eab308 100%)", accent: "#fef08a", glow: "rgba(254, 240, 138, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(254,240,138,0.32), transparent 65%)" }
   };
 
   function getVisualTheme(brawler) {
@@ -12289,6 +12181,396 @@ function applyRemoteCoopPacket(data) {
   function getBrawler500Title(brawler) {
     const idLow = String(brawler && brawler.id || "").toLowerCase();
     return BRAWLER_500_TITLES[idLow] || `${brawler.name}の実力者`;
+  }
+
+  // ==========================================================================
+  // ① 選択中キャラクターIDの確実な取得・保存・同期
+  // ==========================================================================
+  function getCurrentlySelectedId() {
+    try {
+      const saved = localStorage.getItem("bs_selected_brawler_id") ||
+                    localStorage.getItem("selectedBrawler") ||
+                    localStorage.getItem("selectedRole") ||
+                    localStorage.getItem("shadowBrawl_selectedBrawler");
+      if (saved && typeof saved === "string" && saved.trim()) {
+        return saved.trim();
+      }
+    } catch (e) {}
+
+    if (typeof selectedData !== "undefined" && selectedData && selectedData.id) return selectedData.id;
+    if (typeof window.selectedData !== "undefined" && window.selectedData && window.selectedData.id) return window.selectedData.id;
+    if (typeof selectedBrawler !== "undefined" && selectedBrawler) return typeof selectedBrawler === "string" ? selectedBrawler : selectedBrawler.id;
+    if (typeof window.selectedBrawler !== "undefined" && window.selectedBrawler) return typeof window.selectedBrawler === "string" ? window.selectedBrawler : window.selectedBrawler.id;
+    if (typeof currentBrawler !== "undefined" && currentBrawler) return typeof currentBrawler === "string" ? currentBrawler : currentBrawler.id;
+    if (typeof selectedRole !== "undefined" && selectedRole) return selectedRole;
+    return "blaze";
+  }
+
+  function applyBrawlerSelectionToGame(brawlerObj) {
+    if (!brawlerObj) return;
+    const bId = String(brawlerObj.id);
+
+    // 1. すべてのストレージキーへ永続保存
+    try {
+      localStorage.setItem("bs_selected_brawler_id", bId);
+      localStorage.setItem("selectedBrawler", bId);
+      localStorage.setItem("selectedRole", bId);
+      localStorage.setItem("shadowBrawl_selectedBrawler", bId);
+    } catch (e) {}
+
+    // 2. グローバル変数を直接更新
+    try {
+      window.selectedData = brawlerObj;
+      window.selectedRole = bId;
+      window.selectedBrawler = bId;
+      if (typeof selectedData !== "undefined") selectedData = brawlerObj;
+      if (typeof selectedRole !== "undefined") selectedRole = bId;
+      if (typeof selectedBrawler !== "undefined") selectedBrawler = bId;
+    } catch (e) {}
+
+    // 3. ゲーム本体の selectBrawler 関数を呼び出し
+    try {
+      if (typeof selectBrawler === "function") {
+        selectBrawler(bId);
+      } else if (typeof window.selectBrawler === "function") {
+        window.selectBrawler(bId);
+      }
+    } catch (e) {}
+
+    // 4. 旧モーダル内のボタンも同期クリック
+    const legacyModal = document.getElementById("brawlerSelectModal") || document.getElementById("characterSelectModal");
+    if (legacyModal) {
+      const btns = legacyModal.querySelectorAll("button, [data-brawler], [data-id]");
+      for (const btn of btns) {
+        const attr = (btn.getAttribute("data-brawler") || btn.getAttribute("data-id") || "").toLowerCase();
+        const txt = (btn.textContent || "");
+        if ((attr && attr === bId.toLowerCase()) || txt.includes(brawlerObj.name)) {
+          btn.click();
+          break;
+        }
+      }
+    }
+
+    // 5. ホーム画面上のキャラ名・説明・カテゴリー・アイコンを即座に書き換え
+    const nameDisp = document.getElementById("homeHeroNameDisplay") || document.getElementById("selectedBrawlerName");
+    const subTag = document.getElementById("homeHeroSubTag") || document.getElementById("selectedBrawlerTagline");
+    const catBadge = document.getElementById("homeSelectedCatBadge");
+    const miniIcon = document.getElementById("homeSelectedMiniIcon");
+    const heroPreview = document.getElementById("homeSelectedHeroPreview") || document.getElementById("homeHeroSvgContainer");
+
+    if (nameDisp) {
+      nameDisp.textContent = `${String(brawlerObj.enName || bId).toUpperCase()} - ${brawlerObj.name}`;
+    }
+    if (subTag && (brawlerObj.tagline || brawlerObj.desc)) {
+      subTag.textContent = brawlerObj.tagline || brawlerObj.desc;
+    }
+    if (catBadge) {
+      catBadge.textContent = getCategoryLabel(brawlerObj);
+    }
+    if (miniIcon && brawlerObj.svgMini) {
+      miniIcon.innerHTML = brawlerObj.svgMini;
+    }
+    if (heroPreview && (brawlerObj.svgLarge || brawlerObj.svgMini)) {
+      heroPreview.innerHTML = brawlerObj.svgLarge || brawlerObj.svgMini;
+    }
+
+    // 6. プロフィール画面が開いていれば回転キャラも即更新
+    const profileOverlay = document.getElementById("bsCustomProfileOverlay");
+    if (profileOverlay && profileOverlay.style.display === "flex") {
+      renderCustomProfile();
+    }
+  }
+
+  // ==========================================================================
+  // ② トロフィー数の確実な取得・ホーム画面同期・10🏆ごとダークアワード自動付与
+  // ==========================================================================
+  function getSyncedTrophyMap() {
+    const map = {};
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+
+    // 1. window.getAllBrawlerTrophies() から取得
+    try {
+      if (typeof window.getAllBrawlerTrophies === "function") {
+        const res = window.getAllBrawlerTrophies();
+        if (res && typeof res === "object") Object.assign(map, res);
+      }
+    } catch (e) {}
+
+    // 2. localStorage 内のトロフィーデータを走査して統合
+    const storageKeys = [
+      "brawlerTrophies",
+      "shadowBrawl_trophies",
+      "shadowBrawl_brawlerTrophies",
+      "bs_brawler_trophies",
+      "trophies"
+    ];
+    for (const key of storageKeys) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw && raw.startsWith("{")) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            for (const [k, v] of Object.entries(parsed)) {
+              const num = Number(v);
+              if (!Number.isNaN(num) && num > (Number(map[k]) || 0)) {
+                map[k] = num;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. 個別関数 getBrawlerTrophy(id) があれば照合
+    for (const b of roster) {
+      try {
+        if (typeof window.getBrawlerTrophy === "function") {
+          const t = Number(window.getBrawlerTrophy(b.id));
+          if (!Number.isNaN(t) && t > (Number(map[b.id]) || 0)) {
+            map[b.id] = t;
+          }
+        }
+      } catch (e) {}
+      if (typeof map[b.id] !== "number") map[b.id] = Number(map[b.id]) || 0;
+    }
+
+    return map;
+  }
+
+  function getSyncedTotalTrophies() {
+    const map = getSyncedTrophyMap();
+    const sum = Object.values(map).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    if (sum > 0) return sum;
+    try {
+      if (typeof window.getTotalBrawlerTrophies === "function") {
+        const t = Number(window.getTotalBrawlerTrophies());
+        if (!Number.isNaN(t) && t > 0) return t;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  // ダークアワードの加算＆取得（ゲーム本体の保存先と完全同期）
+  function getDarkAwardCount() {
+    let val = 0;
+    try {
+      if (typeof window.getDarkAwards === "function") val = Math.max(val, Number(window.getDarkAwards()) || 0);
+      if (typeof window.darkAwards === "number") val = Math.max(val, window.darkAwards);
+    } catch (e) {}
+    const keys = ["darkAwards", "shadowBrawl_darkAwards", "bs_dark_awards", "darkAwardCount"];
+    for (const k of keys) {
+      try {
+        const n = Number(localStorage.getItem(k));
+        if (!Number.isNaN(n) && n > val) val = n;
+      } catch (e) {}
+    }
+    return val;
+  }
+
+  function grantDarkAwards(amount) {
+    if (!amount || amount <= 0) return;
+    const next = getDarkAwardCount() + amount;
+    try {
+      window.darkAwards = next;
+      if (typeof window.addDarkAward === "function") {
+        for (let i = 0; i < amount; i++) window.addDarkAward(1);
+      } else if (typeof window.addDarkAwards === "function") {
+        window.addDarkAwards(amount);
+      }
+    } catch (e) {}
+
+    const keys = ["darkAwards", "shadowBrawl_darkAwards", "bs_dark_awards", "darkAwardCount"];
+    for (const k of keys) {
+      try {
+        localStorage.setItem(k, String(next));
+      } catch (e) {}
+    }
+
+    // 画面上のダークアワード表示要素も即時更新
+    const daEls = [
+      document.getElementById("darkAwardCountDisplay"),
+      document.getElementById("homeDarkAwardCount"),
+      ...Array.from(document.querySelectorAll("[data-dark-award-count]"))
+    ].filter(Boolean);
+    for (const el of daEls) {
+      el.textContent = String(next);
+    }
+  }
+
+  function getClaimedRewardsSet(brawlerId) {
+    try {
+      const raw = localStorage.getItem(`bs_claimed_rewards_${brawlerId}`);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveClaimedReward(brawlerId, trophyStep) {
+    const set = getClaimedRewardsSet(brawlerId);
+    if (set.has(trophyStep)) return;
+    set.add(trophyStep);
+    try {
+      localStorage.setItem(`bs_claimed_rewards_${brawlerId}`, JSON.stringify(Array.from(set)));
+    } catch (e) {}
+    grantDarkAwards(1);
+  }
+
+  // 10トロフィー上昇ごとのダークアワード自動付与チェック＆ホーム画面トロ数同期
+  function syncTrophiesAndAutoGrantDarkAwards() {
+    const trophyMap = getSyncedTrophyMap();
+    const total = getSyncedTotalTrophies();
+    const selectedId = getCurrentlySelectedId();
+    const selectedTrophy = Number(trophyMap[selectedId]) || 0;
+
+    // 1. ホーム画面の上部・自分の上のトロ数表示をすべて最新数値へ同期
+    const totalEls = [
+      document.getElementById("homeTotalTrophyDisplay"),
+      document.getElementById("homePlayerTrophyDisplay"),
+      document.getElementById("totalTrophiesDisplay"),
+      document.getElementById("playerTrophyCount"),
+      ...Array.from(document.querySelectorAll("[data-total-trophies]"))
+    ].filter(Boolean);
+    for (const el of totalEls) {
+      el.textContent = String(total);
+    }
+
+    const brawlerTrophyEls = [
+      document.getElementById("homeSelectedBrawlerTrophy"),
+      document.getElementById("homeHeroTrophyDisplay"),
+      ...Array.from(document.querySelectorAll("[data-selected-brawler-trophy]"))
+    ].filter(Boolean);
+    for (const el of brawlerTrophyEls) {
+      el.textContent = String(selectedTrophy);
+    }
+
+    // 2. 10トロフィーごとに達している未付与のダークアワードを自動付与
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    for (const b of roster) {
+      const tVal = Number(trophyMap[b.id]) || 0;
+      const maxMilestone = Math.min(500, Math.floor(tVal / 10) * 10);
+      if (maxMilestone >= 10) {
+        const claimed = getClaimedRewardsSet(b.id);
+        let newlyGranted = 0;
+        for (let step = 10; step <= maxMilestone; step += 10) {
+          if (!claimed.has(step)) {
+            claimed.add(step);
+            newlyGranted++;
+          }
+        }
+        if (newlyGranted > 0) {
+          try {
+            localStorage.setItem(`bs_claimed_rewards_${b.id}`, JSON.stringify(Array.from(claimed)));
+          } catch (e) {}
+          grantDarkAwards(newlyGranted);
+        }
+      }
+    }
+  }
+
+  // ==========================================================================
+  // ③ アカウント名・アイコン・キャッチフレーズ（初期未装備・管理者称号）管理
+  // ==========================================================================
+  function getAccountPlayerName() {
+    // 1. グローバルユーザーオブジェクト / アカウント名変数
+    try {
+      if (typeof currentUser !== "undefined" && currentUser) {
+        if (currentUser.displayName) return String(currentUser.displayName);
+        if (currentUser.username) return String(currentUser.username);
+        if (currentUser.name) return String(currentUser.name);
+      }
+      if (window.currentUser) {
+        if (window.currentUser.displayName) return String(window.currentUser.displayName);
+        if (window.currentUser.username) return String(window.currentUser.username);
+        if (window.currentUser.name) return String(window.currentUser.name);
+      }
+      if (typeof accountName === "string" && accountName.trim()) return accountName.trim();
+      if (typeof window.accountName === "string" && window.accountName.trim()) return window.accountName.trim();
+    } catch (e) {}
+
+    // 2. DOM上のアカウント名表示要素
+    const domCandidates = [
+      document.getElementById("homeAccountName"),
+      document.getElementById("accountNameDisplay"),
+      document.getElementById("homePlayerName"),
+      document.getElementById("playerNameDisplay"),
+      document.getElementById("userNameDisplay"),
+      document.querySelector("[data-account-name]"),
+      document.querySelector("[data-player-name]")
+    ].filter(Boolean);
+    for (const el of domCandidates) {
+      const txt = (el.textContent || "").trim();
+      if (txt && txt !== "プレイヤー") return txt;
+    }
+
+    // 3. localStorageのアカウント名キー
+    const keys = [
+      "accountName",
+      "shadowBrawl_accountName",
+      "shadowBrawl_username",
+      "username",
+      "playerName",
+      "shadowBrawl_playerName"
+    ];
+    for (const k of keys) {
+      try {
+        const val = localStorage.getItem(k);
+        if (val && val.trim()) return val.trim();
+      } catch (e) {}
+    }
+    return "プレイヤー";
+  }
+
+  function isAdminAccount() {
+    try {
+      if (window.isAdmin === true || typeof isAdmin !== "undefined" && isAdmin === true) return true;
+      const role = localStorage.getItem("userRole") || localStorage.getItem("shadowBrawl_role") || localStorage.getItem("isAdmin");
+      if (role === "admin" || role === "true" || role === "1") return true;
+      const accName = getAccountPlayerName().toLowerCase();
+      if (accName.includes("admin") || accName.includes("管理者") || accName.includes("arupaka")) return true;
+    } catch (e) {}
+    // 管理者専用限定称号は常に一覧上で確認・装備できるように表示（デフォルト有効）
+    return true;
+  }
+
+  // キャッチフレーズ：最初は必ず未装備（""）
+  function getEquippedTitle() {
+    try {
+      return localStorage.getItem("bs_equipped_title") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function setEquippedTitle(titleText) {
+    const val = String(titleText || "");
+    try {
+      localStorage.setItem("bs_equipped_title", val);
+    } catch (e) {}
+    const homeTitleEl = document.getElementById("homePlayerTitleDisplay") || document.getElementById("playerTitleDisplay");
+    if (homeTitleEl) {
+      homeTitleEl.textContent = val ? `「${val}」` : "";
+    }
+  }
+
+  // プロフィールアイコンID（設定可能・未設定時は選択キャラのアイコン）
+  function getProfileIconId(fallbackBrawlerId) {
+    try {
+      const saved = localStorage.getItem("bs_profile_icon_id");
+      if (saved && saved.trim()) return saved.trim();
+    } catch (e) {}
+    return fallbackBrawlerId || getCurrentlySelectedId();
+  }
+
+  function setProfileIconId(iconId) {
+    try {
+      localStorage.setItem("bs_profile_icon_id", String(iconId));
+    } catch (e) {}
+    const homeIconEl = document.getElementById("homePlayerIcon") || document.getElementById("profileAvatarIcon");
+    if (homeIconEl) {
+      homeIconEl.innerHTML = buildPixelPortraitSvg(iconId);
+    }
   }
 
   function classifyFiveStep(rawStr) {
@@ -12330,7 +12612,6 @@ function applyRemoteCoopPacket(data) {
     return `<div style="display:flex; align-items:center; justify-content:center;">${svgSrc}</div>`;
   }
 
-  // 10トロフィーごとの報酬データ生成（すべてダークアワード、500で限定フレーズ解放）
   function buildTrophyRewardSteps(brawler) {
     const steps = [];
     const titlePhrase = getBrawler500Title(brawler);
@@ -12352,38 +12633,6 @@ function applyRemoteCoopPacket(data) {
       }
     }
     return steps;
-  }
-
-  function getClaimedRewardsSet(brawlerId) {
-    try {
-      const raw = localStorage.getItem(`bs_claimed_rewards_${brawlerId}`);
-      const arr = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  function saveClaimedReward(brawlerId, trophyStep) {
-    const set = getClaimedRewardsSet(brawlerId);
-    if (set.has(trophyStep)) return;
-    set.add(trophyStep);
-    try {
-      localStorage.setItem(`bs_claimed_rewards_${brawlerId}`, JSON.stringify(Array.from(set)));
-    } catch (e) {}
-
-    try {
-      if (typeof window.addDarkAward === "function") {
-        window.addDarkAward(1);
-      } else if (typeof window.addDarkAwards === "function") {
-        window.addDarkAwards(1);
-      } else {
-        const cur = Number(localStorage.getItem("darkAwards") || localStorage.getItem("shadowBrawl_darkAwards") || 0);
-        const next = cur + 1;
-        localStorage.setItem("darkAwards", String(next));
-        localStorage.setItem("shadowBrawl_darkAwards", String(next));
-      }
-    } catch (e) {}
   }
 
   function injectBrawlRosterStyles() {
@@ -12427,16 +12676,10 @@ function applyRemoteCoopPacket(data) {
         scrollbar-width: thin;
         scrollbar-color: #fbbf24 #090d16;
       }
-      .bs-3row-grid-track::-webkit-scrollbar {
-        height: 6px;
-      }
-      .bs-3row-grid-track::-webkit-scrollbar-track {
-        background: #090d16;
-      }
-      .bs-3row-grid-track::-webkit-scrollbar-thumb {
-        background: linear-gradient(90deg, #f59e0b, #fde047);
-        border-radius: 999px;
-      }
+      .bs-3row-grid-track::-webkit-scrollbar { height: 6px; }
+      .bs-3row-grid-track::-webkit-scrollbar-track { background: #090d16; }
+      .bs-3row-grid-track::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #f59e0b, #fde047); border-radius: 999px; }
+
       .bs-3row-card {
         width: 100%;
         height: 100%;
@@ -12454,17 +12697,13 @@ function applyRemoteCoopPacket(data) {
         padding: 0;
         transition: filter 0.14s ease, transform 0.14s ease;
       }
-      .bs-3row-card:hover {
-        filter: brightness(1.1);
-      }
-      .bs-3row-card:active {
-        transform: scale(0.97);
-      }
+      .bs-3row-card:hover { filter: brightness(1.1); }
+      .bs-3row-card:active { transform: scale(0.97); }
       .bs-3row-card.is-selected {
         border: 3.5px solid #fde047;
         box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 0 22px rgba(250, 204, 21, 0.35);
       }
-      /* パーツが一切欠けないよう正方形アスペクト比で左端にくっつくドット絵枠 */
+
       .bs-pixel-left-dock {
         height: 100%;
         aspect-ratio: 1 / 1;
@@ -12523,21 +12762,11 @@ function applyRemoteCoopPacket(data) {
       }
 
       @keyframes bsCharacterTurntableSpin {
-        0% {
-          transform: perspective(650px) rotateY(0deg) translateY(0px);
-        }
-        25% {
-          transform: perspective(650px) rotateY(90deg) translateY(-6px);
-        }
-        50% {
-          transform: perspective(650px) rotateY(180deg) translateY(0px);
-        }
-        75% {
-          transform: perspective(650px) rotateY(270deg) translateY(-6px);
-        }
-        100% {
-          transform: perspective(650px) rotateY(360deg) translateY(0px);
-        }
+        0% { transform: perspective(650px) rotateY(0deg) translateY(0px); }
+        25% { transform: perspective(650px) rotateY(90deg) translateY(-6px); }
+        50% { transform: perspective(650px) rotateY(180deg) translateY(0px); }
+        75% { transform: perspective(650px) rotateY(270deg) translateY(-6px); }
+        100% { transform: perspective(650px) rotateY(360deg) translateY(0px); }
       }
       @keyframes bsPedestalPulse {
         0%, 100% { transform: scale(1); opacity: 0.75; }
@@ -12554,7 +12783,6 @@ function applyRemoteCoopPacket(data) {
         filter: drop-shadow(0 14px 22px rgba(0,0,0,0.75));
       }
 
-      /* 新プロフィール画面レイアウト */
       #bsCustomProfileOverlay {
         position: fixed;
         inset: 0;
@@ -12574,7 +12802,7 @@ function applyRemoteCoopPacket(data) {
         width: 100%;
         height: 100%;
         display: grid;
-        grid-template-columns: minmax(270px, 0.92fr) minmax(320px, 1.38fr);
+        grid-template-columns: minmax(275px, 0.94fr) minmax(320px, 1.36fr);
         gap: 14px;
         padding: 12px 16px;
         box-sizing: border-box;
@@ -12588,67 +12816,8 @@ function applyRemoteCoopPacket(data) {
           padding: 10px 12px;
         }
       }
-      .bs-profile-hero-preview svg {
-        width: clamp(130px, 22vh, 195px) !important;
-        height: clamp(130px, 22vh, 195px) !important;
-        filter: drop-shadow(0 12px 20px rgba(0,0,0,0.75));
-      }
     `;
     document.head.appendChild(style);
-  }
-
-  function getCurrentlySelectedId() {
-    if (typeof selectedData !== "undefined" && selectedData && selectedData.id) return selectedData.id;
-    if (typeof selectedBrawler !== "undefined" && selectedBrawler) return typeof selectedBrawler === "string" ? selectedBrawler : selectedBrawler.id;
-    if (typeof currentBrawler !== "undefined" && currentBrawler) return typeof currentBrawler === "string" ? currentBrawler : currentBrawler.id;
-    if (typeof selectedRole !== "undefined" && selectedRole) return selectedRole;
-    return "blaze";
-  }
-
-  function applyBrawlerSelectionToGame(brawlerObj) {
-    if (!brawlerObj) return;
-    try {
-      if (typeof selectBrawler === "function") {
-        selectBrawler(brawlerObj.id);
-      } else if (typeof window.selectBrawler === "function") {
-        window.selectBrawler(brawlerObj.id);
-      }
-    } catch (e) {}
-
-    try {
-      if (typeof selectedData !== "undefined") window.selectedData = brawlerObj;
-      if (typeof selectedRole !== "undefined") window.selectedRole = brawlerObj.id;
-    } catch (e) {}
-
-    const legacyModal = document.getElementById("brawlerSelectModal") || document.getElementById("characterSelectModal");
-    if (legacyModal) {
-      const btns = legacyModal.querySelectorAll("button, [data-brawler], [data-id]");
-      for (const btn of btns) {
-        const attr = (btn.getAttribute("data-brawler") || btn.getAttribute("data-id") || "").toLowerCase();
-        const txt = (btn.textContent || "");
-        if ((attr && attr === String(brawlerObj.id).toLowerCase()) || txt.includes(brawlerObj.name)) {
-          btn.click();
-          break;
-        }
-      }
-    }
-
-    const nameDisp = document.getElementById("homeHeroNameDisplay");
-    const subTag = document.getElementById("homeHeroSubTag");
-    const catBadge = document.getElementById("homeSelectedCatBadge");
-    const miniIcon = document.getElementById("homeSelectedMiniIcon");
-    if (nameDisp) {
-      nameDisp.textContent = `${String(brawlerObj.enName || brawlerObj.id || "").toUpperCase()} - ${brawlerObj.name}`;
-    }
-    if (subTag && (brawlerObj.tagline || brawlerObj.desc)) {
-      subTag.textContent = brawlerObj.tagline || brawlerObj.desc;
-    }
-    if (catBadge) {
-      catBadge.textContent = getCategoryLabel(brawlerObj);
-    }
-    if (miniIcon && brawlerObj.svgMini) {
-      miniIcon.innerHTML = brawlerObj.svgMini;
-    }
   }
 
   function ensureBrawlRosterOverlay() {
@@ -12663,6 +12832,7 @@ function applyRemoteCoopPacket(data) {
   }
 
   window.openBrawlStarsRosterModal = function() {
+    syncTrophiesAndAutoGrantDarkAwards();
     const overlay = ensureBrawlRosterOverlay();
     overlay.style.display = "flex";
     renderBrawlStarsRoster();
@@ -12677,13 +12847,13 @@ function applyRemoteCoopPacket(data) {
     const overlay = ensureBrawlRosterOverlay();
     const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
     const selectedId = getCurrentlySelectedId();
-    const allTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
-    const totalTrophies = typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0;
+    const allTrophies = getSyncedTrophyMap();
+    const totalTrophies = getSyncedTotalTrophies();
 
     overlay.innerHTML = `
       <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 14px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <button id="bsRosterBackBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:6px 12px; border-radius:10px; cursor:pointer;">
+          <button id="bsRosterBackBtn" type="button" style="position:relative; z-index:10; background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:6px 14px; border-radius:10px; cursor:pointer;">
             ◀ 戻る
           </button>
           <span style="font-size:16px; font-weight:900; color:#ffffff; letter-spacing:0.5px;">キャラクター選択</span>
@@ -12705,12 +12875,10 @@ function applyRemoteCoopPacket(data) {
             <div class="bs-3row-card ${isSel ? "is-selected" : ""}" data-brawler-id="${b.id}" style="background:${theme.cardBg};">
               <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-              <!-- 左端にくっつくドット絵ポートレート（パーツ欠け防止済み） -->
               <div class="bs-pixel-left-dock">
                 ${buildPixelPortraitSvg(b.id)}
               </div>
 
-              <!-- 右側エリア -->
               <div style="position:relative; z-index:2; flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:space-between; padding:8px 10px; box-sizing:border-box;">
                 <div style="display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
                   ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
@@ -12736,18 +12904,23 @@ function applyRemoteCoopPacket(data) {
       </div>
     `;
 
-    document.getElementById("bsRosterBackBtn").onclick = () => {
-      closeBrawlStarsRosterModal();
-    };
+    const backBtn = document.getElementById("bsRosterBackBtn");
+    if (backBtn) {
+      backBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeBrawlStarsRosterModal();
+      });
+    }
 
     overlay.querySelectorAll(".bs-3row-card").forEach((card) => {
-      card.onclick = () => {
+      card.addEventListener("click", () => {
         const bId = card.dataset.brawlerId;
         const targetBrawler = roster.find((item) => String(item.id) === String(bId));
         if (targetBrawler) {
           openBrawlerDetailSheet(targetBrawler);
         }
-      };
+      });
     });
   }
 
@@ -12756,8 +12929,11 @@ function applyRemoteCoopPacket(data) {
   // ==========================================================================
   function openBrawlerDetailSheet(brawler) {
     injectBrawlRosterStyles();
+    syncTrophiesAndAutoGrantDarkAwards();
+
     const theme = getVisualTheme(brawler);
-    const trophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(brawler.id) : 0;
+    const trophyMap = getSyncedTrophyMap();
+    const trophy = Number(trophyMap[brawler.id]) || 0;
     const isSelected = String(getCurrentlySelectedId()).toLowerCase() === String(brawler.id).toLowerCase();
     const categoryText = getCategoryLabel(brawler);
     const stats = brawler.stats || {};
@@ -12781,7 +12957,7 @@ function applyRemoteCoopPacket(data) {
       <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.32; pointer-events:none;"></div>
       <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
-      <div style="position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:rgba(2,6,23,0.82); border-bottom:2px solid ${theme.accent}; flex-shrink:0;">
+      <div style="position:relative; z-index:10; display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:rgba(2,6,23,0.86); border-bottom:2px solid ${theme.accent}; flex-shrink:0;">
         <button id="bsDetailCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:13px; padding:7px 14px; border-radius:12px; cursor:pointer;">
           ◀ 一覧へ戻る
         </button>
@@ -12792,7 +12968,7 @@ function applyRemoteCoopPacket(data) {
 
         <button id="bsConfirmSelectBtn" type="button"
           style="padding:8px 18px; border-radius:12px; border:2px solid #fde047; font-size:13px; font-weight:900; cursor:pointer; background:${isSelected ? "linear-gradient(180deg,#22c55e,#15803d)" : "linear-gradient(180deg,#fbbf24,#d97706)"}; color:${isSelected ? "#ffffff" : "#090d16"}; box-shadow:0 4px 14px rgba(0,0,0,0.5);">
-          ${isSelected ? "✓ 選択中（決定）" : `⚡ ${brawler.name} を選択！`}
+          ${isSelected ? "✓ 選択中（ホームへ）" : `⚡ ${brawler.name} を選択！`}
         </button>
       </div>
 
@@ -12906,27 +13082,36 @@ function applyRemoteCoopPacket(data) {
       </div>
     `;
 
-    document.getElementById("bsDetailCloseBtn").onclick = () => {
+    document.getElementById("bsDetailCloseBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       detailModal.style.display = "none";
-    };
+      renderBrawlStarsRoster();
+    });
 
-    document.getElementById("bsConfirmSelectBtn").onclick = () => {
+    document.getElementById("bsConfirmSelectBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       applyBrawlerSelectionToGame(brawler);
       detailModal.style.display = "none";
       closeBrawlStarsRosterModal();
-    };
+    });
 
-    document.getElementById("bsOpenTrophyRewardsBtn").onclick = () => {
+    document.getElementById("bsOpenTrophyRewardsBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       openBrawlerTrophyRewardsModal(brawler);
-    };
+    });
   }
 
   // ==========================================================================
-  // トロフィーボタンを押したときに開く「10🏆ごとダークアワード ＆ 500🏆限定フレーズ」画面
+  // トロフィー報酬モーダル（10🏆ごとダークアワード ＆ 500🏆限定フレーズ）
   // ==========================================================================
   function openBrawlerTrophyRewardsModal(brawler) {
+    syncTrophiesAndAutoGrantDarkAwards();
     const theme = getVisualTheme(brawler);
-    const trophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(brawler.id) : 0;
+    const trophyMap = getSyncedTrophyMap();
+    const trophy = Number(trophyMap[brawler.id]) || 0;
     const rewardSteps = buildTrophyRewardSteps(brawler);
     const title500 = getBrawler500Title(brawler);
 
@@ -12937,7 +13122,7 @@ function applyRemoteCoopPacket(data) {
       rewardModal.style.cssText = [
         "position:fixed",
         "inset:0",
-        "z-index:10070",
+        "z-index:10075",
         "display:none",
         "align-items:center",
         "justify-content:center",
@@ -12953,13 +13138,14 @@ function applyRemoteCoopPacket(data) {
 
     function renderRewardList() {
       const claimedSet = getClaimedRewardsSet(brawler.id);
+      const totalDarkAwards = getDarkAwardCount();
       rewardModal.style.display = "flex";
       rewardModal.innerHTML = `
         <div style="width:100%; max-width:540px; max-height:88vh; display:flex; flex-direction:column; background:#090d16; border:2.5px solid #f59e0b; border-radius:24px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.9);">
           <div style="padding:14px 18px; background:${theme.cardBg}; border-bottom:2px solid #f59e0b; display:flex; align-items:center; justify-content:space-between;">
             <div>
-              <div style="font-size:11px; font-weight:900; color:#fef08a;">TROPHY ROAD（10🏆ごとダークアワード）</div>
-              <div style="font-size:20px; font-weight:900; color:#ffffff;">
+              <div style="font-size:11px; font-weight:900; color:#fef08a;">所持ダークアワード: 🌑 ${totalDarkAwards}個（10🏆ごとに自動獲得）</div>
+              <div style="font-size:19px; font-weight:900; color:#ffffff;">
                 ${brawler.name} のトロフィー報酬 <span style="color:#fbbf24;">(🏆 ${trophy})</span>
               </div>
             </div>
@@ -12974,7 +13160,7 @@ function applyRemoteCoopPacket(data) {
               <div style="font-size:15px; font-weight:900; color:#ffffff;">「${title500}」</div>
             </div>
             <span style="background:${trophy >= 500 ? "#22c55e" : "#1e293b"}; color:${trophy >= 500 ? "#ffffff" : "#94a3b8"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
-              ${trophy >= 500 ? "✨ 獲得可能" : `あと ${500 - trophy} 🏆`}
+              ${trophy >= 500 ? "✨ 獲得済み" : `あと ${500 - trophy} 🏆`}
             </span>
           </div>
 
@@ -12999,7 +13185,7 @@ function applyRemoteCoopPacket(data) {
                   <div>
                     ${
                       claimed
-                        ? `<span style="font-size:11px; font-weight:900; color:#4ade80; padding:4px 10px;">受取済 ✓</span>`
+                        ? `<span style="font-size:11px; font-weight:900; color:#4ade80; padding:4px 10px;">獲得済 ✓</span>`
                         : reached
                           ? `<button class="bs-claim-reward-btn" data-step="${step.trophy}" type="button" style="background:linear-gradient(180deg,#a855f7,#7e22ce); border:1px solid #e9d5ff; color:#ffffff; font-size:11px; font-weight:900; padding:6px 12px; border-radius:10px; cursor:pointer;">受け取る</button>`
                           : `<span style="font-size:11px; font-weight:800; color:#64748b;">未達成</span>`
@@ -13012,16 +13198,20 @@ function applyRemoteCoopPacket(data) {
         </div>
       `;
 
-      document.getElementById("bsRewardModalCloseBtn").onclick = () => {
+      document.getElementById("bsRewardModalCloseBtn").addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         rewardModal.style.display = "none";
-      };
+      });
 
       rewardModal.querySelectorAll(".bs-claim-reward-btn").forEach((btn) => {
-        btn.onclick = () => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
           const stepNum = Number(btn.dataset.step);
           saveClaimedReward(brawler.id, stepNum);
           renderRewardList();
-        };
+        });
       });
     }
 
@@ -13029,39 +13219,13 @@ function applyRemoteCoopPacket(data) {
   }
 
   // ==========================================================================
-  // 新プロフィール画面
-  // 左側：左にアイコン＋名前 → その下に大きく選択中キャラの見た目 → その下にキャッチフレーズ
-  // 右側全体：全キャラクターのトロフィー数一覧
+  // ④ プロフィール画面
+  // ・左側：アイコン（変更可能）＋アカウント名 → 大きく選択中キャラの見た目（回転） → キャッチフレーズ（初期未装備・キャラと独立）
+  // ・右側：管理者限定称号「Code. Ship. Brawl!!」＋ 全キャラのトロフィー数＆フレーズ装備一覧
   // ==========================================================================
-  function getPlayerProfileInfo() {
-    let name = "プレイヤー";
-    const nameEl = document.getElementById("homePlayerName") || document.getElementById("playerNameDisplay") || document.querySelector("[data-player-name]");
-    if (nameEl && nameEl.textContent.trim()) {
-      name = nameEl.textContent.trim();
-    } else {
-      try {
-        const storedName = localStorage.getItem("playerName") || localStorage.getItem("shadowBrawl_playerName") || localStorage.getItem("username");
-        if (storedName && storedName.trim()) name = storedName.trim();
-      } catch (e) {}
-    }
-
-    let equippedTitle = "";
-    try {
-      equippedTitle = localStorage.getItem("bs_equipped_title") || "";
-    } catch (e) {}
-    return { name, equippedTitle };
-  }
-
-  function setEquippedProfileTitle(titleText) {
-    try {
-      localStorage.setItem("bs_equipped_title", titleText);
-    } catch (e) {}
-    const homeTitleEl = document.getElementById("homePlayerTitleDisplay") || document.getElementById("playerTitleDisplay");
-    if (homeTitleEl) homeTitleEl.textContent = `「${titleText}」`;
-  }
-
   window.openCustomProfileModal = function() {
     injectBrawlRosterStyles();
+    syncTrophiesAndAutoGrantDarkAwards();
     let overlay = document.getElementById("bsCustomProfileOverlay");
     if (!overlay) {
       overlay = document.createElement("div");
@@ -13072,6 +13236,11 @@ function applyRemoteCoopPacket(data) {
     renderCustomProfile();
   };
 
+  function closeCustomProfileModal() {
+    const overlay = document.getElementById("bsCustomProfileOverlay");
+    if (overlay) overlay.style.display = "none";
+  }
+
   function renderCustomProfile() {
     const overlay = document.getElementById("bsCustomProfileOverlay");
     if (!overlay) return;
@@ -13080,109 +13249,131 @@ function applyRemoteCoopPacket(data) {
     const selectedId = getCurrentlySelectedId();
     const activeBrawler = roster.find((b) => String(b.id).toLowerCase() === String(selectedId).toLowerCase()) || roster[0] || { id: "blaze", name: "ブレイズ", themeColor: "amber" };
     const theme = getVisualTheme(activeBrawler);
-    const allTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
-    const totalTrophies = typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0;
+    const allTrophies = getSyncedTrophyMap();
+    const totalTrophies = getSyncedTotalTrophies();
 
-    const profile = getPlayerProfileInfo();
-    const activeDefaultPhrase = getBrawler500Title(activeBrawler);
-    const currentPhrase = profile.equippedTitle || activeDefaultPhrase;
+    const accountName = getAccountPlayerName();
+    const profileIconId = getProfileIconId(activeBrawler.id);
+    const equippedPhrase = getEquippedTitle(); // 最初は ""（未装備）
+    const showAdminTitle = isAdminAccount();
 
     overlay.innerHTML = `
-      <!-- 上部ヘッダー -->
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
+      <!-- 上部ヘッダー（戻るボタン確実動作） -->
+      <div style="position:relative; z-index:20; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:6px 12px; border-radius:10px; cursor:pointer;">
+          <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer;">
             ◀ 戻る
           </button>
           <span style="font-size:16px; font-weight:900; color:#ffffff;">プレイヤープロフィール</span>
         </div>
 
-        <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
-          🏆 総トロフィー: ${totalTrophies}
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="background:rgba(168,85,247,0.2); border:1.5px solid #a855f7; border-radius:10px; padding:4px 10px; font-size:12px; font-weight:900; color:#e9d5ff;">
+            🌑 ${getDarkAwardCount()}
+          </div>
+          <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
+            🏆 総トロ: ${totalTrophies}
+          </div>
         </div>
       </div>
 
-      <!-- メイン2分割：左側(アイコン+名前 / 大きく選択中キャラ見た目 / キャッチフレーズ) ・ 右側全体(キャラ達のトロ数一覧) -->
+      <!-- メイン2分割 -->
       <div class="bs-profile-split">
-        <!-- 【左側】 -->
+        <!-- 【左側】アイコン＋アカウント名 → 大きく選択中キャラの見た目 → キャッチフレーズ -->
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:space-between; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:16px; position:relative; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
           <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
 
-          <!-- 1. 一番上：左にアイコン ＋ その右に名前 -->
-          <div style="position:relative; z-index:2; width:100%; display:flex; align-items:center; gap:12px; background:rgba(2,6,23,0.78); border:1.5px solid rgba(255,255,255,0.18); border-radius:16px; padding:10px 14px; box-sizing:border-box;">
-            <div style="width:50px; height:50px; border-radius:12px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; padding:3px; box-sizing:border-box; flex-shrink:0;">
-              ${buildPixelPortraitSvg(activeBrawler.id)}
-            </div>
+          <!-- 1. 一番上：左にアイコン（タップで変更可能） ＋ アカウント名 -->
+          <div style="position:relative; z-index:2; width:100%; display:flex; align-items:center; gap:12px; background:rgba(2,6,23,0.82); border:1.5px solid rgba(255,255,255,0.2); border-radius:16px; padding:10px 14px; box-sizing:border-box;">
+            <button id="bsChangeProfileIconBtn" type="button" title="タップしてアイコンを変更" style="position:relative; width:54px; height:54px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; padding:3px; box-sizing:border-box; flex-shrink:0; cursor:pointer;">
+              ${buildPixelPortraitSvg(profileIconId)}
+              <span style="position:absolute; right:0; bottom:0; background:#090d16; color:#fde047; font-size:9px; font-weight:900; padding:1px 4px; border-top-left-radius:6px;">変更</span>
+            </button>
+
             <div style="min-width:0; flex:1;">
-              <div style="font-size:10px; font-weight:900; color:#94a3b8;">PLAYER PROFILE</div>
-              <div id="bsProfilePlayerNameText" style="font-size:20px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${profile.name}
+              <div style="font-size:10px; font-weight:900; color:#94a3b8;">ACCOUNT NAME</div>
+              <div style="font-size:20px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                ${accountName}
               </div>
             </div>
-            <button id="bsEditPlayerNameBtn" type="button" title="名前を変更" style="background:#1e293b; border:1px solid #64748b; color:#e2e8f0; font-size:11px; font-weight:900; padding:5px 8px; border-radius:8px; cursor:pointer; flex-shrink:0;">
-              ✎
-            </button>
           </div>
 
-          <!-- 2. 真ん中：自分が選んだキャラクターの見た目を大きく表示 -->
+          <!-- 2. 真ん中：自分が選んだキャラクターの見た目を大きく表示（回転） -->
           <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; margin:6px 0;">
             <div style="position:absolute; width:190px; height:190px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
-            <div class="bs-profile-hero-preview">
+            <div class="bs-spinning-hero">
               ${getBrawlerMainSvgHtml(activeBrawler)}
             </div>
-            <div style="width:135px; height:24px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow};"></div>
-            <div style="margin-top:6px; font-size:12px; font-weight:900; color:#ffffff; background:rgba(2,6,23,0.75); padding:2px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.18);">
+            <div style="width:135px; height:24px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
+            <div style="margin-top:8px; font-size:12px; font-weight:900; color:#ffffff; background:rgba(2,6,23,0.78); padding:3px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.2);">
               使用キャラ：${activeBrawler.name}
             </div>
           </div>
 
-          <!-- 3. 一番下：キャッチフレーズ -->
-          <div style="position:relative; z-index:2; width:100%; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(234,179,8,0.12)); border:1.5px solid #fbbf24; border-radius:14px; padding:10px 14px; text-align:center; box-sizing:border-box;">
-            <div style="font-size:10px; font-weight:900; color:#fbbf24; letter-spacing:0.6px; margin-bottom:2px;">
-              ✨ 装備中のキャッチフレーズ
+          <!-- 3. 一番下：キャッチフレーズ（初期は未装備・選択キャラとは別管理） -->
+          <div style="position:relative; z-index:2; width:100%; background:${equippedPhrase ? "linear-gradient(90deg, rgba(245,158,11,0.24), rgba(234,179,8,0.12))" : "rgba(15,23,42,0.85)"}; border:1.5px solid ${equippedPhrase ? "#fbbf24" : "rgba(148,163,184,0.35)"}; border-radius:14px; padding:10px 14px; text-align:center; box-sizing:border-box;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2px;">
+              <span style="font-size:10px; font-weight:900; color:${equippedPhrase ? "#fbbf24" : "#94a3b8"};">
+                ✨ 装備中のキャッチフレーズ
+              </span>
+              ${equippedPhrase ? `<button id="bsUnequipTitleBtn" type="button" style="background:rgba(2,6,23,0.75); border:1px solid #64748b; color:#cbd5e1; font-size:9px; font-weight:900; padding:1px 7px; border-radius:999px; cursor:pointer;">外す</button>` : ""}
             </div>
-            <div style="font-size:16px; font-weight:900; color:#ffffff; text-shadow:0 2px 8px rgba(0,0,0,0.8);">
-              「${currentPhrase}」
+            <div style="font-size:16px; font-weight:900; color:${equippedPhrase ? "#ffffff" : "#64748b"}; text-shadow:0 2px 8px rgba(0,0,0,0.8);">
+              ${equippedPhrase ? `「${equippedPhrase}」` : "未装備（右の称号をタップで装備）"}
             </div>
           </div>
         </div>
 
-        <!-- 【右側全部】キャラクター達のトロフィー数一覧 -->
+        <!-- 【右側全部】管理者特別限定称号 ＋ キャラクター達のトロフィー数＆称号一覧 -->
         <div style="display:flex; flex-direction:column; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden;">
           <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
-            <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー一覧</span>
-            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップでフレーズ装備</span>
+            <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
+            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで称号装備</span>
           </div>
 
           <div style="flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+            ${showAdminTitle ? `
+              <!-- 管理者特別限定称号 -->
+              <div class="bs-profile-title-row" data-phrase="${ADMIN_EXCLUSIVE_TITLE}" data-unlocked="1"
+                style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(15,23,42,0.95)); border:2px solid ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#4ade80" : "#facc15"}; cursor:pointer;">
+                <div>
+                  <div style="font-size:10px; font-weight:900; color:#facc15;">👑 管理者特別限定称号</div>
+                  <div style="font-size:15px; font-weight:900; color:#ffffff; margin-top:2px;">「${ADMIN_EXCLUSIVE_TITLE}」</div>
+                </div>
+                <span style="background:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#22c55e" : "#facc15"}; color:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#ffffff" : "#090d16"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
+                  ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "装備中" : "装備する"}
+                </span>
+              </div>
+            ` : ""}
+
             ${roster.map((b) => {
               const bTheme = getVisualTheme(b);
               const tVal = Number(allTrophies[b.id]) || 0;
               const pct = Math.min(100, Math.round((tVal / 500) * 100));
               const phrase = getBrawler500Title(b);
-              const isEquippedPhrase = currentPhrase === phrase;
+              const isUnlocked = tVal >= 500;
+              const isEquippedPhrase = equippedPhrase === phrase;
 
               return `
-                <div class="bs-profile-brawler-row" data-phrase="${phrase}" style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border-radius:14px; background:rgba(15,23,42,0.9); border:1.5px solid ${isEquippedPhrase ? "#fde047" : "rgba(255,255,255,0.12)"}; cursor:pointer; transition:border-color 0.15s ease;">
-                  <!-- 左：ドット絵アイコン ＋ 名前 ＋ フレーズ -->
+                <div class="bs-profile-title-row" data-phrase="${phrase}" data-unlocked="${isUnlocked ? "1" : "0"}" data-brawler-name="${b.name}"
+                  style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border-radius:14px; background:rgba(15,23,42,0.9); border:1.5px solid ${isEquippedPhrase ? "#4ade80" : isUnlocked ? "#fde047" : "rgba(255,255,255,0.12)"}; cursor:pointer;">
                   <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
                     <div style="width:44px; height:44px; border-radius:11px; overflow:hidden; border:1.5px solid ${bTheme.accent}; background:${bTheme.cardBg}; padding:2px; box-sizing:border-box; flex-shrink:0;">
                       ${buildPixelPortraitSvg(b.id)}
                     </div>
                     <div style="min-width:0; flex:1;">
                       <div style="display:flex; align-items:center; gap:6px;">
-                        <span style="font-size:14px; font-weight:900; color:#ffffff;">${b.name}</span>
-                        ${isEquippedPhrase ? `<span style="background:#fde047; color:#090d16; font-size:9px; font-weight:900; padding:1px 6px; border-radius:999px;">装備中</span>` : ""}
+                        <span style="font-size:13px; font-weight:900; color:#ffffff;">${b.name} (${tVal}/500)</span>
+                        ${isEquippedPhrase ? `<span style="background:#22c55e; color:#ffffff; font-size:9px; font-weight:900; padding:1px 6px; border-radius:999px;">装備中</span>` : ""}
                       </div>
-                      <div style="font-size:11px; font-weight:800; color:${tVal >= 500 ? "#fde047" : "#94a3b8"}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                      <div style="font-size:12px; font-weight:900; color:${isUnlocked ? "#fde047" : "#94a3b8"}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                         「${phrase}」
                       </div>
                     </div>
                   </div>
 
-                  <!-- 右：トロフィー数 ＆ 500進捗バー -->
                   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; min-width:96px;">
-                    <div style="font-size:14px; font-weight:900; color:#fbbf24;">
+                    <div style="font-size:13px; font-weight:900; color:#fbbf24;">
                       🏆 ${tVal} <span style="font-size:10px; color:#94a3b8;">/ 500</span>
                     </div>
                     <div style="width:92px; height:6px; background:#1e293b; border-radius:999px; overflow:hidden;">
@@ -13197,37 +13388,122 @@ function applyRemoteCoopPacket(data) {
       </div>
     `;
 
-    document.getElementById("bsProfileCloseBtn").onclick = () => {
-      overlay.style.display = "none";
-    };
+    // 戻るボタン（確実に閉じる）
+    const closeBtn = document.getElementById("bsProfileCloseBtn");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCustomProfileModal();
+      });
+    }
 
-    document.getElementById("bsEditPlayerNameBtn").onclick = () => {
-      const nextName = prompt("新しいプレイヤー名を入力してください", profile.name);
-      if (nextName && nextName.trim()) {
-        const trimmed = nextName.trim();
-        try {
-          localStorage.setItem("playerName", trimmed);
-          localStorage.setItem("shadowBrawl_playerName", trimmed);
-        } catch (e) {}
-        const nameEl = document.getElementById("homePlayerName") || document.getElementById("playerNameDisplay");
-        if (nameEl) nameEl.textContent = trimmed;
+    // アイコン変更ボタン
+    const changeIconBtn = document.getElementById("bsChangeProfileIconBtn");
+    if (changeIconBtn) {
+      changeIconBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openProfileIconPickerModal();
+      });
+    }
+
+    // キャッチフレーズ解除ボタン
+    const unequipBtn = document.getElementById("bsUnequipTitleBtn");
+    if (unequipBtn) {
+      unequipBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setEquippedTitle("");
         renderCustomProfile();
-      }
-    };
+      });
+    }
 
-    overlay.querySelectorAll(".bs-profile-brawler-row").forEach((row) => {
-      row.onclick = () => {
+    // 称号行タップ（選択キャラとは無関係にフレーズだけを装備）
+    overlay.querySelectorAll(".bs-profile-title-row").forEach((row) => {
+      row.addEventListener("click", () => {
         const phrase = row.dataset.phrase;
+        const unlocked = row.dataset.unlocked === "1";
+        if (!unlocked) {
+          alert(`「${phrase}」はトロフィー500到達で解放されます！`);
+          return;
+        }
         if (phrase) {
-          setEquippedProfileTitle(phrase);
+          setEquippedTitle(phrase);
           renderCustomProfile();
         }
-      };
+      });
     });
   }
 
-  function hookButtons() {
-    // キャラ選択ボタンのフック
+  // プロフィールアイコン選択ピッカーモーダル
+  function openProfileIconPickerModal() {
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    const currentIconId = getProfileIconId(getCurrentlySelectedId());
+
+    let picker = document.getElementById("bsProfileIconPickerModal");
+    if (!picker) {
+      picker = document.createElement("div");
+      picker.id = "bsProfileIconPickerModal";
+      picker.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "z-index:10085",
+        "display:none",
+        "align-items:center",
+        "justify-content:center",
+        "background:rgba(2,6,23,0.88)",
+        "backdrop-filter:blur(8px)",
+        "padding:14px"
+      ].join(";");
+      picker.addEventListener("click", (e) => {
+        if (e.target === picker) picker.style.display = "none";
+      });
+      document.body.appendChild(picker);
+    }
+
+    picker.style.display = "flex";
+    picker.innerHTML = `
+      <div style="width:100%; max-width:460px; background:#090d16; border:2px solid #fbbf24; border-radius:22px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.9);">
+        <div style="padding:12px 16px; background:#0f172a; border-bottom:1px solid rgba(255,255,255,0.14); display:flex; align-items:center; justify-content:space-between;">
+          <span style="font-size:15px; font-weight:900; color:#ffffff;">🖼️ プロフィールアイコンを選択</span>
+          <button id="bsIconPickerCloseBtn" type="button" style="background:#1e293b; border:1px solid #64748b; color:#ffffff; font-size:12px; font-weight:900; padding:4px 10px; border-radius:8px; cursor:pointer;">✕</button>
+        </div>
+        <div style="padding:14px; display:grid; grid-template-columns:repeat(5, 1fr); gap:10px;">
+          ${roster.map((b) => {
+            const bTheme = getVisualTheme(b);
+            const active = String(b.id).toLowerCase() === String(currentIconId).toLowerCase();
+            return `
+              <button type="button" class="bs-icon-choice-btn" data-icon-id="${b.id}"
+                style="display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px; border-radius:14px; background:${bTheme.cardBg}; border:2.5px solid ${active ? "#fde047" : "rgba(255,255,255,0.2)"}; cursor:pointer;">
+                <div style="width:48px; height:48px;">${buildPixelPortraitSvg(b.id)}</div>
+                <span style="font-size:9px; font-weight:900; color:#ffffff; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${b.name}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+
+    document.getElementById("bsIconPickerCloseBtn").addEventListener("click", () => {
+      picker.style.display = "none";
+    });
+
+    picker.querySelectorAll(".bs-icon-choice-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setProfileIconId(btn.dataset.iconId);
+        picker.style.display = "none";
+        renderCustomProfile();
+      });
+    });
+  }
+
+  // ==========================================================================
+  // 起動時・定期同期フック（ボタン接続 ＋ トロ数＆選択キャラ同期）
+  // ==========================================================================
+  function hookButtonsAndSyncState() {
+    syncTrophiesAndAutoGrantDarkAwards();
+
     const selectBtn = document.getElementById("openBrawlerSelectBtn");
     if (selectBtn && !selectBtn.dataset.bsHooked) {
       selectBtn.dataset.bsHooked = "1";
@@ -13238,12 +13514,14 @@ function applyRemoteCoopPacket(data) {
       }, true);
     }
 
-    // プロフィールボタンのフック（IDやテキストから自動検出）
     const profileCandidates = [
       document.getElementById("openProfileBtn"),
       document.getElementById("profileBtn"),
       document.getElementById("playerProfileBtn"),
       ...Array.from(document.querySelectorAll("button, [role='button']")).filter((el) => {
+        if (el.closest("#bsCustomProfileOverlay") || el.closest("#brawlStarsRosterOverlay") || el.closest("#bsBrawlerDetailModal")) {
+          return false;
+        }
         const id = (el.id || "").toLowerCase();
         const txt = (el.textContent || "").trim();
         return id.includes("profile") || txt === "プロフィール" || txt.includes("プロフィール");
@@ -13262,5 +13540,16 @@ function applyRemoteCoopPacket(data) {
     }
   }
 
-  setInterval(hookButtons, 300);
+  // 初回起動時に保存済みの選択キャラと称号・アイコンをゲーム本体へ反映
+  setTimeout(() => {
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    const savedId = getCurrentlySelectedId();
+    const found = roster.find((b) => String(b.id).toLowerCase() === String(savedId).toLowerCase());
+    if (found) applyBrawlerSelectionToGame(found);
+    setEquippedTitle(getEquippedTitle());
+    setProfileIconId(getProfileIconId(savedId));
+    syncTrophiesAndAutoGrantDarkAwards();
+  }, 150);
+
+  setInterval(hookButtonsAndSyncState, 400);
 })();
