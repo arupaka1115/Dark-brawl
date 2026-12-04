@@ -10563,4 +10563,760 @@ function applyRemoteCoopPacket(data) {
   }
 
   function renderProfileBrawlerGrid(trophyDict) {
-    const grid = document.getElementById
+    const grid = document.getElementById("ppmBrawlerGrid");
+    const bestBadge = document.getElementById("ppmBestCharBadge");
+    if (!grid) return;
+
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    let bestName = "";
+    let bestVal = -1;
+
+    grid.innerHTML = roster.map((b) => {
+      const val = Number(trophyDict && trophyDict[b.id]) || 0;
+      if (val > bestVal) {
+        bestVal = val;
+        bestName = b.name;
+      }
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.8); border:1px solid rgba(148,163,184,0.25); border-radius:10px; padding:7px 10px;">
+          <span style="font-size:12px; font-weight:800; color:#f1f5f9;">${b.name}</span>
+          <span style="font-size:12px; font-weight:900; color:#fbbf24;">🏆 ${val}</span>
+        </div>
+      `;
+    }).join("");
+
+    if (bestBadge) {
+      bestBadge.textContent = bestVal > 0 ? `最多: ${bestName} (🏆${bestVal})` : "";
+    }
+  }
+
+  window.openPlayerProfileModal = async function(targetUid, fallbackName = "フレンド") {
+    const modal = ensureProfileModal();
+    const headerTitle = document.getElementById("ppmHeaderTitle");
+    const nameEl = document.getElementById("ppmPlayerName");
+    const uidEl = document.getElementById("ppmPlayerUid");
+    const streakEl = document.getElementById("ppmStreakLine");
+    const totalEl = document.getElementById("ppmTotalTrophy");
+    const phraseDisp = document.getElementById("ppmCatchphraseDisplay");
+    const phraseBox = document.getElementById("ppmCatchphraseBox");
+
+    modal.style.display = "flex";
+
+    const myUid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : null;
+    if (!targetUid || targetUid === myUid) {
+      const myName = getCurrentMyName();
+      const myTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
+      const myTotal = typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0;
+      const myStreak = typeof window.getCurrentWinStreak === "function" ? window.getCurrentWinStreak() : 0;
+      const activeInfo = resolveActiveCatchphraseInfo(equippedTitleCharId, myTrophies, myName);
+
+      if (headerTitle) headerTitle.textContent = "🪪 マイプロフィール";
+      if (nameEl) nameEl.textContent = myName;
+      if (uidEl) uidEl.textContent = `ID: ${myUid || "ローカル"}`;
+      if (streakEl) streakEl.textContent = myStreak >= 2 ? `🔥 現在の連勝: ${myStreak}連勝中` : "";
+      if (totalEl) totalEl.textContent = `🏆 ${myTotal}`;
+
+      applyCatchphraseDisplayStyle(phraseDisp, phraseBox, activeInfo, "（なし — 500🏆到達で解放）");
+      renderProfileTitlesList(myTrophies, true, activeInfo ? activeInfo.id : "", myName);
+      renderProfileBrawlerGrid(myTrophies);
+      return;
+    }
+
+    // フレンドのプロフィール表示
+    if (headerTitle) headerTitle.textContent = "👤 フレンドプロフィール";
+    if (nameEl) nameEl.textContent = fallbackName;
+    if (uidEl) uidEl.textContent = `ID: ${targetUid}`;
+    if (streakEl) streakEl.textContent = "";
+    if (totalEl) totalEl.textContent = "読込中...";
+    applyCatchphraseDisplayStyle(phraseDisp, phraseBox, null, "読込中...");
+    renderProfileTitlesList({}, false, "", fallbackName);
+    renderProfileBrawlerGrid({});
+
+    try {
+      if (typeof coopDb !== "undefined" && typeof coopGetDoc === "function") {
+        const snap = await coopGetDoc(coopDoc(coopDb, "users", targetUid));
+        if (snap.exists()) {
+          const d = snap.data() || {};
+          const fName = d.username || d.name || fallbackName;
+          const fMap = d.brawlerTrophies || {};
+          const fStreak = Number(d.winStreak) || 0;
+          const fEquippedId = d.equippedTitleCharId || "";
+          const fActiveInfo = resolveActiveCatchphraseInfo(fEquippedId, fMap, fName);
+          const fTotal = typeof d.totalTrophies === "number"
+            ? d.totalTrophies
+            : Object.values(fMap).reduce((s, v) => s + (Number(v) || 0), 0);
+
+          if (nameEl) nameEl.textContent = fName;
+          if (streakEl) streakEl.textContent = fStreak >= 2 ? `🔥 現在の連勝: ${fStreak}連勝中` : "";
+          if (totalEl) totalEl.textContent = `🏆 ${fTotal}`;
+
+          applyCatchphraseDisplayStyle(phraseDisp, phraseBox, fActiveInfo, "（なし）");
+          renderProfileTitlesList(fMap, false, fActiveInfo ? fActiveInfo.id : "", fName);
+          renderProfileBrawlerGrid(fMap);
+        } else {
+          if (totalEl) totalEl.textContent = "🏆 0";
+          applyCatchphraseDisplayStyle(phraseDisp, phraseBox, null, "（なし）");
+        }
+      }
+    } catch (e) {
+      if (totalEl) totalEl.textContent = "取得エラー";
+      applyCatchphraseDisplayStyle(phraseDisp, phraseBox, null, "（取得できませんでした）");
+    }
+  };
+
+  // フレンド一覧モーダル内のあらゆるフレンド行に「👤 プロフ」ボタンを確実に注入
+  function injectFriendProfileButtons() {
+    const friendsModal = document.getElementById("friendsModal");
+    if (!friendsModal || friendsModal.classList.contains("hidden")) return;
+
+    // 1. onclick属性を持つ招待・削除ボタンの隣に挿入
+    const allBtns = friendsModal.querySelectorAll("button");
+    for (const btn of allBtns) {
+      if (btn.dataset.profileInjected || btn.classList.contains("friend-prof-open-btn")) continue;
+      const onclickStr = btn.getAttribute("onclick") || "";
+      const match = onclickStr.match(/(?:inviteFriendToCoop|removeFriend|acceptFriendRequest)\s*\(\s*['"]([^'"]+)['"](?:\s*,\s*['"]([^'"]*)['"])?/);
+      if (match && match[1]) {
+        btn.dataset.profileInjected = "1";
+        const fUid = match[1];
+        const rowEl = btn.closest("div.flex, li, [data-uid]") || btn.parentElement;
+        if (rowEl && rowEl.querySelector(".friend-prof-open-btn")) continue;
+
+        const nameGuess = match[2] || (rowEl ? (rowEl.textContent || "").replace(/招待|削除|承認|拒否|オンライン|オフライン/g, "").trim().split(/\s+/)[0] : "フレンド");
+
+        const infoBtn = document.createElement("button");
+        infoBtn.type = "button";
+        infoBtn.className = "friend-prof-open-btn";
+        infoBtn.textContent = "👤 プロフ";
+        infoBtn.style.cssText = "background:rgba(56,189,248,0.22); border:1.5px solid #38bdf8; color:#7dd3fc; font-weight:900; font-size:11px; padding:4px 9px; border-radius:8px; margin-right:6px; cursor:pointer; white-space:nowrap;";
+        infoBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.openPlayerProfileModal(fUid, nameGuess || "フレンド");
+        };
+        btn.parentElement.insertBefore(infoBtn, btn);
+      }
+    }
+
+    // 2. data-uid / data-friend-uid 属性を持つ行要素にも注入
+    const uidRows = friendsModal.querySelectorAll("[data-uid], [data-friend-uid]");
+    for (const row of uidRows) {
+      if (row.querySelector(".friend-prof-open-btn")) continue;
+      const fUid = row.getAttribute("data-uid") || row.getAttribute("data-friend-uid");
+      if (!fUid) continue;
+      const nameText = (row.textContent || "").trim().split(/\s+/)[0] || "フレンド";
+      const infoBtn = document.createElement("button");
+      infoBtn.type = "button";
+      infoBtn.className = "friend-prof-open-btn";
+      infoBtn.textContent = "👤 プロフ";
+      infoBtn.style.cssText = "background:rgba(56,189,248,0.22); border:1.5px solid #38bdf8; color:#7dd3fc; font-weight:900; font-size:11px; padding:4px 9px; border-radius:8px; margin-left:6px; cursor:pointer;";
+      infoBtn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openPlayerProfileModal(fUid, nameText);
+      };
+      row.appendChild(infoBtn);
+    }
+  }
+
+  setInterval(() => {
+    updateProfileButtonBadge();
+    injectFriendProfileButtons();
+  }, 250);
+})();
+
+// ============================================================================
+// 10. 新要素：ダークアワード（8段階レアリティ進化ドロップ ＋ 装備できるドット絵アイコン）
+// ============================================================================
+(function installDarkAwardSystem() {
+  if (window._darkAwardSystemInstalled) return;
+  window._darkAwardSystemInstalled = true;
+
+  const AWARD_STATE_KEY = "shadowBrawl_darkAwardState_v1";
+
+  const RARITIES = [
+    { id: "common",    name: "コモン",       color: "#94a3b8", glow: "rgba(148,163,184,0.5)", starTop: "#1e293b", starBot: "#475569" },
+    { id: "uncommon",  name: "アンコモン",   color: "#4ade80", glow: "rgba(74,222,128,0.6)",  starTop: "#064e3b", starBot: "#10b981" },
+    { id: "rare",      name: "レア",         color: "#38bdf8", glow: "rgba(56,189,248,0.65)", starTop: "#0c4a6e", starBot: "#0284c7" },
+    { id: "epic",      name: "エピック",     color: "#c084fc", glow: "rgba(192,132,252,0.7)", starTop: "#3b0764", starBot: "#7e22ce" },
+    { id: "legendary", name: "レジェンダリー", color: "#facc15", glow: "rgba(250,204,21,0.75)", starTop: "#713f12", starBot: "#eab308" },
+    { id: "mythic",    name: "メシック",     color: "#fb7185", glow: "rgba(251,113,133,0.8)", starTop: "#881337", starBot: "#e11d48" },
+    { id: "ultimate",  name: "アルティメット", color: "#22d3ee", glow: "rgba(34,211,238,0.9)",  starTop: "#164e63", starBot: "#06b6d4" },
+    { id: "nemesis",   name: "ネメシス",     color: "#f43f5e", glow: "rgba(244,63,94,0.95)",  starTop: "#090d16", starBot: "#9f1239" }
+  ];
+
+  const PIXEL_ICONS = [
+    { id: "px_slime",   rarity: "common",    name: "ブルースライム", palette: { B: "#38bdf8", L: "#bae6fd", E: "#0f172a" }, grid: [
+      "............","............","....BBBB....","...BLLLLL...","..BLLLLLLB..","..BLBLEBLB..","..BLBLEBLB..","..BBBBBBBB..",".BBBBBBBBBB.","............","............","............"
+    ]},
+    { id: "px_sword",   rarity: "common",    name: "アイアンソード", palette: { S: "#e2e8f0", D: "#64748b", G: "#f59e0b", W: "#78350f" }, grid: [
+      ".........SS.","........SDS.",".......SDS..","......SDS...",".....SDS....","..G.SDS.....","...GDS......","..WGD.......",".W..G.......","............","............","............"
+    ]},
+    { id: "px_shield",  rarity: "common",    name: "ブロンズシールド", palette: { B: "#d97706", L: "#fbbf24", D: "#78350f" }, grid: [
+      "............","..BBBBBBBB..","..BLLLLLLB..","..BLBBBBDB..","..BLBBBBDB..","..BLBBBBDB..","...BDDDDD...","....BDDD....",".....BD.....","............","............","............"
+    ]},
+    { id: "px_leaf",    rarity: "uncommon",  name: "疾風の双葉", palette: { G: "#22c55e", L: "#86efac", D: "#15803d" }, grid: [
+      "............","......GGG...",".....GLLG...","....GLLG....","...GDLG.....","..GDDG..GG..","..GD...GLLG.","..G...GDLG..","..G..GDDG...","..G.........","............","............"
+    ]},
+    { id: "px_potion",  rarity: "uncommon",  name: "ヒールポーション", palette: { C: "#cbd5e1", G: "#4ade80", L: "#bbf7d0", W: "#92400e" }, grid: [
+      ".....WW.....",".....CC.....","....CCCC....","...CGGGG...","..CGLGGGG...","..CGLGGGG...","..CGGGGGG...","..CGGGGGG...","...CCCCCC...","............","............","............"
+    ]},
+    { id: "px_shuriken",rarity: "uncommon",  name: "忍びの手裏剣", palette: { S: "#cbd5e1", D: "#475569", E: "#0f172a" }, grid: [
+      ".....SS.....",".....SD.....","....SSDD....",".SSSSDESSSS.",".DDDDESDDDD.","....DDSS....",".....DS.....",".....SS.....","............","............","............","............"
+    ]},
+    { id: "px_bolt",    rarity: "rare",      name: "サンダーボルト", palette: { Y: "#fde047", O: "#f59e0b", B: "#38bdf8" }, grid: [
+      "......YY....",".....YYY....","....YYY.....","...YYYYYY...","..YYYYYYY...",".....YYY....","....YYY.....","...YYY......","..YY........","............","............","............"
+    ]},
+    { id: "px_ice",     rarity: "rare",      name: "フロストクリスタル", palette: { C: "#67e8f9", B: "#0284c7", W: "#ffffff" }, grid: [
+      ".....WW.....","....CWWC....","...CBWWBC...","..CBWWWWBC..",".CBWWWWWWBC.","..CBWWWWBC..","...CBWWBC...","....CWWC....",".....WW.....","............","............","............"
+    ]},
+    { id: "px_wing",    rarity: "rare",      name: "スカイフェザー", palette: { W: "#f8fafc", B: "#38bdf8", D: "#0369a1" }, grid: [
+      ".......WWW..",".....WWBBW..","....WBBBBW..","...WBBBBD...","..WBBBBD....","..WBBBD.....","..WBBD......","..WBD.......","..W.........","............","............","............"
+    ]},
+    { id: "px_flame",   rarity: "epic",      name: "ブレイズソウル", palette: { R: "#ef4444", O: "#f97316", Y: "#fde047" }, grid: [
+      ".....R......","....RRR.....","...RORRR....","..ROOORRR...","..ROYYORR...",".ROYYYYORR..",".ROYYYYORR..","..ROYYORR...","...RRRRR....","............","............","............"
+    ]},
+    { id: "px_orb",     rarity: "epic",      name: "シャドウオーブ", palette: { P: "#a855f7", L: "#e9d5ff", D: "#4c1d95" }, grid: [
+      "............","....PPPP....","...PLLLPP...","..PLLPPPPD..","..PLPPPPDD..","..PPPPPPDD..","...PPPPDD...","....DDDD....","............","............","............","............"
+    ]},
+    { id: "px_ghost",   rarity: "epic",      name: "ファントムナイト", palette: { P: "#c084fc", W: "#f3e8ff", E: "#1e1b4b" }, grid: [
+      "....PPPP....","...PWWWWP...","..PWWWWWWP..","..PWEWWEWP..","..PWWWWWWP..","..PWWWWWWP..","..PWWWWWWP..","..PW.WW.WP..","............","............","............","............"
+    ]},
+    { id: "px_crown",   rarity: "legendary", name: "王者ゴールドクラウン", palette: { Y: "#facc15", O: "#d97706", R: "#ef4444", B: "#38bdf8" }, grid: [
+      "............","..Y..YY..Y..","..YY.YY.YY..","..YYYYYYYY..","..YRYBYYRY..","..YYYYYYYY..","..OOOOOOOO..","............","............","............","............","............"
+    ]},
+    { id: "px_dragon",  rarity: "legendary", name: "黄金竜の紋章", palette: { Y: "#fde047", O: "#ea580c", R: "#dc2626", W: "#ffffff" }, grid: [
+      "...YY..YY...","..YYYYYYYY..","..YWWYYWWY..","..YYYYYYYY..","...YOOOOY...","..YYRRRRYY..",".YYYRRRRYYY.","..YY....YY..","............","............","............","............"
+    ]},
+    { id: "px_trophy",  rarity: "legendary", name: "チャンピオンカップ", palette: { Y: "#facc15", L: "#fef08a", O: "#b45309" }, grid: [
+      "..YYYYYYYY..",".YLYYYYYYLY.",".YLYYYYYYLY.","..YYYYYYYY..","...YYYYYY...","....YYYY....",".....YY.....","...OOOOOO...","............","............","............","............"
+    ]},
+    { id: "px_skull",   rarity: "mythic",    name: "クリムゾンスカル", palette: { W: "#ffe4e6", R: "#f43f5e", D: "#881337" }, grid: [
+      "....WWWW....","...WWWWWW...","..WWWWWWWW..","..WRRWWWRR..","..WRRWWWRR..","...WWWWWW...","...DWDDWD...","....DDDD....","............","............","............","............"
+    ]},
+    { id: "px_scythe",  rarity: "mythic",    name: "死神の紅鎌", palette: { R: "#fb7185", C: "#be123c", S: "#475569" }, grid: [
+      "..RRRRRRR...",".RRCCCCCRR..",".RC.....S...","........S...",".......S....","......S.....",".....S......","....S.......","............","............","............","............"
+    ]},
+    { id: "px_heart",   rarity: "mythic",    name: "メシックハート", palette: { R: "#f43f5e", L: "#fecdd3", D: "#9f1239" }, grid: [
+      "............","..RRR..RRR..",".RLLRRRRRRR.",".RLLRRRRRRD.",".RRRRRRRRRD.","..RRRRRRRD..","...RRRRRD...","....RRRD....",".....RD.....","............","............","............"
+    ]},
+    { id: "px_galaxy",  rarity: "ultimate",  name: "コズミックノヴァ", palette: { C: "#22d3ee", P: "#c084fc", W: "#ffffff", B: "#1d4ed8" }, grid: [
+      ".....CC.....","...CPWWPC...","..CPWWWWPC..",".CPWWBBWWPC.",".CWWBBBBWWC.",".CPWWBBWWPC.","..CPWWWWPC..","...CPWWPC...",".....CC.....","............","............","............"
+    ]},
+    { id: "px_mecha",   rarity: "ultimate",  name: "アルティメットコア", palette: { C: "#67e8f9", B: "#0284c7", D: "#0f172a", Y: "#fde047" }, grid: [
+      "...BBBBBB...","..BCCCCCCB..",".BCDYYYYDCB.",".BCDYWWYDCB.",".BCDYYYYDCB.","..BCCCCCCB..","...BBBBBB...","............","............","............","............","............"
+    ]},
+    { id: "px_prism",   rarity: "ultimate",  name: "プリズムスター", palette: { W: "#ffffff", C: "#22d3ee", P: "#e879f9", Y: "#fde047" }, grid: [
+      ".....WW.....","....CWWP....","...CCWWPP...",".YYYYWWWWYYY","..YYWWWWWWY.","...PPWWCC...","....PWWC....",".....WW.....","............","............","............","............"
+    ]},
+    { id: "px_nemesis_eye", rarity: "nemesis", name: "ネメシスの深淵眼", palette: { K: "#090d16", P: "#7e22ce", R: "#f43f5e", W: "#ffffff" }, grid: [
+      "...PPPPPP...","..PKKKKKKP..",".PKRRRRRRKP.",".PKRRWWRRKP.",".PKRRRRRRKP.","..PKKKKKKP..","...PPPPPP...","............","............","............","............","............"
+    ]},
+    { id: "px_nemesis_lord", rarity: "nemesis", name: "ネメシス・オーバーロード", palette: { R: "#e11d48", P: "#9333ea", K: "#020617", Y: "#fde047" }, grid: [
+      "..R..RR..R..",".RRR.RR.RRR.",".RPPPPPPPPR.",".PPYPPPPYPP.",".PPPPPPPPPP.","..PRRRRRRP..","...PPPPPP...","............","............","............","............","............"
+    ]},
+    { id: "px_dark_star", rarity: "nemesis", name: "ダークアワードの覇王星", palette: { N: "#1e1b4b", B: "#3b82f6", R: "#f43f5e", W: "#e0e7ff" }, grid: [
+      ".....RR.....","....RWWB....","...RWWWWB...",".RRRRWWBBBB.","..RRRWWBBB..","...RWWWWB...","..RR....BB..",".R........B.","............","............","............","............"
+    ]}
+  ];
+
+  let state = {
+    pendingAwards: 0,
+    peakMilestones: {},
+    unlockedIconIds: [],
+    equippedIconId: ""
+  };
+
+  function loadAwardState() {
+    try {
+      const raw = localStorage.getItem(AWARD_STATE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          state.pendingAwards = Math.max(0, Number(parsed.pendingAwards) || 0);
+          state.peakMilestones = parsed.peakMilestones || {};
+          state.unlockedIconIds = Array.isArray(parsed.unlockedIconIds) ? parsed.unlockedIconIds : [];
+          state.equippedIconId = typeof parsed.equippedIconId === "string" ? parsed.equippedIconId : "";
+        }
+      }
+    } catch (e) {}
+  }
+  loadAwardState();
+
+  async function saveAwardState() {
+    try {
+      localStorage.setItem(AWARD_STATE_KEY, JSON.stringify(state));
+    } catch (e) {}
+
+    try {
+      if (typeof coopDb !== "undefined" && typeof coopAuth !== "undefined" && coopAuth.currentUser) {
+        const userRef = coopDoc(coopDb, "users", coopAuth.currentUser.uid);
+        const payload = {
+          darkAwardState: state,
+          equippedPixelIconId: state.equippedIconId,
+          updatedAt: Date.now()
+        };
+        if (typeof coopSetDoc === "function") {
+          await coopSetDoc(userRef, payload, { merge: true });
+        } else {
+          await coopUpdateDoc(userRef, payload);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
+    const icon = PIXEL_ICONS.find((i) => i.id === iconId);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = sizePx * dpr;
+    canvas.height = sizePx * dpr;
+    canvas.style.width = sizePx + "px";
+    canvas.style.height = sizePx + "px";
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, sizePx, sizePx);
+
+    if (!icon) {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 0, sizePx, sizePx);
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = `bold ${Math.floor(sizePx * 0.55)}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("✦", sizePx / 2, sizePx / 2);
+      return;
+    }
+
+    const cell = sizePx / 12;
+    for (let y = 0; y < 12; y++) {
+      const row = icon.grid[y] || "";
+      for (let x = 0; x < 12; x++) {
+        const ch = row[x];
+        if (ch && ch !== "." && icon.palette[ch]) {
+          ctx.fillStyle = icon.palette[ch];
+          ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell), Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+    }
+  }
+  window.renderPixelIconToCanvas = renderPixelIconToCanvas;
+  window.getEquippedPixelIconId = () => state.equippedIconId;
+
+  function checkTrophyMilestonesForDarkAwards() {
+    if (typeof window.getAllBrawlerTrophies !== "function") return;
+    const allTrophies = window.getAllBrawlerTrophies();
+    let gainedTotal = 0;
+    let firstInitialized = Object.keys(state.peakMilestones).length === 0;
+
+    for (const [charId, val] of Object.entries(allTrophies)) {
+      const t = Math.max(0, Number(val) || 0);
+      const currentStep = Math.floor(t / 10);
+      const prevStep = Number(state.peakMilestones[charId]) || 0;
+
+      if (currentStep > prevStep) {
+        const diff = currentStep - prevStep;
+        state.peakMilestones[charId] = currentStep;
+        if (firstInitialized && prevStep === 0 && currentStep > 1) {
+          gainedTotal += 1;
+        } else {
+          gainedTotal += diff;
+        }
+      }
+    }
+
+    if (gainedTotal > 0) {
+      state.pendingAwards += gainedTotal;
+      saveAwardState();
+      updateDarkAwardFloatingButton();
+    }
+  }
+
+  // 右上のプロフィールボタンのすぐ下にダークアワード通知を配置
+  function ensureDarkAwardFloatingButton() {
+    let btn = document.getElementById("darkAwardTriggerBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "darkAwardTriggerBtn";
+      btn.type = "button";
+      btn.style.cssText = [
+        "position:fixed",
+        "top:62px",
+        "right:14px",
+        "z-index:9998",
+        "display:none",
+        "align-items:center",
+        "gap:8px",
+        "background:linear-gradient(135deg, #090d16, #1e1b4b, #1e3a8a)",
+        "border:2px solid #60a5fa",
+        "border-radius:16px",
+        "padding:8px 14px",
+        "color:#e0f2fe",
+        "font-weight:900",
+        "font-size:12px",
+        "box-shadow:0 0 20px rgba(30, 58, 138, 0.85)",
+        "cursor:pointer",
+        "animation:darkAwardPulse 1.8s infinite"
+      ].join(";");
+
+      if (!document.getElementById("darkAwardAnimStyle")) {
+        const st = document.createElement("style");
+        st.id = "darkAwardAnimStyle";
+        st.textContent = `
+          @keyframes darkAwardPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(59,130,246,0.7); }
+            50% { transform: scale(1.05); box-shadow: 0 0 24px rgba(96,165,250,1); }
+          }
+          @keyframes darkStarShake {
+            0% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.16) rotate(-8deg); }
+            50% { transform: scale(0.95) rotate(8deg); }
+            75% { transform: scale(1.12) rotate(-4deg); }
+            100% { transform: scale(1) rotate(0deg); }
+          }
+        `;
+        document.head.appendChild(st);
+      }
+
+      btn.innerHTML = `
+        <span style="font-size:18px;">🌌</span>
+        <div style="display:flex; flex-direction:column; align-items:flex-start; line-height:1.15;">
+          <span style="font-size:11px; color:#93c5fd;">ダークアワード</span>
+          <span id="darkAwardCountText" style="font-size:13px; color:#ffffff;">タップで開封 ×1</span>
+        </div>
+      `;
+      btn.onclick = () => openDarkAwardDropModal();
+      document.body.appendChild(btn);
+    }
+    return btn;
+  }
+
+  function updateDarkAwardFloatingButton() {
+    const btn = ensureDarkAwardFloatingButton();
+    const isPlaying = typeof gameState !== "undefined" && (gameState.status === "playing" || gameState.status === "intro");
+    const authScreen = document.getElementById("authScreen");
+    const isAuthVisible = authScreen && !authScreen.classList.contains("hidden") && authScreen.style.display !== "none";
+
+    if (isPlaying || isAuthVisible || state.pendingAwards <= 0) {
+      btn.style.display = "none";
+      return;
+    }
+
+    btn.style.display = "flex";
+    const countEl = document.getElementById("darkAwardCountText");
+    const nextLabel = `タップで開封 ×${state.pendingAwards}`;
+    if (countEl && countEl.textContent !== nextLabel) {
+      countEl.textContent = nextLabel;
+    }
+  }
+
+  function drawDarkNavyStar(canvas, rarityObj, tapProgress) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const size = 220;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    canvas.style.width = size + "px";
+    canvas.style.height = size + "px";
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2;
+
+    const aura = ctx.createRadialGradient(cx, cy, 12, cx, cy, 98);
+    aura.addColorStop(0, rarityObj.glow);
+    aura.addColorStop(0.6, "rgba(15, 23, 42, 0.45)");
+    aura.addColorStop(1, "rgba(2, 6, 23, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 98, 0, Math.PI * 2);
+    ctx.fill();
+
+    const spikes = 5;
+    const outerR = 76 + tapProgress * 4;
+    const innerR = 35 + tapProgress * 2;
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+
+    const starGrad = ctx.createLinearGradient(cx - 60, cy - 70, cx + 60, cy + 75);
+    starGrad.addColorStop(0, "#090d16");
+    starGrad.addColorStop(0.45, "#172554");
+    starGrad.addColorStop(0.8, rarityObj.starBot);
+    starGrad.addColorStop(1, rarityObj.color);
+
+    ctx.fillStyle = starGrad;
+    ctx.shadowColor = rarityObj.color;
+    ctx.shadowBlur = 22;
+    ctx.fill();
+
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = rarityObj.color;
+    ctx.stroke();
+
+    const coreGrad = ctx.createRadialGradient(cx - 10, cy - 12, 2, cx, cy, 28);
+    coreGrad.addColorStop(0, "rgba(191, 219, 254, 0.85)");
+    coreGrad.addColorStop(0.5, "rgba(30, 58, 138, 0.5)");
+    coreGrad.addColorStop(1, "rgba(9, 13, 22, 0)");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function openDarkAwardDropModal() {
+    if (state.pendingAwards <= 0) return;
+
+    let modal = document.getElementById("darkAwardOpenModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "darkAwardOpenModal";
+      modal.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "z-index:10080",
+        "display:flex",
+        "flex-direction:column",
+        "align-items:center",
+        "justify-content:center",
+        "background:radial-gradient(circle at center, #0f172a 0%, #020617 100%)",
+        "user-select:none",
+        "padding:20px"
+      ].join(";");
+      document.body.appendChild(modal);
+    }
+
+    const roll = Math.random() * 100;
+    let targetIdx = 0;
+    if (roll < 30) targetIdx = 0;
+    else if (roll < 54) targetIdx = 1;
+    else if (roll < 72) targetIdx = 2;
+    else if (roll < 84) targetIdx = 3;
+    else if (roll < 92) targetIdx = 4;
+    else if (roll < 96.5) targetIdx = 5;
+    else if (roll < 99) targetIdx = 6;
+    else targetIdx = 7;
+
+    let currentIdx = 0;
+    let tapsDone = 0;
+    const totalTapsNeeded = 4;
+    let opened = false;
+
+    modal.style.display = "flex";
+    modal.innerHTML = `
+      <div style="font-size:13px; font-weight:900; letter-spacing:2px; color:#60a5fa; margin-bottom:6px;">DARK AWARD</div>
+      <div id="daRarityTitle" style="font-size:32px; font-weight:900; color:#94a3b8; text-shadow:0 0 18px rgba(148,163,184,0.6); margin-bottom:10px;">コモン</div>
+      <div id="daTapDots" style="display:flex; gap:8px; margin-bottom:16px;"></div>
+      <div id="daStarWrap" style="cursor:pointer; display:flex; align-items:center; justify-content:center;">
+        <canvas id="daStarCanvas"></canvas>
+      </div>
+      <div id="daHintText" style="margin-top:18px; font-size:14px; font-weight:900; color:#cbd5e1;">星をタップして進化させよう！</div>
+      <div id="daRewardArea" style="display:none; flex-direction:column; align-items:center; margin-top:14px; background:rgba(15,23,42,0.92); border:2px solid #38bdf8; border-radius:20px; padding:18px 26px; text-align:center;"></div>
+    `;
+
+    const rarityTitleEl = document.getElementById("daRarityTitle");
+    const tapDotsEl = document.getElementById("daTapDots");
+    const starWrapEl = document.getElementById("daStarWrap");
+    const starCanvas = document.getElementById("daStarCanvas");
+    const hintEl = document.getElementById("daHintText");
+    const rewardArea = document.getElementById("daRewardArea");
+
+    function updateDropVisual() {
+      const rObj = RARITIES[currentIdx];
+      rarityTitleEl.textContent = rObj.name;
+      rarityTitleEl.style.color = rObj.color;
+      rarityTitleEl.style.textShadow = `0 0 22px ${rObj.glow}`;
+
+      tapDotsEl.innerHTML = Array.from({ length: totalTapsNeeded }).map((_, idx) => {
+        const active = idx < tapsDone;
+        return `<span style="width:12px; height:12px; border-radius:999px; background:${active ? rObj.color : "rgba(148,163,184,0.25)"}; box-shadow:${active ? `0 0 10px ${rObj.color}` : "none"};"></span>`;
+      }).join("");
+
+      drawDarkNavyStar(starCanvas, rObj, tapsDone);
+    }
+    updateDropVisual();
+
+    starWrapEl.onclick = async () => {
+      if (opened) return;
+
+      tapsDone += 1;
+      starCanvas.style.animation = "none";
+      void starCanvas.offsetWidth;
+      starCanvas.style.animation = "darkStarShake 0.32s ease";
+
+      if (tapsDone < totalTapsNeeded) {
+        const remainingTaps = totalTapsNeeded - tapsDone;
+        const remainingSteps = targetIdx - currentIdx;
+        if (remainingSteps > 0) {
+          const stepUp = Math.max(1, Math.ceil(remainingSteps / (remainingTaps + 1)));
+          currentIdx = Math.min(targetIdx, currentIdx + stepUp);
+        }
+        updateDropVisual();
+        return;
+      }
+
+      currentIdx = targetIdx;
+      opened = true;
+      updateDropVisual();
+
+      state.pendingAwards = Math.max(0, state.pendingAwards - 1);
+
+      const finalRarity = RARITIES[currentIdx];
+      const pool = PIXEL_ICONS.filter((ic) => ic.rarity === finalRarity.id);
+      const picked = pool[Math.floor(Math.random() * pool.length)] || PIXEL_ICONS[0];
+
+      const isNew = !state.unlockedIconIds.includes(picked.id);
+      if (isNew) {
+        state.unlockedIconIds.push(picked.id);
+        if (!state.equippedIconId) {
+          state.equippedIconId = picked.id;
+        }
+      }
+      await saveAwardState();
+      updateDarkAwardFloatingButton();
+
+      starWrapEl.style.display = "none";
+      tapDotsEl.style.display = "none";
+      hintEl.style.display = "none";
+
+      rewardArea.style.display = "flex";
+      rewardArea.style.borderColor = finalRarity.color;
+      rewardArea.innerHTML = `
+        <div style="font-size:11px; font-weight:900; color:${finalRarity.color}; margin-bottom:6px;">${isNew ? "✨ NEW ドット絵アイコン獲得！" : "重複変換（すでに所持済み）"}</div>
+        <div style="background:#020617; border:2px solid ${finalRarity.color}; border-radius:16px; padding:12px; margin-bottom:10px; box-shadow:0 0 20px ${finalRarity.glow};">
+          <canvas id="daRewardPixelCanvas"></canvas>
+        </div>
+        <div style="font-size:18px; font-weight:900; color:#ffffff; margin-bottom:12px;">${picked.name}</div>
+        <div style="display:flex; gap:10px;">
+          <button id="daEquipNowBtn" type="button" style="background:linear-gradient(180deg,#38bdf8,#0284c7); color:#0f172a; font-weight:900; font-size:13px; padding:9px 18px; border-radius:12px; border:none; cursor:pointer;">すぐ装備する</button>
+          <button id="daCloseDropBtn" type="button" style="background:rgba(148,163,184,0.2); color:#f8fafc; font-weight:900; font-size:13px; padding:9px 18px; border-radius:12px; border:1px solid #64748b; cursor:pointer;">閉じる</button>
+        </div>
+      `;
+
+      const rewardCanvas = document.getElementById("daRewardPixelCanvas");
+      if (rewardCanvas) renderPixelIconToCanvas(rewardCanvas, picked.id, 72);
+
+      document.getElementById("daEquipNowBtn").onclick = async () => {
+        state.equippedIconId = picked.id;
+        await saveAwardState();
+        modal.style.display = "none";
+        if (state.pendingAwards > 0) openDarkAwardDropModal();
+      };
+      document.getElementById("daCloseDropBtn").onclick = () => {
+        modal.style.display = "none";
+        if (state.pendingAwards > 0) openDarkAwardDropModal();
+      };
+    };
+  }
+
+  function syncPixelIconToProfileBadge() {
+    const profileBtn = document.getElementById("openMyProfileBtn");
+    if (!profileBtn) return;
+
+    let badgeCanvas = document.getElementById("profileBtnPixelCanvas");
+    if (!badgeCanvas) {
+      const firstIconSpan = profileBtn.querySelector("span");
+      if (firstIconSpan) {
+        badgeCanvas = document.createElement("canvas");
+        badgeCanvas.id = "profileBtnPixelCanvas";
+        badgeCanvas.style.cssText = "border-radius:8px; border:1.5px solid #38bdf8; background:#020617; image-rendering:pixelated;";
+        firstIconSpan.replaceWith(badgeCanvas);
+      }
+    }
+    if (badgeCanvas && badgeCanvas.dataset.renderedIcon !== state.equippedIconId) {
+      badgeCanvas.dataset.renderedIcon = state.equippedIconId;
+      renderPixelIconToCanvas(badgeCanvas, state.equippedIconId, 28);
+    }
+  }
+
+  function injectPixelIconWardrobeIntoProfileModal() {
+    const modal = document.getElementById("playerProfileModal");
+    if (!modal || modal.style.display === "none") return;
+
+    const headerTitle = document.getElementById("ppmHeaderTitle");
+    const isSelf = headerTitle && headerTitle.textContent.includes("マイプロフィール");
+
+    let section = document.getElementById("ppmPixelIconSection");
+    if (!section) {
+      const container = modal.firstElementChild;
+      if (!container) return;
+      section = document.createElement("div");
+      section.id = "ppmPixelIconSection";
+      section.style.cssText = "margin-bottom:14px;";
+      section.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-size:12px; font-weight:900; color:#38bdf8;">🎨 ドット絵アイコン（ダークアワード報酬）</span>
+          <span id="ppmPixelCountBadge" style="font-size:11px; font-weight:800; color:#94a3b8;"></span>
+        </div>
+        <div id="ppmPixelIconGrid" style="display:grid; grid-template-columns:repeat(6, 1fr); gap:6px;"></div>
+      `;
+      const titlesList = document.getElementById("ppmTitlesList");
+      if (titlesList && titlesList.parentElement) {
+        container.insertBefore(section, titlesList.parentElement);
+      } else {
+        container.appendChild(section);
+      }
+    }
+
+    section.style.display = isSelf ? "block" : "none";
+    if (!isSelf) return;
+
+    const countBadge = document.getElementById("ppmPixelCountBadge");
+    if (countBadge) {
+      countBadge.textContent = `所持: ${state.unlockedIconIds.length}/${PIXEL_ICONS.length}`;
+    }
+
+    const grid = document.getElementById("ppmPixelIconGrid");
+    if (!grid) return;
+
+    grid.innerHTML = PIXEL_ICONS.map((ic) => {
+      const unlocked = state.unlockedIconIds.includes(ic.id);
+      const equipped = state.equippedIconId === ic.id;
+      const rObj = RARITIES.find((r) => r.id === ic.rarity) || RARITIES[0];
+      const borderCol = equipped ? "#22c55e" : (unlocked ? rObj.color : "rgba(71,85,105,0.4)");
+
+      return `
+        <div class="ppm-px-cell" data-icon-id="${ic.id}" data-unlocked="${unlocked ? "1" : "0"}" title="${unlocked ? ic.name + ' (' + rObj.name + ')' : '未解放'}"
+          style="aspect-ratio:1/1; background:#020617; border:2px solid ${borderCol}; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:${unlocked ? "pointer" : "default"}; opacity:${unlocked ? "1" : "0.32"}; position:relative;">
+          <canvas class="ppm-px-canvas" data-icon-id="${ic.id}" style="image-rendering:pixelated;"></canvas>
+          ${equipped ? `<span style="position:absolute; bottom:-4px; right:-4px; background:#16a34a; color:#fff; font-size:9px; font-weight:900; padding:0 4px; border-radius:6px;">✓</span>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    grid.querySelectorAll(".ppm-px-canvas").forEach((c) => {
+      renderPixelIconToCanvas(c, c.dataset.iconId, 34);
+    });
+
+    grid.querySelectorAll(".ppm-px-cell").forEach((cell) => {
+      if (cell.dataset.unlocked === "1") {
+        cell.onclick = async () => {
+          state.equippedIconId = cell.dataset.iconId;
+          await saveAwardState();
+          syncPixelIconToProfileBadge();
+          injectPixelIconWardrobeIntoProfileModal();
+        };
+      }
+    });
+  }
+
+  setInterval(() => {
+    checkTrophyMilestonesForDarkAwards();
+    updateDarkAwardFloatingButton();
+    syncPixelIconToProfileBadge();
+    injectPixelIconWardrobeIntoProfileModal();
+  }, 250);
+})();
