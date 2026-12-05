@@ -11561,9 +11561,9 @@ function applyRemoteCoopPacket(data) {
   }
 
 // ==========================================================================
-  // 高精細ダークスター描画ヘルパー（Retina高画質Canvas）
+  // 高精細・漆黒のダークスター描画ヘルパー（真ん中に黒色の星＋レアリティ発光）
   // ==========================================================================
-  function drawHighResDarkStar(canvas, rObj, tapProgress = 0, sizePx = 220) {
+  function drawHighResDarkStar(canvas, rObj, tapProgress = 0, sizePx = 240) {
     if (!canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = sizePx * dpr;
@@ -11578,15 +11578,15 @@ function applyRemoteCoopPacket(data) {
     const cx = sizePx / 2;
     const cy = sizePx / 2;
 
-    // 1. 背面オーラ＆放射光線
-    const outerGlow = ctx.createRadialGradient(cx, cy, sizePx * 0.05, cx, cy, sizePx * 0.48);
+    // 1. 背後から溢れ出すレアリティオーラ（黒星を際立たせる強い逆光）
+    const outerGlow = ctx.createRadialGradient(cx, cy, sizePx * 0.08, cx, cy, sizePx * 0.49);
     outerGlow.addColorStop(0, "#ffffff");
-    outerGlow.addColorStop(0.28, rObj.color);
-    outerGlow.addColorStop(0.65, rObj.glow);
-    outerGlow.addColorStop(1, "rgba(0,0,0,0)");
+    outerGlow.addColorStop(0.25, rObj.color);
+    outerGlow.addColorStop(0.62, rObj.glow);
+    outerGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = outerGlow;
     ctx.beginPath();
-    ctx.arc(cx, cy, sizePx * 0.48, 0, Math.PI * 2);
+    ctx.arc(cx, cy, sizePx * 0.49, 0, Math.PI * 2);
     ctx.fill();
 
     // 2. 回転エネルギーリング
@@ -11595,27 +11595,23 @@ function applyRemoteCoopPacket(data) {
     ctx.rotate(tapProgress * 0.45);
     ctx.strokeStyle = rObj.color;
     ctx.lineWidth = 2.5;
-    ctx.setLineDash([12, 8]);
+    ctx.setLineDash([14, 8]);
     ctx.beginPath();
-    ctx.arc(0, 0, sizePx * 0.38, 0, Math.PI * 2);
+    ctx.arc(0, 0, sizePx * 0.41, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
-    // 3. 立体8芒ダークスター本体
-    const spikes = 8;
-    const outerR = sizePx * (0.31 + tapProgress * 0.015);
-    const innerR = sizePx * 0.13;
+    // 3. 真ん中の「黒色の5芒星（★）」本体
+    const spikes = 5;
+    const outerR = sizePx * (0.35 + tapProgress * 0.015);
+    const innerR = outerR * 0.45;
 
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.shadowColor = rObj.color;
-    ctx.shadowBlur = 24;
 
-    const starGrad = ctx.createLinearGradient(0, -outerR, 0, outerR);
-    starGrad.addColorStop(0, "#ffffff");
-    starGrad.addColorStop(0.35, rObj.color);
-    starGrad.addColorStop(0.75, rObj.starBot);
-    starGrad.addColorStop(1, "#090d16");
+    // 星の後ろにレアリティ色の強い発光シャドウ
+    ctx.shadowColor = rObj.color;
+    ctx.shadowBlur = 32;
 
     ctx.beginPath();
     for (let i = 0; i < spikes * 2; i++) {
@@ -11627,22 +11623,48 @@ function applyRemoteCoopPacket(data) {
       else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.fillStyle = starGrad;
+
+    // 漆黒の立体グラデーション塗り
+    const blackStarGrad = ctx.createLinearGradient(0, -outerR, 0, outerR);
+    blackStarGrad.addColorStop(0, "#1e293b");
+    blackStarGrad.addColorStop(0.35, "#090d16");
+    blackStarGrad.addColorStop(1, "#000000");
+    ctx.fillStyle = blackStarGrad;
     ctx.fill();
 
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#ffffff";
+    // レアリティ色で輝く外枠ライン
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = rObj.color;
     ctx.stroke();
 
-    // 4. 中央コアクリスタル
-    const coreGrad = ctx.createRadialGradient(-4, -4, 1, 0, 0, innerR * 0.72);
+    // 4. 黒星に立体感を与える内側の鋭いハイライトエッジ
+    ctx.shadowBlur = 0;
+    const bevelR = outerR * 0.84;
+    const bevelInnerR = innerR * 0.84;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? bevelR : bevelInnerR;
+      const angle = (i * Math.PI) / spikes - Math.PI / 2;
+      const x = Math.cos(angle) * r;
+      const y = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.stroke();
+
+    // 5. 中心で脈打つダークコアの瞳
+    const coreGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, innerR * 0.42);
     coreGrad.addColorStop(0, "#ffffff");
-    coreGrad.addColorStop(0.5, rObj.color);
-    coreGrad.addColorStop(1, "#020617");
+    coreGrad.addColorStop(0.45, rObj.color);
+    coreGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = coreGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, innerR * 0.72, 0, Math.PI * 2);
+    ctx.arc(0, 0, innerR * 0.42, 0, Math.PI * 2);
     ctx.fill();
+
     ctx.restore();
   }
 
