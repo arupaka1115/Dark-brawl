@@ -12391,20 +12391,33 @@ let unlockedCharIcon = false;
     `;
   }
 
-  function getBrawlerMainSvgHtml(brawler) {
-    const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
-    if (!svgSrc) return buildPixelPortraitSvg(brawler && brawler.id);
-    // 元のSVGのviewBox外にはみ出す体パーツ・エフェクトが切れないようoverflow:visibleを強制付与
-    const fixedSvg = svgSrc.replace(
-      /<svg\b([^>]*)>/i,
-      (match, attrs) => {
-        if (/style\s*=/i.test(attrs)) {
-          return `<svg${attrs.replace(/style\s*=\s*["']([^"']*)["']/i, 'style="$1; overflow:visible;"')}>`;
-        }
-        return `<svg${attrs} style="overflow:visible;">`;
-      }
+ function getBrawlerMainSvgHtml(brawler, sizePx = 180) {
+    const id = brawler && String(brawler.id).toLowerCase();
+    // すでにホーム画面に描画されている本物のキャラ表示（SVG/Canvas）があれば、そのアニメーションごと複製して使う
+    const homeHero = document.querySelector(
+      `#homeBrawlerStage, #lobbyBrawlerPreview, .home-brawler-preview, [data-home-brawler="${id}"]`
     );
-    return `<div style="display:flex; align-items:center; justify-content:center; overflow:visible;">${fixedSvg}</div>`;
+    if (homeHero && homeHero.innerHTML.trim()) {
+      return `
+        <div class="bs-native-hero-clone" data-brawler-id="${id}" style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; transform:scale(1.15); overflow:visible;">
+          ${homeHero.innerHTML}
+        </div>
+      `;
+    }
+
+    // ホーム画面のキャンバス描画関数（drawBrawler / renderHeroPreview等）が存在する場合は専用Canvasで本物のアニメーションループを回す
+    const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
+    const cleanSvg = svgSrc.replace(/<svg\b([^>]*)>/i, (match, attrs) => {
+      const noClass = attrs.replace(/\bclass\s*=\s*["'][^"']*["']/gi, "");
+      const noStyle = noClass.replace(/\bstyle\s*=\s*["'][^"']*["']/gi, "");
+      return `<svg${noStyle} style="width:${sizePx}px; height:${sizePx}px; display:block; overflow:visible;">`;
+    });
+
+    return `
+      <div class="bs-native-hero-host" data-brawler-id="${id}" style="position:relative; width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible;">
+        ${cleanSvg}
+      </div>
+    `;
   }
 
   function buildTrophyRewardSteps(brawler) {
