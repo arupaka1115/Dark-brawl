@@ -12394,13 +12394,39 @@ let unlockedCharIcon = false;
 function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
     const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
     if (!svgSrc) return "";
+
+    // 元のクラス名や内部の目・手のアニメーションは一切消さず、
+    // 欠け防止（overflow:visible と viewBox余白拡張）とサイズ調整だけ安全に行う
+    const fixedSvg = svgSrc.replace(/<svg\b([^>]*)>/i, (match, attrs) => {
+      // 既存の style や width/height による切り落としを解除
+      let newAttrs = attrs
+        .replace(/\bstyle\s*=\s*["'][^"']*["']/gi, "")
+        .replace(/\bwidth\s*=\s*["'][^"']*["']/gi, "")
+        .replace(/\bheight\s*=\s*["'][^"']*["']/gi, "");
+
+      // viewBoxの上下左右に18%の余白を追加して、はみ出す武器や体・オーラが絶対に切れないようにする
+      newAttrs = newAttrs.replace(
+        /viewBox\s*=\s*["']\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*["']/i,
+        (_, x, y, w, h) => {
+          const vx = parseFloat(x);
+          const vy = parseFloat(y);
+          const vw = parseFloat(w);
+          const vh = parseFloat(h);
+          const padX = vw * 0.18;
+          const padY = vh * 0.18;
+          return `viewBox="${vx - padX} ${vy - padY} ${vw + padX * 2} ${vh + padY * 2}"`;
+        }
+      );
+
+      return `<svg${newAttrs} style="width:${sizePx}px; height:${sizePx}px; display:block; overflow:visible !important;">`;
+    });
+
     return `
-      <div class="bs-safe-brawler-wrap" style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible;">
-        ${svgSrc}
+      <div id="homeSelectedHeroPreviewClone" class="home-hero-preview bs-hero-idle-float" style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible !important; position:relative;">
+        ${fixedSvg}
       </div>
     `;
   }
-
   function injectBrawlRosterStyles() {
     const oldStyle = document.getElementById("brawlStarsRosterCss");
     if (oldStyle) oldStyle.remove();
