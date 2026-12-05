@@ -546,12 +546,16 @@ document.getElementById("loginBtn").onclick = async () => {
 };
 
 import("./script.js?v=" + Date.now()).then(async () => {
-  await import("./magnarts.js?v=" + Date.now());
+  const v = "?v=" + Date.now();
+  await import("./brawlers-data.js" + v);
+  await import("./brawler-models.js" + v);
+  await import("./ui-trophy-road.js" + v);
+  await import("./battle-skills.js" + v);
   if (window.currentUser) {
     onAuthSuccess(window.currentUser, window.playerStats);
   }
 }).catch(e => {
-  document.getElementById("authMessage").textContent = "script.jsエラー: " + e.message;
+  document.getElementById("authMessage").textContent = "読み込みエラー: " + e.message;
 });
 </script>
 </body>
