@@ -12394,7 +12394,17 @@ let unlockedCharIcon = false;
   function getBrawlerMainSvgHtml(brawler) {
     const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
     if (!svgSrc) return buildPixelPortraitSvg(brawler && brawler.id);
-    return `<div style="display:flex; align-items:center; justify-content:center;">${svgSrc}</div>`;
+    // 元のSVGのviewBox外にはみ出す体パーツ・エフェクトが切れないようoverflow:visibleを強制付与
+    const fixedSvg = svgSrc.replace(
+      /<svg\b([^>]*)>/i,
+      (match, attrs) => {
+        if (/style\s*=/i.test(attrs)) {
+          return `<svg${attrs.replace(/style\s*=\s*["']([^"']*)["']/i, 'style="$1; overflow:visible;"')}>`;
+        }
+        return `<svg${attrs} style="overflow:visible;">`;
+      }
+    );
+    return `<div style="display:flex; align-items:center; justify-content:center; overflow:visible;">${fixedSvg}</div>`;
   }
 
   function buildTrophyRewardSteps(brawler) {
