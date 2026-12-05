@@ -12392,38 +12392,60 @@ let unlockedCharIcon = false;
   }
 
 function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
-    const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
-    if (!svgSrc) return "";
+    if (!brawler) return "";
+    const roleId = String(brawler.id || "blaze").toLowerCase();
+    const uid = `bs-brawler-stage-${roleId}-${Math.random().toString(36).slice(2, 7)}`;
 
-    // 元のクラス名や内部の目・手のアニメーションは一切消さず、
-    // 欠け防止（overflow:visible と viewBox余白拡張）とサイズ調整だけ安全に行う
-    const fixedSvg = svgSrc.replace(/<svg\b([^>]*)>/i, (match, attrs) => {
-      // 既存の style や width/height による切り落としを解除
-      let newAttrs = attrs
-        .replace(/\bstyle\s*=\s*["'][^"']*["']/gi, "")
-        .replace(/\bwidth\s*=\s*["'][^"']*["']/gi, "")
-        .replace(/\bheight\s*=\s*["'][^"']*["']/gi, "");
+    setTimeout(() => {
+      const canvas = document.getElementById(uid);
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
 
-      // viewBoxの上下左右に18%の余白を追加して、はみ出す武器や体・オーラが絶対に切れないようにする
-      newAttrs = newAttrs.replace(
-        /viewBox\s*=\s*["']\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*["']/i,
-        (_, x, y, w, h) => {
-          const vx = parseFloat(x);
-          const vy = parseFloat(y);
-          const vw = parseFloat(w);
-          const vh = parseFloat(h);
-          const padX = vw * 0.18;
-          const padY = vh * 0.18;
-          return `viewBox="${vx - padX} ${vy - padY} ${vw + padX * 2} ${vh + padY * 2}"`;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const stageW = sizePx + 50; // 武器やマント・帽子が絶対に切れない左右余白
+      const stageH = sizePx + 40; // 頭頂部から足元まで収まる上下余白
+      canvas.width = Math.floor(stageW * dpr);
+      canvas.height = Math.floor(stageH * dpr);
+
+      // drawBrawlerModelOnly が参照するキャラクター状態オブジェクト
+      const previewEnt = {
+        id: roleId,
+        role: roleId,
+        facingAngle: Math.PI / 2,
+        capePhase: 0,
+        walkAnim: 0,
+        isFlashing: false,
+        hitFlash: 0
+      };
+
+      let t = 0;
+      function renderLoop() {
+        if (!document.body.contains(canvas)) return;
+        t += 0.04;
+        previewEnt.capePhase += 0.08;
+        previewEnt.walkAnim += 0.05;
+        // 正面（Math.PI / 2）を向きつつ、目線と顔が自然に少しだけ左右に動く
+        previewEnt.facingAngle = Math.PI / 2 + Math.sin(t * 0.8) * 0.28;
+
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, stageW, stageH);
+
+        if (typeof drawBrawlerModelOnly === "function") {
+          // 足元を stageH * 0.80 に配置し、頭上の王冠・帽子まで余白内に完全表示
+          drawBrawlerModelOnly(ctx, previewEnt, stageW / 2, stageH * 0.80, 2.15);
         }
-      );
+        ctx.restore();
 
-      return `<svg${newAttrs} style="width:${sizePx}px; height:${sizePx}px; display:block; overflow:visible !important;">`;
-    });
+        requestAnimationFrame(renderLoop);
+      }
+      renderLoop();
+    }, 0);
 
     return `
-      <div id="homeSelectedHeroPreviewClone" class="home-hero-preview bs-hero-idle-float" style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible !important; position:relative;">
-        ${fixedSvg}
+      <div style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible; position:relative;">
+        <canvas id="${uid}" style="width:${sizePx + 50}px; height:${sizePx + 40}px; display:block; pointer-events:none; flex-shrink:0;"></canvas>
       </div>
     `;
   }
