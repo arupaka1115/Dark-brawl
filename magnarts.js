@@ -1,5 +1,5 @@
 // ============================================================================
-// magnarts.js - 新キャラ「マグナーツ（MAGNARTS）」完全統合モジュール
+// magnarts.js - 新キャラ「マグナーツ（MAGNARTS）」完全統合モジュール（修正版）
 // ============================================================================
 (function () {
   "use strict";
@@ -50,31 +50,32 @@
 
   window.MAGNARTS_DATA = MAGNARTS_DATA;
 
-  // ピクセルアート風ポートレートSVG（新キャラ選択画面のカード用）
+  // カード枠いっぱいに大きく表示されるピクセルアート風ポートレートSVG
   const MAGNARTS_PIXEL_PORTRAIT = `
-    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" style="width:92px; height:92px; display:block;">
+    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; max-width:138px; max-height:138px; display:block; margin:auto;">
       <!-- U字磁石アーチ -->
-      <rect x="4" y="1" width="8" height="2" fill="#94a3b8"/>
-      <rect x="3" y="2" width="2" height="4" fill="#94a3b8"/>
-      <rect x="11" y="2" width="2" height="4" fill="#94a3b8"/>
+      <rect x="3" y="0" width="10" height="2" fill="#94a3b8"/>
+      <rect x="2" y="1" width="2" height="5" fill="#94a3b8"/>
+      <rect x="12" y="1" width="2" height="5" fill="#94a3b8"/>
       <!-- N極(赤) / S極(青) 先端 -->
-      <rect x="3" y="5" width="2" height="2" fill="#ef4444"/>
-      <rect x="11" y="5" width="2" height="2" fill="#3b82f6"/>
+      <rect x="2" y="4" width="2" height="2" fill="#ef4444"/>
+      <rect x="12" y="4" width="2" height="2" fill="#3b82f6"/>
       <!-- ヘルメット＆バイザー本体 -->
-      <rect x="2" y="7" width="12" height="7" fill="#1e293b"/>
-      <rect x="3" y="8" width="10" height="5" fill="#090d16"/>
+      <rect x="1" y="6" width="14" height="8" fill="#1e293b"/>
+      <rect x="2" y="7" width="12" height="6" fill="#090d16"/>
       <!-- 左目(赤・マイナス) -->
-      <rect x="4" y="9" width="3" height="2" fill="#ef4444"/>
-      <rect x="4" y="9" width="3" height="1" fill="#fca5a5"/>
+      <rect x="3" y="8" width="4" height="3" fill="#ef4444"/>
+      <rect x="3" y="9" width="4" height="1" fill="#ffffff"/>
       <!-- 右目(青・プラス) -->
-      <rect x="9" y="9" width="3" height="2" fill="#38bdf8"/>
-      <rect x="10" y="8" width="1" height="3" fill="#bae6fd"/>
+      <rect x="9" y="8" width="4" height="3" fill="#38bdf8"/>
+      <rect x="9" y="9" width="4" height="1" fill="#ffffff"/>
+      <rect x="10" y="8" width="2" height="3" fill="#ffffff"/>
       <!-- 黄色スピーカー口 -->
-      <rect x="5" y="12" width="6" height="1" fill="#facc15"/>
+      <rect x="4" y="12" width="8" height="1" fill="#facc15"/>
       <!-- 肩アーマー -->
-      <rect x="1" y="14" width="14" height="2" fill="#334155"/>
-      <rect x="1" y="14" width="2" height="2" fill="#ef4444"/>
-      <rect x="13" y="14" width="2" height="2" fill="#3b82f6"/>
+      <rect x="0" y="14" width="16" height="2" fill="#334155"/>
+      <rect x="0" y="14" width="3" height="2" fill="#ef4444"/>
+      <rect x="13" y="14" width="3" height="2" fill="#3b82f6"/>
     </svg>
   `;
 
@@ -247,11 +248,122 @@
     }
   }
 
+  // 詳細モーダル内の「タイタン」表示をマグナーツへ書き換える処理
+  function patchDetailModalForMagnarts() {
+    // すでに開いている詳細画面（モーダル）を探す
+    const candidates = document.querySelectorAll("div");
+    let modalRoot = null;
+    for (const el of candidates) {
+      if (
+        el.offsetWidth > 260 &&
+        el.offsetHeight > 260 &&
+        (el.textContent.includes("タイタン") || el.textContent.includes("TITAN")) &&
+        (el.textContent.includes("最大HP") || el.textContent.includes("通常攻撃") || el.textContent.includes("選択"))
+      ) {
+        modalRoot = el;
+      }
+    }
+    if (!modalRoot) return false;
+
+    // テキストノードをタイタン -> マグナーツのスペックに置換
+    const walker = document.createTreeWalker(modalRoot, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const t = node.nodeValue;
+      if (!t || !t.trim()) continue;
+      if (t.includes("タイタン")) node.nodeValue = t.replace(/タイタン/g, "マグナーツ");
+      else if (t.includes("TITAN")) node.nodeValue = t.replace(/TITAN/g, "MAGNARTS");
+      else if (t.includes("多面体ダーク装甲") || t.includes("重装巨兵")) node.nodeValue = MAGNARTS_DATA.desc;
+      else if (t.includes("11000") || t.includes("11,000") || t.includes("12000") || t.includes("12,000")) {
+        node.nodeValue = t.replace(/1[12],?000/g, "13,200");
+      } else if (t.includes("3スロット") || t.includes("3発")) {
+        node.nodeValue = t.replace(/3スロット|3発/g, "1スロット(1.90s)");
+      }
+    }
+
+    // ヒーロー立ち絵エリア（#bsSpinningHeroBox または大きなSVG/Canvas）をマグナーツのアニメーションCanvasに差し替え
+    const heroBox =
+      modalRoot.querySelector("#bsSpinningHeroBox") ||
+      modalRoot.querySelector(".bs-spinning-hero") ||
+      (modalRoot.querySelector("svg") && modalRoot.querySelector("svg").parentElement);
+
+    if (heroBox && !heroBox.dataset.magnartsPatched) {
+      heroBox.dataset.magnartsPatched = "1";
+      heroBox.style.animation = "none";
+      heroBox.style.transform = "none";
+      heroBox.style.overflow = "visible";
+
+      const uid = "magnarts-detail-canvas-" + Math.random().toString(36).slice(2, 7);
+      heroBox.innerHTML = `<canvas id="${uid}" style="width:220px; height:210px; display:block; margin:auto; pointer-events:none;"></canvas>`;
+
+      const canvas = document.getElementById(uid);
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = 220 * dpr;
+        canvas.height = 210 * dpr;
+
+        const previewEnt = {
+          id: "magnarts",
+          role: "magnarts",
+          facingAngle: Math.PI / 2,
+          capePhase: 0,
+          walkAnim: 0,
+          isFlashing: false,
+          hitFlash: 0
+        };
+
+        let t = 0;
+        function loop() {
+          if (!document.body.contains(canvas)) return;
+          t += 0.04;
+          previewEnt.capePhase += 0.08;
+          previewEnt.walkAnim += 0.05;
+          previewEnt.facingAngle = Math.PI / 2 + Math.sin(t * 0.8) * 0.28;
+
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, 220, 210);
+          drawMagnartsModel(ctx, previewEnt);
+          ctx.translate(110, 168);
+          ctx.scale(2.2, 2.2);
+          ctx.clearRect(-110, -168, 220, 210);
+          drawMagnartsModel(ctx, previewEnt);
+          ctx.restore();
+          requestAnimationFrame(loop);
+        }
+        loop();
+      }
+    }
+
+    // 「このキャラで選択」ボタン押下時にマグナーツを選択状態にする
+    modalRoot.querySelectorAll("button").forEach((btn) => {
+      if (!btn.dataset.magnartsSelectBound && (btn.textContent.includes("選択") || btn.textContent.includes("決定"))) {
+        btn.dataset.magnartsSelectBound = "1";
+        btn.addEventListener("click", () => {
+          setTimeout(() => {
+            window.selectedBrawlerId = "magnarts";
+            localStorage.setItem("selectedBrawlerId", "magnarts");
+            const nameDisp = document.getElementById("homeHeroNameDisplay") || document.getElementById("selectedBrawlerName");
+            const subTag = document.getElementById("homeHeroSubTag") || document.getElementById("selectedBrawlerTagline");
+            const catBadge = document.getElementById("homeSelectedCatBadge");
+            const miniIcon = document.getElementById("homeSelectedMiniIcon");
+            if (nameDisp) nameDisp.textContent = "MAGNARTS - マグナーツ";
+            if (subTag) subTag.textContent = MAGNARTS_DATA.tagline;
+            if (catBadge) catBadge.textContent = "ヘビー";
+            if (miniIcon) miniIcon.innerHTML = MAGNARTS_DATA.svgMini;
+          }, 30);
+        });
+      }
+    });
+
+    return true;
+  }
+
   // 新キャラ選択画面のDOMを監視し、マグナーツのカードを自動追加
   function injectMagnartsCardToRosterUI() {
     if (document.getElementById("magnartsInjectedCard")) return;
 
-    // 既存キャラカード（「タイ...」または「ブレ...」を含むカード要素）を探す
     const allElements = document.querySelectorAll("div, button");
     let sampleCard = null;
     for (const el of allElements) {
@@ -278,18 +390,22 @@
     card.setAttribute("data-brawler", "magnarts");
     card.setAttribute("data-id", "magnarts");
 
-    // 選択中バッジがあれば外す
-    card.style.borderColor = "rgba(148, 163, 184, 0.35)";
+    card.style.borderColor = "rgba(148, 163, 184, 0.4)";
     card.style.boxShadow = "none";
     card.style.background = "linear-gradient(135deg, #1e293b 0%, #311042 100%)";
 
-    // ポートレート部分を差し替え
+    // 他キャラと同じ大きさでポートレートを表示
     const svgOrCanvas = card.querySelector("svg, canvas");
     if (svgOrCanvas && svgOrCanvas.parentElement) {
-      svgOrCanvas.parentElement.innerHTML = MAGNARTS_PIXEL_PORTRAIT;
+      const box = svgOrCanvas.parentElement;
+      box.style.display = "flex";
+      box.style.alignItems = "center";
+      box.style.justifyContent = "center";
+      box.style.width = "100%";
+      box.style.height = "100%";
+      box.innerHTML = MAGNARTS_PIXEL_PORTRAIT;
     }
 
-    // テキスト（「タイ...」→「マグ...」など）をマグナーツ表記に置換
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null);
     let node;
     while ((node = walker.nextNode())) {
@@ -301,24 +417,25 @@
       }
     }
 
+    // タップ時：既存の本物詳細モーダルを開かせた直後にマグナーツ仕様へ書き換える
     card.addEventListener("click", (e) => {
+      e.preventDefault();
       e.stopPropagation();
-      window.selectedBrawlerId = "magnarts";
-      localStorage.setItem("selectedBrawlerId", "magnarts");
-
-      const nameDisp = document.getElementById("homeHeroNameDisplay") || document.getElementById("selectedBrawlerName");
-      const subTag = document.getElementById("homeHeroSubTag") || document.getElementById("selectedBrawlerTagline");
-      const catBadge = document.getElementById("homeSelectedCatBadge");
-      const miniIcon = document.getElementById("homeSelectedMiniIcon");
-
-      if (nameDisp) nameDisp.textContent = "MAGNARTS - マグナーツ";
-      if (subTag) subTag.textContent = MAGNARTS_DATA.tagline;
-      if (catBadge) catBadge.textContent = "ヘビー";
-      if (miniIcon) miniIcon.innerHTML = MAGNARTS_DATA.svgMini;
 
       if (typeof window.openBrawlerDetailModal === "function") {
         window.openBrawlerDetailModal(MAGNARTS_DATA);
+        return;
       }
+
+      // 元のタイタンカードをクリックして詳細画面を開かせ、即座にマグナーツへ書き換え
+      sampleCard.click();
+      let tries = 0;
+      const timer = setInterval(() => {
+        tries++;
+        if (patchDetailModalForMagnarts() || tries > 15) {
+          clearInterval(timer);
+        }
+      }, 25);
     });
 
     gridContainer.appendChild(card);
