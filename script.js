@@ -12391,53 +12391,20 @@ let unlockedCharIcon = false;
     `;
   }
 
- function getBrawlerMainSvgHtml(brawler, sizePx = 180) {
-    const id = brawler && String(brawler.id).toLowerCase();
-    const uid = `bs-native-mount-${id}-${Math.random().toString(36).slice(2, 7)}`;
+function getBrawlerMainSvgHtml(brawler, sizePx = 180) {
+    const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
+    const cleanSvg = svgSrc.replace(/<svg\b([^>]*)>/i, (match, attrs) => {
+      const noClass = attrs.replace(/\bclass\s*=\s*["'][^"']*["']/gi, "");
+      const noStyle = noClass.replace(/\bstyle\s*=\s*["'][^"']*["']/gi, "");
+      return `<svg${noStyle} style="width:${sizePx}px; height:${sizePx}px; display:block; overflow:visible;">`;
+    });
 
-    setTimeout(() => {
-      const mount = document.getElementById(uid);
-      if (!mount) return;
-
-      // ホーム画面のメイン描画Canvas（最小サイズ以上のもの）を特定
-      const homeCanvas = Array.from(document.querySelectorAll("canvas")).find(
-        (c) => c.width >= 120 && c.height >= 120 && !c.closest("#bsCustomProfileOverlay, #brawlerDetailModal, [id*='Modal']")
-      );
-
-      if (homeCanvas) {
-        const mirror = document.createElement("canvas");
-        mirror.width = homeCanvas.width;
-        mirror.height = homeCanvas.height;
-        mirror.style.cssText = `width:${sizePx}px; height:${sizePx}px; object-fit:contain; display:block;`;
-        mount.innerHTML = "";
-        mount.appendChild(mirror);
-        const mCtx = mirror.getContext("2d");
-
-        // 元のゲーム側で選択中キャラを保持している変数があれば一時的に対象キャラIDへ切り替えて描画を同期
-        const prevSelected =
-          (window.state && window.state.selectedBrawlerId) ||
-          window.selectedBrawlerId ||
-          (window.gameState && window.gameState.selectedBrawler);
-
-        const setTempChar = (targetId) => {
-          if (window.state && "selectedBrawlerId" in window.state) window.state.selectedBrawlerId = targetId;
-          if ("selectedBrawlerId" in window) window.selectedBrawlerId = targetId;
-          if (window.gameState && "selectedBrawler" in window.gameState) window.gameState.selectedBrawler = targetId;
-        };
-
-        function syncFrame() {
-          if (!document.body.contains(mirror)) {
-            if (prevSelected) setTempChar(prevSelected);
-            return;
-          }
-          if (id) setTempChar(id);
-          mCtx.clearRect(0, 0, mirror.width, mirror.height);
-          mCtx.drawImage(homeCanvas, 0, 0);
-          requestAnimationFrame(syncFrame);
-        }
-        syncFrame();
-        return;
-      }
+    return `
+      <div style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible;">
+        ${cleanSvg}
+      </div>
+    `;
+  }
 
       // SVGアニメーション方式の場合：ホーム画面のメインSVG（アニメーションタグやCSSアニメ付き）を複製
       const homeSvg = Array.from(document.querySelectorAll("svg")).find((s) => {
