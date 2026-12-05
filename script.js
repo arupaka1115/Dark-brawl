@@ -12392,110 +12392,13 @@ let unlockedCharIcon = false;
   }
 
 function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
-    const id = brawler && String(brawler.id).toLowerCase();
-    const uid = `bs-live-hero-${id}-${Math.random().toString(36).slice(2, 7)}`;
-
-    setTimeout(() => {
-      const mount = document.getElementById(uid);
-      if (!mount) return;
-
-      // 1. ホーム画面にある「キャラ専用Canvas（幅・高さが60〜360pxの中型Canvas）」を探す
-      // ※画面全体の背景Canvas（幅400px以上）は除外する
-      const charCanvas = Array.from(document.querySelectorAll("canvas")).find((c) => {
-        const w = c.clientWidth || c.width;
-        const h = c.clientHeight || c.height;
-        return (
-          w >= 60 && w <= 360 &&
-          h >= 60 && h <= 360 &&
-          !c.closest("#bsCustomProfileOverlay, #brawlerDetailModal, [id*='Modal']")
-        );
-      });
-
-      if (charCanvas) {
-        const mirror = document.createElement("canvas");
-        mirror.width = charCanvas.width;
-        mirror.height = charCanvas.height;
-        mirror.style.cssText = `width:${sizePx}px; height:${sizePx}px; object-fit:contain; display:block; overflow:visible;`;
-        mount.innerHTML = "";
-        mount.appendChild(mirror);
-
-        const mCtx = mirror.getContext("2d");
-        function mirrorLoop() {
-          if (!document.body.contains(mirror)) return;
-          mCtx.clearRect(0, 0, mirror.width, mirror.height);
-          mCtx.drawImage(charCanvas, 0, 0);
-          requestAnimationFrame(mirrorLoop);
-        }
-        mirrorLoop();
-        return;
-      }
-
-      // 2. SVG＋CSS/SMILアニメーションで動いているホーム画面のキャラ要素を探す
-      const homeHeroSvg = Array.from(document.querySelectorAll("svg")).find((s) => {
-        const rect = s.getBoundingClientRect();
-        return (
-          rect.width >= 60 && rect.width <= 320 &&
-          rect.height >= 60 && rect.height <= 320 &&
-          !s.closest("#bsCustomProfileOverlay, #brawlerDetailModal, [id*='Modal']")
-        );
-      });
-
-      if (homeHeroSvg) {
-        const clone = homeHeroSvg.cloneNode(true);
-        clone.style.width = `${sizePx}px`;
-        clone.style.height = `${sizePx}px`;
-        clone.style.overflow = "visible";
-        mount.innerHTML = "";
-        mount.appendChild(clone);
-      }
-    }, 30);
-
-    // 初期表示＆フォールバック（viewBoxに余白を持たせて体やエフェクトが絶対に欠けないようにする）
     const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
-    const paddedSvg = svgSrc.replace(/<svg\b([^>]*)>/i, (match, attrs) => {
-      const noClass = attrs.replace(/\bclass\s*=\s*["'][^"']*["']/gi, "");
-      const noStyle = noClass.replace(/\bstyle\s*=\s*["'][^"']*["']/gi, "");
-      // viewBoxの周囲に20%の余白を追加して、はみ出す武器やエフェクトが切れるのを防ぐ
-      const withExpandedVb = noStyle.replace(
-        /viewBox\s*=\s*["']\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s*["']/i,
-        (_, x, y, w, h) => {
-          const nx = parseFloat(x) - parseFloat(w) * 0.2;
-          const ny = parseFloat(y) - parseFloat(h) * 0.2;
-          const nw = parseFloat(w) * 1.4;
-          const nh = parseFloat(h) * 1.4;
-          return `viewBox="${nx} ${ny} ${nw} ${nh}"`;
-        }
-      );
-      return `<svg${withExpandedVb} style="width:${sizePx}px; height:${sizePx}px; display:block; overflow:visible;">`;
-    });
-
+    if (!svgSrc) return "";
     return `
-      <div id="${uid}" style="width:${sizePx + 40}px; height:${sizePx + 40}px; display:flex; align-items:center; justify-content:center; overflow:visible;">
-        ${paddedSvg}
+      <div class="bs-safe-brawler-wrap" style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible;">
+        ${svgSrc}
       </div>
     `;
-  }
-  function buildTrophyRewardSteps(brawler) {
-    const steps = [];
-    const titlePhrase = getBrawler500Title(brawler);
-    for (let t = 10; t <= 500; t += 10) {
-      if (t === 500) {
-        steps.push({
-          trophy: 500,
-          icon: "👑",
-          label: `限定フレーズ「${titlePhrase}」＋ 🎒 ダークアワード ×1`,
-          type: "title"
-        });
-      } else {
-        steps.push({
-          trophy: t,
-          icon: "🎒",
-          label: "ダークアワード ×1（バックパックへ格納）",
-          type: "dark_award"
-        });
-      }
-    }
-    return steps;
   }
 
   function injectBrawlRosterStyles() {
