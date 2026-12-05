@@ -11182,7 +11182,7 @@ function applyRemoteCoopPacket(data) {
     ctx.fillRect(0, 0, sizePx, sizePx * 0.45);
   }
 
-  function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
+function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
     if (!canvas) return;
     const icon = PIXEL_ICONS.find((i) => i.id === iconId);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -11198,13 +11198,62 @@ function applyRemoteCoopPacket(data) {
     if (!icon) {
       drawRarityPixelBackground(ctx, sizePx, RARITIES[2]);
       ctx.fillStyle = "#e0f2fe";
-      ctx.shadowColor = "#38bdf8";
-      ctx.shadowBlur = 6;
       ctx.font = `bold ${Math.floor(sizePx * 0.55)}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("✦", sizePx / 2, sizePx / 2 + 1);
-      ctx.shadowBlur = 0;
+      return;
+    }
+
+    if (icon.charId && typeof PIXEL_ART_DEFS !== "undefined" && PIXEL_ART_DEFS[icon.charId]) {
+      const def = PIXEL_ART_DEFS[icon.charId];
+      const rows = def.rows;
+      const pad = sizePx * 0.08;
+      const cell = (sizePx - pad * 2) / 16;
+
+      if (icon.isNeonOutline) {
+        ctx.fillStyle = "#070f2b";
+        ctx.fillRect(0, 0, sizePx, sizePx);
+
+        const neon = icon.neonColor || "#38bdf8";
+        const isFilled = (x, y) => y >= 0 && y < 16 && x >= 0 && x < 16 && rows[y][x] !== ".";
+
+        ctx.save();
+        ctx.shadowColor = neon;
+        ctx.shadowBlur = Math.max(6, sizePx * 0.16);
+        ctx.fillStyle = neon;
+
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            if (!isFilled(x, y)) continue;
+            if (!isFilled(x - 1, y) || !isFilled(x + 1, y) || !isFilled(x, y - 1) || !isFilled(x, y + 1)) {
+              ctx.fillRect(Math.floor(pad + x * cell), Math.floor(pad + y * cell), Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#ffffff";
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            if (!isFilled(x, y)) continue;
+            if (!isFilled(x - 1, y) || !isFilled(x + 1, y) || !isFilled(x, y - 1) || !isFilled(x, y + 1)) {
+              ctx.fillRect(Math.floor(pad + x * cell + cell * 0.25), Math.floor(pad + y * cell + cell * 0.25), Math.max(1, Math.ceil(cell * 0.5)), Math.max(1, Math.ceil(cell * 0.5)));
+            }
+          }
+        }
+        ctx.restore();
+      } else {
+        drawRarityPixelBackground(ctx, sizePx, RARITIES[2]);
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            const ch = rows[y][x];
+            if (ch !== "." && def.palette[ch]) {
+              ctx.fillStyle = def.palette[ch];
+              ctx.fillRect(Math.floor(pad + x * cell), Math.floor(pad + y * cell), Math.ceil(cell), Math.ceil(cell));
+            }
+          }
+        }
+      }
       return;
     }
 
@@ -11212,31 +11261,7 @@ function applyRemoteCoopPacket(data) {
     drawRarityPixelBackground(ctx, sizePx, rObj);
 
     const pad = sizePx * 0.1;
-    const innerSize = sizePx - pad * 2;
-    const cell = innerSize / 12;
-
-    ctx.fillStyle = "rgba(2, 6, 23, 0.65)";
-    for (let y = 0; y < 12; y++) {
-      const row = icon.grid[y] || "";
-      for (let x = 0; x < 12; x++) {
-        const ch = row[x];
-        if (ch && ch !== "." && icon.palette[ch]) {
-          ctx.fillRect(Math.floor(pad + x * cell + cell * 0.35), Math.floor(pad + y * cell + cell * 0.45), Math.ceil(cell), Math.ceil(cell));
-        }
-      }
-    }
-
-    ctx.fillStyle = "#090d16";
-    const outlinePad = Math.max(1, cell * 0.18);
-    for (let y = 0; y < 12; y++) {
-      const row = icon.grid[y] || "";
-      for (let x = 0; x < 12; x++) {
-        const ch = row[x];
-        if (ch && ch !== "." && icon.palette[ch]) {
-          ctx.fillRect(Math.floor(pad + x * cell - outlinePad), Math.floor(pad + y * cell - outlinePad), Math.ceil(cell + outlinePad * 2), Math.ceil(cell + outlinePad * 2));
-        }
-      }
-    }
+    const cell = (sizePx - pad * 2) / 12;
 
     for (let y = 0; y < 12; y++) {
       const row = icon.grid[y] || "";
