@@ -1917,7 +1917,9 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
   "updateTrophyUI", "updateCurrencyUI", "showToast", "playSound",
   "selectedGameMode", "selectedBrawlerId", "selectedMap", "gameState",
   "currentUser", "playerStats", "GAME_MODES", "MAPS", "ITEMS", "SHOP_ITEMS",
-  "renderGameModeUI", "selectGameMode", "updateModeDisplay", "initLobby"
+  "renderGameModeUI", "selectGameMode", "updateModeDisplay", "initLobby",
+  "resizeCanvas", "setupCanvas", "setupControls", "setupEventListeners",
+  "bindEvents", "initAudio", "loadAssets", "dpr", "width", "height"
 ].forEach(function (key) {
   try {
     var val = eval(key);
