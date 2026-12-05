@@ -12405,35 +12405,6 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 180) {
       </div>
     `;
   }
-
-      // SVGアニメーション方式の場合：ホーム画面のメインSVG（アニメーションタグやCSSアニメ付き）を複製
-      const homeSvg = Array.from(document.querySelectorAll("svg")).find((s) => {
-        const rect = s.getBoundingClientRect();
-        return rect.width >= 70 && rect.height >= 70 && !s.closest("#bsCustomProfileOverlay, #brawlerDetailModal, [id*='Modal']");
-      });
-      if (homeSvg) {
-        const cloned = homeSvg.cloneNode(true);
-        cloned.removeAttribute("class");
-        cloned.style.cssText = `width:${sizePx}px; height:${sizePx}px; display:block; overflow:visible;`;
-        mount.innerHTML = "";
-        mount.appendChild(cloned);
-      }
-    }, 0);
-
-    const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
-    const cleanSvg = svgSrc.replace(/<svg\b([^>]*)>/i, (match, attrs) => {
-      const noClass = attrs.replace(/\bclass\s*=\s*["'][^"']*["']/gi, "");
-      const noStyle = noClass.replace(/\bstyle\s*=\s*["'][^"']*["']/gi, "");
-      return `<svg${noStyle} style="width:${sizePx}px; height:${sizePx}px; display:block; overflow:visible;">`;
-    });
-
-    return `
-      <div id="${uid}" style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible;">
-        ${cleanSvg}
-      </div>
-    `;
-  }
-
   function buildTrophyRewardSteps(brawler) {
     const steps = [];
     const titlePhrase = getBrawler500Title(brawler);
