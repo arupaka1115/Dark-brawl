@@ -545,13 +545,16 @@ document.getElementById("loginBtn").onclick = async () => {
   }
 };
 
-import("./script.js?v=" + Date.now()).then(async () => {
-  await import("./magnarts.js?v=" + Date.now());
+import("./game-part1.js?v=" + Date.now()).then(async () => {
+  const v = "?v=" + Date.now();
+  await import("./script.js" + v);
+  await import("./magnarts.js" + v);
+  await import("./ui-trophy-road.js" + v);
   if (window.currentUser) {
     onAuthSuccess(window.currentUser, window.playerStats);
   }
 }).catch(e => {
-  document.getElementById("authMessage").textContent = "script.jsエラー: " + e.message;
+  document.getElementById("authMessage").textContent = "読み込みエラー: " + e.message;
 });
 </script>
 </body>
