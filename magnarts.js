@@ -230,7 +230,7 @@
     }
   }
 
-  // 詳細モーダル内の表示をマグナーツへ書き換える
+  // 詳細モーダル内の右側ステータス・技説明・アイコンをマグナーツ仕様へ完全書き換え
   function patchDetailModalForMagnarts() {
     let modalRoot = null;
     document.querySelectorAll("div").forEach((el) => {
@@ -240,35 +240,85 @@
       const r = el.getBoundingClientRect();
       if (r.width >= 300 && r.height >= 260) {
         const txt = el.textContent || "";
-        if ((txt.includes("タイタン") || txt.includes("TITAN")) && (txt.includes("HP") || txt.includes("リロード") || txt.includes("通常攻撃"))) {
+        if ((txt.includes("タイタン") || txt.includes("TITAN") || txt.includes("マグナーツ")) &&
+            (txt.includes("HP") || txt.includes("リロード") || txt.includes("通常攻撃"))) {
           modalRoot = el;
         }
       }
     });
     if (!modalRoot) return false;
 
-    // テキスト置換
+    // 1. テキストノードの個別置換（タイタンの数値・肩書き・説明・技名・技説明をすべて置換）
     const walker = document.createTreeWalker(modalRoot, NodeFilter.SHOW_TEXT, null);
     let node;
     while ((node = walker.nextNode())) {
       const t = node.nodeValue;
       if (!t || !t.trim()) continue;
-      if (t.includes("タイタン")) {
-        node.nodeValue = t.replace(/タイタン/g, "マグナーツ");
-      } else if (t.includes("TITAN")) {
-        node.nodeValue = t.replace(/TITAN/g, "MAGNARTS");
-      } else if (t.includes("多面体") || t.includes("薄紫") || t.includes("重装巨兵") || t.includes("装甲")) {
-        node.nodeValue = MAGNARTS_DATA.desc;
-      } else if (/1[012],?000/.test(t)) {
-        node.nodeValue = t.replace(/1[012],?000/g, "13,200");
-      } else if (/1\.[4-8]s?/.test(t)) {
-        node.nodeValue = t.replace(/1\.[4-8]s?/g, "1.90s");
-      } else if (t.includes("3スロット") || t.includes("3発")) {
-        node.nodeValue = t.replace(/3スロット|3発/g, "1スロット");
+      let next = t;
+
+      if (next.includes("タイタン")) next = next.replace(/タイタン/g, "マグナーツ");
+      if (next.includes("TITAN")) next = next.replace(/TITAN/g, "MAGNARTS");
+
+      // 肩書き・キャラ説明
+      if (next.includes("重装巨兵") || next.includes("重装守護者") || next.includes("多面体") || next.includes("薄紫")) {
+        if (next.trim().length <= 16) {
+          next = MAGNARTS_DATA.tagline;
+        } else {
+          next = MAGNARTS_DATA.desc;
+        }
+      }
+
+      // ステータス数値置換（HP・リロード・ダメージ・回復量など）
+      if (/\b(9,?500|10,?000|10,?500|11,?000|11,?500|12,?000|12,?500)\b/.test(next)) {
+        next = next.replace(/\b(9,?500|10,?000|10,?500|11,?000|11,?500|12,?000|12,?500)\b/g, "13,200");
+      }
+      if (/3発\s*\(\d+\.\d+s\)/.test(next)) {
+        next = next.replace(/3発\s*\(\d+\.\d+s\)/g, "1発 (1.90s)");
+      } else if (/^\s*\d+\.\d+s\s*$/.test(next)) {
+        next = "1.90s";
+      }
+      if (/\b(380|400|420|480|500|520|550|600)\s*[×x]\s*3発/.test(next)) {
+        next = next.replace(/\b(380|400|420|480|500|520|550|600)\s*[×x]\s*3発/g, "450 × 1発");
+      }
+      if (/\b(1,?200|1,?350|1,?440|1,?500|1,?560|1,?650|1,?800)\b/.test(next)) {
+        next = next.replace(/\b(1,?200|1,?350|1,?440|1,?500|1,?560|1,?650|1,?800)\b/g, "450");
+      }
+      if (/\+\d+\/s/.test(next)) {
+        next = next.replace(/\+\d+\/s/, "+1848/s");
+      }
+      if (next.includes("3スロット") || next.includes("3連撃") || next.includes("3発")) {
+        next = next.replace(/3スロット|3連撃|3発/g, "1スロット");
+      }
+
+      if (next !== t) {
+        node.nodeValue = next;
       }
     }
 
-    // 詳細モーダル内の小アイコンもカードと完全一致のドット絵アイコンに統一
+    // 2. 「通常攻撃：...」「ウルト（必殺技）：...」のブロック単位での書き換え
+    modalRoot.querySelectorAll("div, p, span, h3, h4").forEach((el) => {
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      if (txt.startsWith("通常攻撃：") || txt.startsWith("通常攻撃:")) {
+        el.textContent = "通常攻撃：" + MAGNARTS_DATA.attackName;
+      } else if (txt.startsWith("ウルト（必殺技）：") || txt.startsWith("ウルト:")) {
+        el.textContent = "ウルト（必殺技）：" + MAGNARTS_DATA.ultName;
+      } else if (
+        txt.length > 20 &&
+        !txt.includes("電磁ビーム") &&
+        !txt.includes("磁力パルス") &&
+        !txt.includes("N極とS極")
+      ) {
+        const prevText = (el.previousElementSibling && el.previousElementSibling.textContent) || "";
+        if (prevText.includes("マグネティック・テザー")) {
+          el.textContent = MAGNARTS_DATA.attackDesc;
+        } else if (prevText.includes("グラビティ・マグネット")) {
+          el.textContent = MAGNARTS_DATA.ultDesc;
+        }
+      }
+    });
+
+    // 3. 詳細モーダル内の小アイコンもカードと完全一致のドット絵アイコンに統一
     modalRoot.querySelectorAll("svg").forEach((svg) => {
       const r = svg.getBoundingClientRect();
       if (r.width >= 20 && r.width <= 58 && !svg.dataset.magnartsIconDone) {
@@ -284,7 +334,7 @@
       }
     });
 
-    // 立ち絵エリアをマグナーツのアニメーションCanvasに差し替え
+    // 4. 立ち絵エリアをマグナーツのアニメーションCanvasに差し替え
     let heroContainer =
       modalRoot.querySelector("#bsSpinningHeroBox") ||
       modalRoot.querySelector(".bs-spinning-hero");
@@ -428,7 +478,7 @@
       const timer = setInterval(() => {
         tries++;
         patchDetailModalForMagnarts();
-        if (tries >= 20) clearInterval(timer);
+        if (tries >= 25) clearInterval(timer);
       }, 20);
     });
 
@@ -465,7 +515,6 @@
     injectMagnartsCardToRosterUI();
   }
 
-  // 詳細画面を閉じる・キャラ選択を開く等のクリック直後に0ms/16msで即座に再注入（一瞬消える現象を解消）
   document.addEventListener("click", () => {
     installMagnarts();
     requestAnimationFrame(installMagnarts);
