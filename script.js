@@ -11888,6 +11888,1647 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
+// 11. キャラ選択画面 ＆ プロフィール画面（10番バックパック・ドット絵アイコン完全連動）
+// ============================================================================
+(function installBrawlStarsRosterUI() {
+  if (window._brawlStarsRosterInstalled) return;
+  window._brawlStarsRosterInstalled = true;
+
+  const CATEGORY_LABELS = {
+    attack_dealer: "アタックディーラー",
+    sniper: "スナイパー",
+    heavy: "ヘビー",
+    supporter: "サポーター",
+    killer: "キラー",
+    controller: "コントローラー",
+    thrower: "スロワー",
+    speeder: "スピーダー"
+  };
+
+  const BRAWLER_500_TITLES = {
+    blaze: "灼熱の実力者",
+    viper: "超銀河系アイドル",
+    titan: "不滅の兵器",
+    saital: "光の魔道士",
+    eric: "音なき暗殺者",
+    frost: "永久凍土の覇者",
+    pom: "邪悪な道化師",
+    centaur: "迷宮の斧使い",
+    rearn: "糸に踊る者",
+    forever: "誇り高き一指し"
+  };
+
+  const ADMIN_EXCLUSIVE_TITLE = "Code. Ship. Brawl!!";
+
+  // ==========================================================================
+  // 16x16 ドット絵ポートレート（キャラ選択カード用）
+  // ==========================================================================
+  const PIXEL_ART_DEFS = {
+    blaze: {
+      palette: { K: "#090d16", Y: "#facc15", O: "#d97706", W: "#f8fafc", S: "#cbd5e1", R: "#ef4444", D: "#991b1b" },
+      rows: [
+        "................",
+        "....Y..Y..Y.....",
+        "....YYYYYYY.....",
+        "....OYYYYYO.....",
+        "...KWWWWWWWK....",
+        "..KWWWWWWWWWK...",
+        "..KWWWWKWWKWK...",
+        "..KWWWWRWWRWK...",
+        "..KWWWWWWWWWK...",
+        "...KWWWWWWWK....",
+        "....KWSWSWK.....",
+        "..DDRRRRRRRDD...",
+        ".DRRRRRRRRRRRD..",
+        ".DRRKWWWWWKRRD..",
+        ".DRRKWSWSWKRRD..",
+        "................"
+      ]
+    },
+    viper: {
+      palette: { K: "#1e1b4b", P: "#f472b6", M: "#db2777", F: "#ffe4e6", C: "#fda4af", E: "#be185d", W: "#ffffff", D: "#831843" },
+      rows: [
+        "................",
+        "....PPPPPPP.....",
+        "...PPPPPPPPP....",
+        "..MMPPPPPPPPM...",
+        ".MMPPPPPPPPPPM..",
+        ".MPPPFFFFFPPPPM.",
+        ".MPPFFFFFFFPPPM.",
+        ".MPPFFEWFFEWFPPM",
+        ".MPPFFEEFFEEFPPM",
+        ".MPPFCFFFFFCFPPM",
+        ".MPPPFFFFFFPPPPM",
+        ".MMPPPKFFKPPPPM.",
+        ".MMPPPDDDDDDPPM.",
+        "..MPPDDDDDDDDPM.",
+        "..MPDDDDDDDDDDM.",
+        "................"
+      ]
+    },
+    titan: {
+      palette: { K: "#090d16", L: "#e2d6f3", G: "#64587c", D: "#2d2640", B: "#1e192b" },
+      rows: [
+        "................",
+        "......LLL.......",
+        ".....LLLLL......",
+        "...KDDDDDDDK....",
+        "..KDDDDDDDDDK...",
+        "..KDDLLLLLLLDK..",
+        "..KDDLLLLLLLDK..",
+        "..KDDDDDDDDDK...",
+        "...KDDDDDDDK....",
+        ".LLGGGGGGGGGGLL.",
+        ".GGGGBBBBBBBGGG.",
+        ".GGGBBBBBBBBBGG.",
+        ".GGGBBBLLBBBBGG.",
+        ".GGGBBLLLLBBBGG.",
+        ".GGGBBBBBBBBBGG.",
+        "................"
+      ]
+    },
+    saital: {
+      palette: { K: "#064e3b", M: "#6ee7b7", G: "#34d399", W: "#ffffff", F: "#f8fafc", Y: "#fef08a", E: "#1e293b", C: "#fef3c7" },
+      rows: [
+        "................",
+        "......MMM.......",
+        ".....MMMMM......",
+        "....MMMMMMM.....",
+        "...MMMMMMMMM....",
+        "..GGGGGGGGGGG...",
+        "..WFFFFFFFFFW...",
+        ".WWFFFFFFFFFWW..",
+        ".WFFFEFFYYGFFW..",
+        ".WFFFFFFYGGGFW..",
+        ".WFFFFFFYYGFFW..",
+        ".WFFFFFFFFFFFW..",
+        "..WCCCCCCCCCW...",
+        "..CCCCCCCCCCC...",
+        ".MMMMMMGMMMMMMM.",
+        "................"
+      ]
+    },
+    eric: {
+      palette: { K: "#090d16", N: "#1e293b", M: "#cbd5e1", F: "#fcd34d", R: "#e11d48", D: "#9f1239", W: "#ffffff" },
+      rows: [
+        "................",
+        "....KKKKKKK.....",
+        "...KKKKKKKKK....",
+        "..MMMMMMMMMMM...",
+        "..MMMMMMMMMMM...",
+        "..KKKKKKKKKKK...",
+        "..KKFFFFFFFKK...",
+        "..KKFFKWWKFFK...",
+        "..KKFFFFFFFFK...",
+        "..RRRRRRRRRRR...",
+        ".DRRRRRRRRRRRD..",
+        ".DRRRRRRRRRRRD..",
+        ".NNNDRRRRRDNNN..",
+        ".NNNNDRRRDNNNN..",
+        ".NNNNNNNNNNNNN..",
+        "................"
+      ]
+    },
+    frost: {
+      palette: { C: "#67e8f9", B: "#06b6d4", F: "#e0f2fe", W: "#ffffff", D: "#0891b2", K: "#083344" },
+      rows: [
+        "................",
+        "...C..C..C..C...",
+        "...C.CCC.CCC.C..",
+        "...CCCCCCCCCCC..",
+        "...BCCCCCCCCCB..",
+        "..KFFFFFFFFFFFK.",
+        "..KFFFFFFFFFFFK.",
+        "..KFFBBFFFFBBFK.",
+        "..KFFBWFFFFBWFK.",
+        "..KFFFFFFFFFFFK.",
+        "...KFFFFFFFFFK..",
+        ".WWWWWWWWWWWWWW.",
+        ".WWWWWWWWWWWWWW.",
+        ".DDDWWWWWWWWDDD.",
+        ".DDDDDDDDDDDDDD.",
+        "................"
+      ]
+    },
+    pom: {
+      palette: { P: "#a855f7", V: "#6b21a8", Y: "#facc15", F: "#fcd34d", E: "#1e293b", D: "#3b0764", L: "#ec4899" },
+      rows: [
+        "................",
+        "......PPP.......",
+        ".....PPPPP......",
+        "....PPPPPPP.....",
+        "...PPPYPYPPP....",
+        "..VVVVVVVVVVV...",
+        "..YYFFFFFFFYY...",
+        ".YYYFFFFFFFYYY..",
+        ".YYFFFEFFFEFFYY.",
+        ".YYFFFFFFFFFFYY.",
+        "..YYFFFFFFFFYY..",
+        "...DDDDDDDDDD...",
+        "..DDDDDDDDDDDD..",
+        ".DDDDLLLLLLDDDD.",
+        ".DDDDDDDDDDDDDD.",
+        "................"
+      ]
+    },
+    centaur: {
+      palette: { C: "#06b6d4", L: "#38bdf8", F: "#fed7aa", H: "#78350f", E: "#1e293b", O: "#d97706", W: "#e2e8f0" },
+      rows: [
+        "................",
+        "....CCCCCCC.....",
+        "...CCCCCCCCC....",
+        "..CCCCCCCCCCC...",
+        "..HHFFFFFFFHH...",
+        "..HHFFFEFFFEH...",
+        "..HHFFFFFFFFH...",
+        "...HFFFFFFFFH...",
+        "....OOOOOOOO....",
+        "..OOOOOOOOOOOO..",
+        ".OOOOOOOOOOOOLL.",
+        ".OOOOOOOOOOOLLL.",
+        ".HHHHHHHHHHHWLL.",
+        ".HHHHHHHHHHHW...",
+        ".HHHHHHHHHHHW...",
+        "................"
+      ]
+    },
+    rearn: {
+      palette: { P: "#7e22ce", L: "#d8b4fe", W: "#f3e8ff", A: "#a855f7", D: "#4c1d95" },
+      rows: [
+        "................",
+        ".PPPPPPPPPPPPPP.",
+        "..L....L.....L..",
+        "..L..WWWWW...L..",
+        "..L.WWWWWWW..L..",
+        "..L.WWWAWWAW.L..",
+        "..L.WWWWWWWW.L..",
+        "..L..WWWWWW..L..",
+        "...L.DDDDDD.L...",
+        ".WWWDDDDDDDDWWW.",
+        ".WWWDDDDDDDDWWW.",
+        "....DDDDDDDD....",
+        "...DDDDDDDDDD...",
+        "..DDDDDDDDDDDD..",
+        "..DDDDDDDDDDDD..",
+        "................"
+      ]
+    },
+    forever: {
+      palette: { K: "#0f172a", Y: "#facc15", L: "#fde047", C: "#38bdf8", W: "#e0f2fe" },
+      rows: [
+        "................",
+        "..KK........KK..",
+        "...KK......KK...",
+        "....LLLLLLLL....",
+        "...LLLLLLLLLL...",
+        "...KKKKKKKKKK...",
+        "...KKCCKKCCKK...",
+        "...KKKKKKKKKK...",
+        "....LLLLLLLL....",
+        ".W..YYYYYYYY..W.",
+        ".WWYYYYYYYYYYWW.",
+        ".WKKKKKKKKKKKKW.",
+        "..YYYYYYYYYYYY..",
+        "..KKKKKKKKKKKK..",
+        "...YYYYYYYYYY...",
+        "................"
+      ]
+    }
+  };
+
+  function buildPixelPortraitSvg(brawlerId, className = "") {
+    const idLow = String(brawlerId || "blaze").toLowerCase();
+    const def = PIXEL_ART_DEFS[idLow] || PIXEL_ART_DEFS.blaze;
+    let rects = "";
+    for (let y = 0; y < def.rows.length; y++) {
+      const row = def.rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch !== "." && def.palette[ch]) {
+          rects += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${def.palette[ch]}"/>`;
+        }
+      }
+    }
+    return `
+      <svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" class="${className}" style="display:block; image-rendering:pixelated;">
+        ${rects}
+      </svg>
+    `;
+  }
+
+  const THEME_COLOR_STYLES = {
+    amber: { cardBg: "linear-gradient(155deg, #450a0a 0%, #991b1b 55%, #ea580c 100%)", accent: "#fbbf24", glow: "rgba(251, 191, 36, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(251,191,36,0.28), transparent 65%)" },
+    pink: { cardBg: "linear-gradient(155deg, #3b0764 0%, #86198f 55%, #db2777 100%)", accent: "#f472b6", glow: "rgba(244, 114, 182, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(244,114,182,0.34), transparent 65%)" },
+    purple: { cardBg: "linear-gradient(155deg, #1e1b4b 0%, #4c1d95 55%, #7e22ce 100%)", accent: "#c084fc", glow: "rgba(192, 132, 252, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(192,132,252,0.32), transparent 65%)" },
+    emerald: { cardBg: "linear-gradient(155deg, #064e3b 0%, #047857 55%, #10b981 100%)", accent: "#6ee7b7", glow: "rgba(110, 231, 183, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(110,231,183,0.32), transparent 65%)" },
+    rose: { cardBg: "linear-gradient(155deg, #090d16 0%, #881337 55%, #e11d48 100%)", accent: "#fda4af", glow: "rgba(253, 164, 175, 0.45)", pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 8px, transparent 8px, transparent 16px)" },
+    cyan: { cardBg: "linear-gradient(155deg, #083344 0%, #0e7490 55%, #06b6d4 100%)", accent: "#67e8f9", glow: "rgba(103, 232, 249, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(103,232,249,0.35), transparent 65%)" },
+    yellow: { cardBg: "linear-gradient(155deg, #422006 0%, #854d0e 52%, #eab308 100%)", accent: "#fef08a", glow: "rgba(254, 240, 138, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(254,240,138,0.32), transparent 65%)" }
+  };
+
+  function getVisualTheme(brawler) {
+    const key = String(brawler && brawler.themeColor || "amber").toLowerCase();
+    return THEME_COLOR_STYLES[key] || THEME_COLOR_STYLES.amber;
+  }
+
+  function getCategoryLabel(brawler) {
+    const raw = String(brawler && brawler.category || "");
+    return CATEGORY_LABELS[raw] || raw || "ファイター";
+  }
+
+  function getBrawler500Title(brawler) {
+    const idLow = String(brawler && brawler.id || "").toLowerCase();
+    return BRAWLER_500_TITLES[idLow] || `${brawler.name}の実力者`;
+  }
+
+  // ==========================================================================
+  // ① バトル用「選択中キャラクター」の取得・反映（プロフィールとは完全独立）
+  // ==========================================================================
+  function getCurrentlySelectedId() {
+    try {
+      const saved = localStorage.getItem("bs_selected_brawler_id") ||
+                    localStorage.getItem("selectedBrawler") ||
+                    localStorage.getItem("selectedRole") ||
+                    localStorage.getItem("shadowBrawl_selectedBrawler");
+      if (saved && typeof saved === "string" && saved.trim()) {
+        return saved.trim();
+      }
+    } catch (e) {}
+
+    if (typeof selectedData !== "undefined" && selectedData && selectedData.id) return selectedData.id;
+    if (typeof window.selectedData !== "undefined" && window.selectedData && window.selectedData.id) return window.selectedData.id;
+    if (typeof selectedBrawler !== "undefined" && selectedBrawler) return typeof selectedBrawler === "string" ? selectedBrawler : selectedBrawler.id;
+    if (typeof window.selectedBrawler !== "undefined" && window.selectedBrawler) return typeof window.selectedBrawler === "string" ? window.selectedBrawler : window.selectedBrawler.id;
+    if (typeof currentBrawler !== "undefined" && currentBrawler) return typeof currentBrawler === "string" ? currentBrawler : currentBrawler.id;
+    if (typeof selectedRole !== "undefined" && selectedRole) return selectedRole;
+    return "blaze";
+  }
+
+  function applyBrawlerSelectionToGame(brawlerObj) {
+    if (!brawlerObj) return;
+    const bId = String(brawlerObj.id);
+
+    try {
+      localStorage.setItem("bs_selected_brawler_id", bId);
+      localStorage.setItem("selectedBrawler", bId);
+      localStorage.setItem("selectedRole", bId);
+      localStorage.setItem("shadowBrawl_selectedBrawler", bId);
+    } catch (e) {}
+
+    try {
+      window.selectedData = brawlerObj;
+      window.selectedRole = bId;
+      window.selectedBrawler = bId;
+      if (typeof selectedData !== "undefined") selectedData = brawlerObj;
+      if (typeof selectedRole !== "undefined") selectedRole = bId;
+      if (typeof selectedBrawler !== "undefined") selectedBrawler = bId;
+    } catch (e) {}
+
+    try {
+      if (typeof selectBrawler === "function") {
+        selectBrawler(bId);
+      } else if (typeof window.selectBrawler === "function") {
+        window.selectBrawler(bId);
+      }
+    } catch (e) {}
+
+    const legacyModal = document.getElementById("brawlerSelectModal") || document.getElementById("characterSelectModal");
+    if (legacyModal) {
+      const btns = legacyModal.querySelectorAll("button, [data-brawler], [data-id]");
+      for (const btn of btns) {
+        const attr = (btn.getAttribute("data-brawler") || btn.getAttribute("data-id") || "").toLowerCase();
+        const txt = (btn.textContent || "");
+        if ((attr && attr === bId.toLowerCase()) || txt.includes(brawlerObj.name)) {
+          btn.click();
+          break;
+        }
+      }
+    }
+
+    const nameDisp = document.getElementById("homeHeroNameDisplay") || document.getElementById("selectedBrawlerName");
+    const subTag = document.getElementById("homeHeroSubTag") || document.getElementById("selectedBrawlerTagline");
+    const catBadge = document.getElementById("homeSelectedCatBadge");
+    const miniIcon = document.getElementById("homeSelectedMiniIcon");
+    const heroPreview = document.getElementById("homeSelectedHeroPreview") || document.getElementById("homeHeroSvgContainer");
+
+    if (nameDisp) {
+      nameDisp.textContent = `${String(brawlerObj.enName || bId).toUpperCase()} - ${brawlerObj.name}`;
+    }
+    if (subTag && (brawlerObj.tagline || brawlerObj.desc)) {
+      subTag.textContent = brawlerObj.tagline || brawlerObj.desc;
+    }
+    if (catBadge) {
+      catBadge.textContent = getCategoryLabel(brawlerObj);
+    }
+    if (miniIcon && brawlerObj.svgMini) {
+      miniIcon.innerHTML = brawlerObj.svgMini;
+    }
+    if (heroPreview && (brawlerObj.svgLarge || brawlerObj.svgMini)) {
+      heroPreview.innerHTML = brawlerObj.svgLarge || brawlerObj.svgMini;
+    }
+  }
+
+  // ==========================================================================
+  // ② 10番の「バックパック（shadowBrawl_darkAwardState_v1）」へダークアワード追加
+  // ==========================================================================
+  function getSyncedTrophyMap() {
+    const map = {};
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+
+    try {
+      if (typeof window.getAllBrawlerTrophies === "function") {
+        const res = window.getAllBrawlerTrophies();
+        if (res && typeof res === "object") Object.assign(map, res);
+      }
+    } catch (e) {}
+
+    const storageKeys = [
+      "brawlerTrophies",
+      "shadowBrawl_trophies",
+      "shadowBrawl_brawlerTrophies",
+      "bs_brawler_trophies",
+      "trophies"
+    ];
+    for (const key of storageKeys) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw && raw.startsWith("{")) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            for (const [k, v] of Object.entries(parsed)) {
+              const num = Number(v);
+              if (!Number.isNaN(num) && num > (Number(map[k]) || 0)) {
+                map[k] = num;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    }
+
+    for (const b of roster) {
+      try {
+        if (typeof window.getBrawlerTrophy === "function") {
+          const t = Number(window.getBrawlerTrophy(b.id));
+          if (!Number.isNaN(t) && t > (Number(map[b.id]) || 0)) {
+            map[b.id] = t;
+          }
+        }
+      } catch (e) {}
+      if (typeof map[b.id] !== "number") map[b.id] = Number(map[b.id]) || 0;
+    }
+    return map;
+  }
+
+  function getSyncedTotalTrophies() {
+    const map = getSyncedTrophyMap();
+    const sum = Object.values(map).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    if (sum > 0) return sum;
+    try {
+      if (typeof window.getTotalBrawlerTrophies === "function") {
+        const t = Number(window.getTotalBrawlerTrophies());
+        if (!Number.isNaN(t) && t > 0) return t;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  // 10番のバックパック内のダークアワード所持数を取得
+  function getBackpackDarkAwardCount() {
+    try {
+      if (window._darkAwardBridge && typeof window._darkAwardBridge.getState === "function") {
+        const st = window._darkAwardBridge.getState();
+        if (st) return Math.max(0, Number(st.pendingAwards) || 0);
+      }
+    } catch (e) {}
+
+    // ブリッジ未定義時のフォールバック（10番の localStorage キーを直接参照）
+    try {
+      const uid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : "guest";
+      const raw = localStorage.getItem(`shadowBrawl_darkAwardState_v1_${uid}`) ||
+                  localStorage.getItem("shadowBrawl_darkAwardState_v1_guest");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return Math.max(0, Number(parsed.pendingAwards) || 0);
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  // 10番のバックパック（state.pendingAwards）へダークアワードを追加＆バッジ即時更新
+  function addDarkAwardToSystem10Backpack(amount = 1) {
+    if (!amount || amount <= 0) return;
+
+    if (window._darkAwardBridge && typeof window._darkAwardBridge.addPendingAwards === "function") {
+      window._darkAwardBridge.addPendingAwards(amount);
+      return;
+    }
+
+    // ブリッジ未定義時のフォールバック：10番の localStorage キーへ直接書き込んでバッジも更新
+    try {
+      const uid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : "guest";
+      const key = `shadowBrawl_darkAwardState_v1_${uid}`;
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : { pendingAwards: 0, peakMilestones: {}, unlockedIconIds: [], equippedIconId: "" };
+      parsed.pendingAwards = Math.max(0, Number(parsed.pendingAwards) || 0) + amount;
+      localStorage.setItem(key, JSON.stringify(parsed));
+
+      const badge = document.getElementById("bpCountBadge");
+      if (badge) {
+        badge.style.display = "flex";
+        badge.textContent = String(parsed.pendingAwards);
+      }
+    } catch (e) {}
+  }
+
+  function getClaimedRewardsSet(brawlerId) {
+    try {
+      const raw = localStorage.getItem(`bs_claimed_rewards_${brawlerId}`);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveClaimedReward(brawlerId, trophyStep) {
+    const set = getClaimedRewardsSet(brawlerId);
+    if (set.has(trophyStep)) return;
+    set.add(trophyStep);
+    try {
+      localStorage.setItem(`bs_claimed_rewards_${brawlerId}`, JSON.stringify(Array.from(set)));
+    } catch (e) {}
+    addDarkAwardToSystem10Backpack(1);
+  }
+
+  // トロフィー10上昇ごとに10番バックパックへダークアワードを自動追加＆ホームトロ数同期
+  function syncTrophiesAndAutoGrantDarkAwards() {
+    const trophyMap = getSyncedTrophyMap();
+    const total = getSyncedTotalTrophies();
+    const selectedId = getCurrentlySelectedId();
+    const selectedTrophy = Number(trophyMap[selectedId]) || 0;
+
+    // ホーム画面のトロフィー数表示を同期
+    const totalEls = [
+      document.getElementById("homeTotalTrophyDisplay"),
+      document.getElementById("homePlayerTrophyDisplay"),
+      document.getElementById("totalTrophiesDisplay"),
+      document.getElementById("playerTrophyCount"),
+      ...Array.from(document.querySelectorAll("[data-total-trophies]"))
+    ].filter(Boolean);
+    for (const el of totalEls) el.textContent = String(total);
+
+    const brawlerTrophyEls = [
+      document.getElementById("homeSelectedBrawlerTrophy"),
+      document.getElementById("homeHeroTrophyDisplay"),
+      ...Array.from(document.querySelectorAll("[data-selected-brawler-trophy]"))
+    ].filter(Boolean);
+    for (const el of brawlerTrophyEls) el.textContent = String(selectedTrophy);
+
+    // 10トロフィーごとに達している未付与分を10番のバックパック（state.pendingAwards）へ自動追加
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    for (const b of roster) {
+      const tVal = Number(trophyMap[b.id]) || 0;
+      const maxMilestone = Math.min(500, Math.floor(tVal / 10) * 10);
+      if (maxMilestone >= 10) {
+        const claimed = getClaimedRewardsSet(b.id);
+        let newlyGranted = 0;
+        for (let step = 10; step <= maxMilestone; step += 10) {
+          if (!claimed.has(step)) {
+            claimed.add(step);
+            newlyGranted++;
+          }
+        }
+        if (newlyGranted > 0) {
+          try {
+            localStorage.setItem(`bs_claimed_rewards_${b.id}`, JSON.stringify(Array.from(claimed)));
+          } catch (e) {}
+          addDarkAwardToSystem10Backpack(newlyGranted);
+        }
+      }
+    }
+  }
+
+  // ==========================================================================
+  // 10番の「プレイヤーアイコン（12x12ドット絵カタログ・開放済みアイコン）」完全連携
+  // ==========================================================================
+  function getEquippedSystem10IconId() {
+    try {
+      if (typeof window.getEquippedPixelIconId === "function") {
+        const id = window.getEquippedPixelIconId();
+        if (id) return id;
+      }
+      if (window._darkAwardBridge && typeof window._darkAwardBridge.getState === "function") {
+        const st = window._darkAwardBridge.getState();
+        if (st && st.equippedIconId) return st.equippedIconId;
+      }
+    } catch (e) {}
+    return "";
+  }
+
+  function renderProfileSystem10IconCanvas(canvasEl, sizePx = 48) {
+    if (!canvasEl) return;
+    const equippedId = getEquippedSystem10IconId();
+    if (typeof window.renderPixelIconToCanvas === "function") {
+      window.renderPixelIconToCanvas(canvasEl, equippedId, sizePx);
+    }
+  }
+
+  function openSystem10IconPickerModal() {
+    const bridge = window._darkAwardBridge;
+    const st = bridge && bridge.getState ? bridge.getState() : { unlockedIconIds: [], equippedIconId: "" };
+    const catalog = bridge && bridge.getCatalog ? bridge.getCatalog() : [];
+    const rarities = bridge && bridge.getRarities ? bridge.getRarities() : [];
+    const unlockedSet = new Set(Array.isArray(st.unlockedIconIds) ? st.unlockedIconIds : []);
+
+    let picker = document.getElementById("bsProfileIconPickerModal");
+    if (!picker) {
+      picker = document.createElement("div");
+      picker.id = "bsProfileIconPickerModal";
+      picker.style.cssText = "position:fixed; inset:0; z-index:10085; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,0.88); backdrop-filter:blur(8px); padding:14px;";
+      picker.addEventListener("click", (e) => { if (e.target === picker) picker.style.display = "none"; });
+      document.body.appendChild(picker);
+    }
+
+    picker.style.display = "flex";
+    picker.innerHTML = `
+      <div style="width:100%; max-width:520px; max-height:86vh; display:flex; flex-direction:column; background:#090d16; border:2px solid #3b82f6; border-radius:22px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.9);">
+        <div style="padding:12px 16px; background:#0f172a; border-bottom:1px solid rgba(255,255,255,0.14); display:flex; align-items:center; justify-content:space-between;">
+          <div>
+            <div style="font-size:15px; font-weight:900; color:#ffffff;">🖼️ プレイヤーアイコン選択</div>
+            <div style="font-size:10px; font-weight:800; color:#93c5fd;">ダークアワード開封で獲得したアイコンを装備できます（開放数: ${unlockedSet.size} / ${catalog.length}）</div>
+          </div>
+          <button id="bsIconPickerCloseBtn" type="button" style="background:#1e293b; border:1px solid #64748b; color:#ffffff; font-size:12px; font-weight:900; padding:5px 11px; border-radius:8px; cursor:pointer;">✕</button>
+        </div>
+
+        <div style="flex:1; overflow-y:auto; padding:14px; display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
+          ${catalog.map((ic) => {
+            const isUnlocked = unlockedSet.has(ic.id);
+            const isEquipped = st.equippedIconId === ic.id;
+            const rObj = rarities.find((r) => r.id === ic.rarity) || { name: "", color: "#94a3b8" };
+            return `
+              <button type="button" class="bs-sys10-icon-btn" data-icon-id="${ic.id}" data-unlocked="${isUnlocked ? "1" : "0"}"
+                style="display:flex; flex-direction:column; align-items:center; gap:5px; padding:8px 6px; border-radius:14px; background:${isEquipped ? "rgba(59,130,246,0.28)" : "rgba(15,23,42,0.9)"}; border:2px solid ${isEquipped ? "#4ade80" : isUnlocked ? rObj.color : "rgba(148,163,184,0.2)"}; opacity:${isUnlocked ? "1" : "0.45"}; cursor:pointer;">
+                <canvas class="bs-sys10-icon-canvas" data-icon-id="${ic.id}" style="border-radius:10px;"></canvas>
+                <span style="font-size:9px; font-weight:900; color:${rObj.color};">${rObj.name}</span>
+                <span style="font-size:10px; font-weight:900; color:#ffffff; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  ${isUnlocked ? ic.name : "🔒 未開放"}
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
+
+    picker.querySelectorAll(".bs-sys10-icon-canvas").forEach((cvs) => {
+      if (typeof window.renderPixelIconToCanvas === "function") {
+        window.renderPixelIconToCanvas(cvs, cvs.dataset.iconId, 44);
+      }
+    });
+
+    document.getElementById("bsIconPickerCloseBtn").addEventListener("click", () => {
+      picker.style.display = "none";
+    });
+
+    picker.querySelectorAll(".bs-sys10-icon-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.unlocked !== "1") {
+          alert("このアイコンは右側の🎒バックパックからダークアワードを開封すると手に入ります！");
+          return;
+        }
+        const iconId = btn.dataset.iconId;
+        if (bridge && typeof bridge.equipIcon === "function") {
+          bridge.equipIcon(iconId);
+        }
+        picker.style.display = "none";
+        renderCustomProfile();
+      });
+    });
+  }
+
+  function getProfileDisplayBrawlerId() {
+    try {
+      const saved = localStorage.getItem("bs_profile_showcase_brawler");
+      if (saved && saved.trim()) return saved.trim();
+    } catch (e) {}
+    return "blaze";
+  }
+
+  function setProfileDisplayBrawlerId(brawlerId) {
+    try {
+      localStorage.setItem("bs_profile_showcase_brawler", String(brawlerId));
+    } catch (e) {}
+  }
+
+  function getAccountPlayerName() {
+    try {
+      if (typeof currentUser !== "undefined" && currentUser) {
+        if (currentUser.displayName) return String(currentUser.displayName);
+        if (currentUser.username) return String(currentUser.username);
+        if (currentUser.name) return String(currentUser.name);
+      }
+      if (window.currentUser) {
+        if (window.currentUser.displayName) return String(window.currentUser.displayName);
+        if (window.currentUser.username) return String(window.currentUser.username);
+        if (window.currentUser.name) return String(window.currentUser.name);
+      }
+      if (typeof accountName === "string" && accountName.trim()) return accountName.trim();
+      if (typeof window.accountName === "string" && window.accountName.trim()) return window.accountName.trim();
+    } catch (e) {}
+
+    const domCandidates = [
+      document.getElementById("homeAccountName"),
+      document.getElementById("accountNameDisplay"),
+      document.getElementById("homePlayerName"),
+      document.getElementById("playerNameDisplay"),
+      document.getElementById("userNameDisplay"),
+      document.querySelector("[data-account-name]"),
+      document.querySelector("[data-player-name]")
+    ].filter(Boolean);
+    for (const el of domCandidates) {
+      const txt = (el.textContent || "").trim();
+      if (txt && txt !== "プレイヤー") return txt;
+    }
+
+    const keys = [
+      "accountName",
+      "shadowBrawl_accountName",
+      "shadowBrawl_username",
+      "username",
+      "playerName",
+      "shadowBrawl_playerName"
+    ];
+    for (const k of keys) {
+      try {
+        const val = localStorage.getItem(k);
+        if (val && val.trim()) return val.trim();
+      } catch (e) {}
+    }
+    return "プレイヤー";
+  }
+
+  function getEquippedTitle() {
+    try {
+      return localStorage.getItem("bs_equipped_title") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function setEquippedTitle(titleText) {
+    const val = String(titleText || "");
+    try {
+      localStorage.setItem("bs_equipped_title", val);
+    } catch (e) {}
+    const homeTitleEl = document.getElementById("homePlayerTitleDisplay") || document.getElementById("playerTitleDisplay");
+    if (homeTitleEl) {
+      homeTitleEl.textContent = val ? `「${val}」` : "";
+    }
+  }
+
+  function classifyFiveStep(rawStr) {
+    const s = String(rawStr || "");
+    if (s.includes("極遅")) return { label: "鈍足", step: 1, color: "#94a3b8" };
+    if (s.includes("とても遅い") || s.includes("やや遅") || s.includes("遅め") || s.includes("遅い")) {
+      return { label: "遅い", step: 2, color: "#60a5fa" };
+    }
+    if (s.includes("加速") || s.includes("超高速") || s.includes("2倍")) {
+      return { label: "高速", step: 5, color: "#f43f5e" };
+    }
+    if (s.includes("やや速") || s.includes("早め") || s.includes("速い") || s.includes("早い")) {
+      return { label: "早い", step: 4, color: "#fbbf24" };
+    }
+    return { label: "普通", step: 3, color: "#4ade80" };
+  }
+
+  function renderFiveStepScale(rawStr) {
+    const meta = classifyFiveStep(rawStr);
+    const bars = [1, 2, 3, 4, 5].map((n) => {
+      const active = n <= meta.step;
+      return `<span style="flex:1; height:5px; border-radius:999px; background:${active ? meta.color : "rgba(148,163,184,0.22)"};"></span>`;
+    }).join("");
+    return `
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:13px; font-weight:900; color:${meta.color};">${meta.label}</span>
+          <span style="font-size:10px; font-weight:800; color:#94a3b8;">Lv.${meta.step}/5</span>
+        </div>
+        <div style="display:flex; gap:3px;">${bars}</div>
+        <div style="font-size:10px; font-weight:700; color:#cbd5e1; line-height:1.25;">${rawStr || ""}</div>
+      </div>
+    `;
+  }
+
+  function getBrawlerMainSvgHtml(brawler) {
+    const svgSrc = (brawler && (brawler.svgLarge || brawler.svgMini)) || "";
+    if (!svgSrc) return buildPixelPortraitSvg(brawler && brawler.id);
+    return `<div style="display:flex; align-items:center; justify-content:center;">${svgSrc}</div>`;
+  }
+
+  function buildTrophyRewardSteps(brawler) {
+    const steps = [];
+    const titlePhrase = getBrawler500Title(brawler);
+    for (let t = 10; t <= 500; t += 10) {
+      if (t === 500) {
+        steps.push({
+          trophy: 500,
+          icon: "👑",
+          label: `限定フレーズ「${titlePhrase}」＋ 🎒 ダークアワード ×1`,
+          type: "title"
+        });
+      } else {
+        steps.push({
+          trophy: t,
+          icon: "🎒",
+          label: "ダークアワード ×1（バックパックへ追加）",
+          type: "dark_award"
+        });
+      }
+    }
+    return steps;
+  }
+
+  function injectBrawlRosterStyles() {
+    const oldStyle = document.getElementById("brawlStarsRosterCss");
+    if (oldStyle) oldStyle.remove();
+    const style = document.createElement("style");
+    style.id = "brawlStarsRosterCss";
+    style.textContent = `
+      #brawlStarsRosterOverlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 10040;
+        display: none;
+        flex-direction: column;
+        background: #020617;
+        color: #f8fafc;
+        user-select: none;
+        overflow: hidden;
+        margin: 0;
+        padding: 0;
+      }
+      .bs-3row-grid-track {
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-rows: repeat(3, 1fr);
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(265px, 32vw);
+        gap: 10px;
+        padding: 10px 14px;
+        margin: 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        background: radial-gradient(circle at 50% 30%, #0f172a 0%, #020617 100%);
+        box-sizing: border-box;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: #fbbf24 #090d16;
+      }
+      .bs-3row-grid-track::-webkit-scrollbar { height: 6px; }
+      .bs-3row-grid-track::-webkit-scrollbar-track { background: #090d16; }
+      .bs-3row-grid-track::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #f59e0b, #fde047); border-radius: 999px; }
+
+      .bs-3row-card {
+        width: 100%;
+        height: 100%;
+        border-radius: 18px;
+        position: relative;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        overflow: hidden;
+        cursor: pointer;
+        border: 2px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+        box-sizing: border-box;
+        padding: 0;
+        transition: filter 0.14s ease, transform 0.14s ease;
+      }
+      .bs-3row-card:hover { filter: brightness(1.1); }
+      .bs-3row-card:active { transform: scale(0.97); }
+      .bs-3row-card.is-selected {
+        border: 3.5px solid #fde047;
+        box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 0 22px rgba(250, 204, 21, 0.35);
+      }
+
+      .bs-pixel-left-dock {
+        height: 100%;
+        aspect-ratio: 1 / 1;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 4px;
+        margin: 0;
+        box-sizing: border-box;
+        position: relative;
+        z-index: 2;
+        background: linear-gradient(90deg, rgba(2,6,23,0.38) 0%, rgba(2,6,23,0.06) 100%);
+        border-right: 1.5px solid rgba(255,255,255,0.14);
+      }
+      .bs-pixel-left-dock svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        filter: drop-shadow(2px 2px 6px rgba(0,0,0,0.65));
+      }
+
+      #bsBrawlerDetailModal {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 10055;
+        display: none;
+        flex-direction: column;
+        justify-content: space-between;
+        color: #f8fafc;
+        user-select: none;
+        overflow: hidden;
+      }
+      .bs-detail-main-grid {
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: minmax(210px, 1fr) minmax(200px, 1.05fr) minmax(270px, 1.35fr);
+        gap: 14px;
+        padding: 12px 18px;
+        box-sizing: border-box;
+        overflow: hidden;
+        align-items: center;
+      }
+      @media (max-width: 780px) {
+        .bs-detail-main-grid {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto auto 1fr;
+          overflow-y: auto;
+          padding: 10px 14px;
+        }
+      }
+
+      @keyframes bsCharacterTurntableSpin {
+        0% { transform: perspective(650px) rotateY(0deg) translateY(0px); }
+        25% { transform: perspective(650px) rotateY(90deg) translateY(-6px); }
+        50% { transform: perspective(650px) rotateY(180deg) translateY(0px); }
+        75% { transform: perspective(650px) rotateY(270deg) translateY(-6px); }
+        100% { transform: perspective(650px) rotateY(360deg) translateY(0px); }
+      }
+      @keyframes bsPedestalPulse {
+        0%, 100% { transform: scale(1); opacity: 0.75; }
+        50% { transform: scale(1.08); opacity: 1; }
+      }
+      .bs-spinning-hero {
+        animation: bsCharacterTurntableSpin 5.2s linear infinite;
+        transform-style: preserve-3d;
+        cursor: pointer;
+      }
+      .bs-spinning-hero svg {
+        width: clamp(135px, 24vh, 210px) !important;
+        height: clamp(135px, 24vh, 210px) !important;
+        filter: drop-shadow(0 14px 22px rgba(0,0,0,0.75));
+      }
+
+      #bsCustomProfileOverlay {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        z-index: 10065;
+        display: none;
+        flex-direction: column;
+        background: #020617;
+        color: #f8fafc;
+        user-select: none;
+        overflow: hidden;
+      }
+      .bs-profile-split {
+        flex: 1;
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: minmax(275px, 0.94fr) minmax(320px, 1.36fr);
+        gap: 14px;
+        padding: 12px 16px;
+        box-sizing: border-box;
+        overflow: hidden;
+      }
+      @media (max-width: 780px) {
+        .bs-profile-split {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
+          overflow-y: auto;
+          padding: 10px 12px;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function ensureBrawlRosterOverlay() {
+    injectBrawlRosterStyles();
+    let overlay = document.getElementById("brawlStarsRosterOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "brawlStarsRosterOverlay";
+      document.body.appendChild(overlay);
+    }
+    return overlay;
+  }
+
+  window.openBrawlStarsRosterModal = function() {
+    syncTrophiesAndAutoGrantDarkAwards();
+    const overlay = ensureBrawlRosterOverlay();
+    overlay.style.display = "flex";
+    renderBrawlStarsRoster();
+  };
+
+  function closeBrawlStarsRosterModal() {
+    const overlay = document.getElementById("brawlStarsRosterOverlay");
+    if (overlay) overlay.style.display = "none";
+  }
+
+  function renderBrawlStarsRoster() {
+    const overlay = ensureBrawlRosterOverlay();
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    const selectedId = getCurrentlySelectedId();
+    const allTrophies = getSyncedTrophyMap();
+    const totalTrophies = getSyncedTotalTrophies();
+
+    overlay.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 14px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button id="bsRosterBackBtn" type="button" style="position:relative; z-index:10; background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:6px 14px; border-radius:10px; cursor:pointer;">
+            ◀ 戻る
+          </button>
+          <span style="font-size:16px; font-weight:900; color:#ffffff; letter-spacing:0.5px;">キャラクター選択</span>
+        </div>
+
+        <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
+          🏆 総トロ: ${totalTrophies}
+        </div>
+      </div>
+
+      <div id="bsRosterScrollTrack" class="bs-3row-grid-track">
+        ${roster.map((b) => {
+          const theme = getVisualTheme(b);
+          const trophy = Number(allTrophies[b.id]) || 0;
+          const isSel = String(b.id).toLowerCase() === String(selectedId).toLowerCase();
+          const categoryText = getCategoryLabel(b);
+
+          return `
+            <div class="bs-3row-card ${isSel ? "is-selected" : ""}" data-brawler-id="${b.id}" style="background:${theme.cardBg};">
+              <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
+
+              <div class="bs-pixel-left-dock">
+                ${buildPixelPortraitSvg(b.id)}
+              </div>
+
+              <div style="position:relative; z-index:2; flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:space-between; padding:8px 10px; box-sizing:border-box;">
+                <div style="display:flex; justify-content:flex-end; align-items:center; min-height:18px;">
+                  ${isSel ? `<span style="background:#fde047; color:#090d16; font-size:10px; font-weight:900; padding:1px 8px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,0.6);">選択中 ✓</span>` : ""}
+                </div>
+
+                <div style="width:100%; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-end; text-align:left; gap:3px;">
+                  <span style="display:inline-block; background:rgba(2,6,23,0.78); border:1px solid ${theme.accent}; color:${theme.accent}; font-size:clamp(9px, 1.35vh, 11px); font-weight:900; padding:1px 7px; border-radius:6px; line-height:1.25; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    ${categoryText}
+                  </span>
+
+                  <div style="font-size:clamp(14px, 2.2vh, 18px); font-weight:900; color:#ffffff; text-shadow:0 2px 6px rgba(0,0,0,0.9); line-height:1.15; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    ${b.name}
+                  </div>
+
+                  <div style="display:inline-flex; align-items:center; gap:3px; background:rgba(2,6,23,0.88); border:1.5px solid #f59e0b; color:#fbbf24; font-size:clamp(11px, 1.65vh, 13px); font-weight:900; padding:1px 9px; border-radius:999px; line-height:1.2;">
+                    🏆 ${trophy}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    const backBtn = document.getElementById("bsRosterBackBtn");
+    if (backBtn) {
+      backBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeBrawlStarsRosterModal();
+      });
+    }
+
+    overlay.querySelectorAll(".bs-3row-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const bId = card.dataset.brawlerId;
+        const targetBrawler = roster.find((item) => String(item.id) === String(bId));
+        if (targetBrawler) {
+          openBrawlerDetailSheet(targetBrawler);
+        }
+      });
+    });
+  }
+
+  // ==========================================================================
+  // キャラカードをタップしたときに開く「全画面詳細ビュー」
+  // ==========================================================================
+  function openBrawlerDetailSheet(brawler) {
+    injectBrawlRosterStyles();
+    syncTrophiesAndAutoGrantDarkAwards();
+
+    const theme = getVisualTheme(brawler);
+    const trophyMap = getSyncedTrophyMap();
+    const trophy = Number(trophyMap[brawler.id]) || 0;
+    const isSelected = String(getCurrentlySelectedId()).toLowerCase() === String(brawler.id).toLowerCase();
+    const categoryText = getCategoryLabel(brawler);
+    const stats = brawler.stats || {};
+    const title500 = getBrawler500Title(brawler);
+
+    let detailModal = document.getElementById("bsBrawlerDetailModal");
+    if (!detailModal) {
+      detailModal = document.createElement("div");
+      detailModal.id = "bsBrawlerDetailModal";
+      document.body.appendChild(detailModal);
+    }
+
+    const hpNum = Number(stats.hp) || 7000;
+    const hpBarPct = Math.min(100, Math.round((hpNum / 14000) * 100));
+    const next10Milestone = Math.min(500, (Math.floor(trophy / 10) + 1) * 10);
+    const pctTo500 = Math.min(100, Math.round((trophy / 500) * 100));
+
+    detailModal.style.display = "flex";
+    detailModal.style.background = `radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 65%, #020617 100%)`;
+    detailModal.innerHTML = `
+      <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.32; pointer-events:none;"></div>
+      <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
+
+      <div style="position:relative; z-index:10; display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:rgba(2,6,23,0.86); border-bottom:2px solid ${theme.accent}; flex-shrink:0;">
+        <button id="bsDetailCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:13px; padding:7px 14px; border-radius:12px; cursor:pointer;">
+          ◀ 一覧へ戻る
+        </button>
+
+        <div style="font-size:13px; font-weight:900; color:${theme.accent}; letter-spacing:1px;">
+          ${String(brawler.enName || brawler.id || "").toUpperCase()}
+        </div>
+
+        <button id="bsConfirmSelectBtn" type="button"
+          style="padding:8px 18px; border-radius:12px; border:2px solid #fde047; font-size:13px; font-weight:900; cursor:pointer; background:${isSelected ? "linear-gradient(180deg,#22c55e,#15803d)" : "linear-gradient(180deg,#fbbf24,#d97706)"}; color:${isSelected ? "#ffffff" : "#090d16"}; box-shadow:0 4px 14px rgba(0,0,0,0.5);">
+          ${isSelected ? "✓ 選択中（ホームへ）" : `⚡ ${brawler.name} を選択！`}
+        </button>
+      </div>
+
+      <div class="bs-detail-main-grid" style="position:relative; z-index:2;">
+        <div style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:12px; background:rgba(2,6,23,0.72); border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; padding:18px; backdrop-filter:blur(8px);">
+          <div style="display:flex; align-items:center; gap:12px; width:100%;">
+            <div style="width:62px; height:62px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; padding:3px; box-sizing:border-box; flex-shrink:0;">
+              ${buildPixelPortraitSvg(brawler.id)}
+            </div>
+            <div>
+              <span style="display:inline-block; background:rgba(2,6,23,0.88); border:1.5px solid ${theme.accent}; color:${theme.accent}; font-size:11px; font-weight:900; padding:2px 10px; border-radius:999px; margin-bottom:4px;">
+                ${categoryText}
+              </span>
+              <div style="font-size:clamp(24px, 3.2vw, 32px); font-weight:900; color:#ffffff; text-shadow:0 3px 12px rgba(0,0,0,0.8); line-height:1.1;">
+                ${brawler.name}
+              </div>
+            </div>
+          </div>
+
+          <div style="font-size:12px; font-weight:800; color:#cbd5e1; line-height:1.4;">
+            ${brawler.tagline || ""}
+          </div>
+
+          <button id="bsOpenTrophyRewardsBtn" type="button"
+            style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(180,83,9,0.35)); border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45);">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+              <span style="font-size:22px; font-weight:900; color:#fbbf24;">🏆 ${trophy}</span>
+              <span style="background:#fbbf24; color:#090d16; font-size:10px; font-weight:900; padding:3px 9px; border-radius:999px;">
+                報酬を見る ▸
+              </span>
+            </div>
+
+            <div style="width:100%; height:7px; background:rgba(2,6,23,0.8); border-radius:999px; overflow:hidden; margin-bottom:6px;">
+              <div style="width:${pctTo500}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:#fef08a;">
+              <span>10🏆ごと: 🎒ダークアワード (次:${next10Milestone}🏆)</span>
+              <span>500🏆フレーズ</span>
+            </div>
+          </button>
+
+          <div style="width:100%; background:rgba(15,23,42,0.85); border:1px dashed ${trophy >= 500 ? "#fde047" : "rgba(148,163,184,0.35)"}; border-radius:12px; padding:9px 12px;">
+            <div style="font-size:10px; font-weight:900; color:${trophy >= 500 ? "#fde047" : "#94a3b8"};">
+              👑 500🏆 限定フレーズ ${trophy >= 500 ? "【解放済み！】" : `（あと ${500 - trophy} 🏆）`}
+            </div>
+            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-top:2px;">
+              「${title500}」
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; height:100%; min-height:210px;">
+          <div style="position:absolute; width:220px; height:220px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
+
+          <div id="bsSpinningHeroBox" class="bs-spinning-hero">
+            ${getBrawlerMainSvgHtml(brawler)}
+          </div>
+
+          <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
+          <div style="margin-top:8px; font-size:10px; font-weight:800; color:#94a3b8;">
+            🔄 360° ターンテーブル表示中
+          </div>
+        </div>
+
+        <div style="max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
+          <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:10px 14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <span style="font-size:12px; font-weight:900; color:#4ade80;">❤️ 体力（HP）</span>
+              <span style="font-size:18px; font-weight:900; color:#ffffff;">${hpNum.toLocaleString()}</span>
+            </div>
+            <div style="width:100%; height:7px; background:#1e293b; border-radius:999px; overflow:hidden;">
+              <div style="width:${hpBarPct}%; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80);"></div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
+            <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.4); border-radius:14px; padding:9px 11px;">
+              <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:3px;">👟 移動速度</div>
+              ${renderFiveStepScale(stats.speed)}
+            </div>
+
+            <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(251,191,36,0.4); border-radius:14px; padding:9px 11px;">
+              <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:3px;">🔄 リロード速度</div>
+              ${renderFiveStepScale(stats.reload)}
+            </div>
+          </div>
+
+          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(244,63,94,0.45); border-left:5px solid #f43f5e; border-radius:14px; padding:10px 13px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
+              <span style="font-size:11px; font-weight:900; color:#fb7185;">🔴 通常攻撃</span>
+              <span style="background:rgba(244,63,94,0.22); border:1px solid #f43f5e; color:#fecdd3; font-size:11px; font-weight:900; padding:2px 8px; border-radius:999px;">
+                💥 火力：${stats.power || "-"}
+              </span>
+            </div>
+            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.attackName || ""}</div>
+            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.attackDesc || ""}</div>
+          </div>
+
+          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.45); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
+              <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 ウルト（必殺技）</span>
+              <span style="background:rgba(250,204,21,0.22); border:1px solid #facc15; color:#fef08a; font-size:11px; font-weight:900; padding:2px 8px; border-radius:999px;">
+                ⚡ 火力：${stats.ultPower || "-"}
+              </span>
+            </div>
+            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.ultName || ""}</div>
+            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.ultDesc || ""}</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("bsDetailCloseBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      detailModal.style.display = "none";
+      renderBrawlStarsRoster();
+    });
+
+    document.getElementById("bsConfirmSelectBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      applyBrawlerSelectionToGame(brawler);
+      detailModal.style.display = "none";
+      closeBrawlStarsRosterModal();
+    });
+
+    document.getElementById("bsOpenTrophyRewardsBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openBrawlerTrophyRewardsModal(brawler);
+    });
+  }
+
+  // ==========================================================================
+  // トロフィー報酬モーダル（10番のバックパックへ追加）
+  // ==========================================================================
+  function openBrawlerTrophyRewardsModal(brawler) {
+    syncTrophiesAndAutoGrantDarkAwards();
+    const theme = getVisualTheme(brawler);
+    const trophyMap = getSyncedTrophyMap();
+    const trophy = Number(trophyMap[brawler.id]) || 0;
+    const rewardSteps = buildTrophyRewardSteps(brawler);
+    const title500 = getBrawler500Title(brawler);
+
+    let rewardModal = document.getElementById("bsTrophyRewardsModal");
+    if (!rewardModal) {
+      rewardModal = document.createElement("div");
+      rewardModal.id = "bsTrophyRewardsModal";
+      rewardModal.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "z-index:10075",
+        "display:none",
+        "align-items:center",
+        "justify-content:center",
+        "background:rgba(2,6,23,0.88)",
+        "backdrop-filter:blur(8px)",
+        "padding:14px"
+      ].join(";");
+      rewardModal.addEventListener("click", (e) => {
+        if (e.target === rewardModal) rewardModal.style.display = "none";
+      });
+      document.body.appendChild(rewardModal);
+    }
+
+    function renderRewardList() {
+      const claimedSet = getClaimedRewardsSet(brawler.id);
+      const bpCount = getBackpackDarkAwardCount();
+      rewardModal.style.display = "flex";
+      rewardModal.innerHTML = `
+        <div style="width:100%; max-width:540px; max-height:88vh; display:flex; flex-direction:column; background:#090d16; border:2.5px solid #f59e0b; border-radius:24px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.9);">
+          <div style="padding:14px 18px; background:${theme.cardBg}; border-bottom:2px solid #f59e0b; display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div style="font-size:11px; font-weight:900; color:#93c5fd;">🎒 バックパック内ダークアワード: ${bpCount}個（10🏆ごとに自動格納）</div>
+              <div style="font-size:19px; font-weight:900; color:#ffffff;">
+                ${brawler.name} のトロフィー報酬 <span style="color:#fbbf24;">(🏆 ${trophy})</span>
+              </div>
+            </div>
+            <button id="bsRewardModalCloseBtn" type="button" style="background:rgba(2,6,23,0.8); border:1.5px solid rgba(255,255,255,0.4); color:#ffffff; font-weight:900; font-size:12px; padding:6px 12px; border-radius:12px; cursor:pointer;">
+              ✕ 閉じる
+            </button>
+          </div>
+
+          <div style="padding:12px 16px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(234,179,8,0.12)); border-bottom:1px solid rgba(245,158,11,0.4); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <div style="font-size:10px; font-weight:900; color:#fbbf24;">👑 500🏆 到達限定フレーズ</div>
+              <div style="font-size:15px; font-weight:900; color:#ffffff;">「${title500}」</div>
+            </div>
+            <span style="background:${trophy >= 500 ? "#22c55e" : "#1e293b"}; color:${trophy >= 500 ? "#ffffff" : "#94a3b8"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
+              ${trophy >= 500 ? "✨ 獲得済み" : `あと ${500 - trophy} 🏆`}
+            </span>
+          </div>
+
+          <div style="flex:1; overflow-y:auto; padding:12px 16px; display:flex; flex-direction:column; gap:8px;">
+            ${rewardSteps.map((step) => {
+              const reached = trophy >= step.trophy;
+              const claimed = claimedSet.has(step.trophy);
+              const is500 = step.type === "title";
+
+              return `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:${is500 ? "linear-gradient(90deg, rgba(245,158,11,0.25), rgba(15,23,42,0.95))" : reached ? "rgba(30,41,59,0.95)" : "rgba(15,23,42,0.65)"}; border:1.5px solid ${is500 ? "#fde047" : reached ? "#3b82f6" : "rgba(148,163,184,0.2)"};">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="min-width:62px; text-align:center; background:${reached ? "#f59e0b" : "#1e293b"}; color:${reached ? "#090d16" : "#94a3b8"}; font-size:12px; font-weight:900; padding:4px 8px; border-radius:10px;">
+                      🏆 ${step.trophy}
+                    </span>
+                    <span style="font-size:20px;">${step.icon}</span>
+                    <div style="font-size:13px; font-weight:900; color:${is500 ? "#fde047" : reached ? "#bfdbfe" : "#94a3b8"};">
+                      ${step.label}
+                    </div>
+                  </div>
+
+                  <div>
+                    ${
+                      claimed
+                        ? `<span style="font-size:11px; font-weight:900; color:#4ade80; padding:4px 10px;">バックパック済 ✓</span>`
+                        : reached
+                          ? `<button class="bs-claim-reward-btn" data-step="${step.trophy}" type="button" style="background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1px solid #bfdbfe; color:#ffffff; font-size:11px; font-weight:900; padding:6px 12px; border-radius:10px; cursor:pointer;">受け取る</button>`
+                          : `<span style="font-size:11px; font-weight:800; color:#64748b;">未達成</span>`
+                    }
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("bsRewardModalCloseBtn").addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        rewardModal.style.display = "none";
+      });
+
+      rewardModal.querySelectorAll(".bs-claim-reward-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const stepNum = Number(btn.dataset.step);
+          saveClaimedReward(brawler.id, stepNum);
+          renderRewardList();
+        });
+      });
+    }
+
+    renderRewardList();
+  }
+
+  // ==========================================================================
+  // ④ プロフィール画面
+  // ==========================================================================
+  window.openCustomProfileModal = function() {
+    injectBrawlRosterStyles();
+    syncTrophiesAndAutoGrantDarkAwards();
+    let overlay = document.getElementById("bsCustomProfileOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "bsCustomProfileOverlay";
+      document.body.appendChild(overlay);
+    }
+    overlay.style.display = "flex";
+    renderCustomProfile();
+  };
+
+  function closeCustomProfileModal() {
+    const overlay = document.getElementById("bsCustomProfileOverlay");
+    if (overlay) overlay.style.display = "none";
+  }
+
+  function renderCustomProfile() {
+    const overlay = document.getElementById("bsCustomProfileOverlay");
+    if (!overlay) return;
+
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    const showcaseId = getProfileDisplayBrawlerId();
+    const showcaseBrawler = roster.find((b) => String(b.id).toLowerCase() === String(showcaseId).toLowerCase()) || roster[0] || { id: "blaze", name: "ブレイズ", themeColor: "amber" };
+    const theme = getVisualTheme(showcaseBrawler);
+
+    const allTrophies = getSyncedTrophyMap();
+    const totalTrophies = getSyncedTotalTrophies();
+    const accountName = getAccountPlayerName();
+    const equippedPhrase = getEquippedTitle();
+
+    overlay.innerHTML = `
+      <div style="position:relative; z-index:20; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer;">
+            ◀ 戻る
+          </button>
+          <span style="font-size:16px; font-weight:900; color:#ffffff;">プレイヤープロフィール</span>
+        </div>
+
+        <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
+          🏆 総トロ: ${totalTrophies}
+        </div>
+      </div>
+
+      <div class="bs-profile-split">
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:space-between; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:16px; position:relative; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+          <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
+
+          <!-- 1. 一番上：左に10番のプレイヤーアイコン（canvas描画） ＋ アカウント名 -->
+          <div style="position:relative; z-index:2; width:100%; display:flex; align-items:center; gap:12px; background:rgba(2,6,23,0.82); border:1.5px solid rgba(255,255,255,0.2); border-radius:16px; padding:10px 14px; box-sizing:border-box;">
+            <button id="bsChangeProfileIconBtn" type="button" title="プレイヤーアイコンを変更" style="position:relative; width:56px; height:56px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; padding:0; flex-shrink:0; cursor:pointer;">
+              <canvas id="bsProfileSystem10IconCanvas" style="display:block; border-radius:12px;"></canvas>
+              <span style="position:absolute; right:0; bottom:0; background:#090d16; color:#fde047; font-size:9px; font-weight:900; padding:1px 4px; border-top-left-radius:6px;">変更</span>
+            </button>
+
+            <div style="min-width:0; flex:1;">
+              <div style="font-size:10px; font-weight:900; color:#94a3b8;">ACCOUNT NAME</div>
+              <div style="font-size:20px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                ${accountName}
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 真ん中：キャラクターの見た目を大きく表示（選んだキャラと独立） -->
+          <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; margin:6px 0;">
+            <div style="position:absolute; width:190px; height:190px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
+            <div class="bs-spinning-hero">
+              ${getBrawlerMainSvgHtml(showcaseBrawler)}
+            </div>
+            <div style="width:135px; height:24px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
+            <button id="bsCycleShowcaseBrawlerBtn" type="button" style="margin-top:8px; font-size:11px; font-weight:900; color:#ffffff; background:rgba(2,6,23,0.8); padding:3px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.24); cursor:pointer;">
+              表示キャラ：${showcaseBrawler.name} ↻
+            </button>
+          </div>
+
+          <!-- 3. 一番下：キャッチフレーズ（初期は未装備） -->
+          <div style="position:relative; z-index:2; width:100%; background:${equippedPhrase ? "linear-gradient(90deg, rgba(245,158,11,0.24), rgba(234,179,8,0.12))" : "rgba(15,23,42,0.85)"}; border:1.5px solid ${equippedPhrase ? "#fbbf24" : "rgba(148,163,184,0.35)"}; border-radius:14px; padding:10px 14px; text-align:center; box-sizing:border-box;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2px;">
+              <span style="font-size:10px; font-weight:900; color:${equippedPhrase ? "#fbbf24" : "#94a3b8"};">
+                ✨ 装備中のキャッチフレーズ
+              </span>
+              ${equippedPhrase ? `<button id="bsUnequipTitleBtn" type="button" style="background:rgba(2,6,23,0.75); border:1px solid #64748b; color:#cbd5e1; font-size:9px; font-weight:900; padding:1px 7px; border-radius:999px; cursor:pointer;">外す</button>` : ""}
+            </div>
+            <div style="font-size:16px; font-weight:900; color:${equippedPhrase ? "#ffffff" : "#64748b"}; text-shadow:0 2px 8px rgba(0,0,0,0.8);">
+              ${equippedPhrase ? `「${equippedPhrase}」` : "未装備（右の称号をタップで装備）"}
+            </div>
+          </div>
+        </div>
+
+        <!-- 【右側全部】管理者特別限定称号 ＋ キャラクター達のトロフィー数一覧 -->
+        <div style="display:flex; flex-direction:column; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden;">
+          <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
+            <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
+            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで称号装備</span>
+          </div>
+
+          <div style="flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+            <div class="bs-profile-title-row" data-phrase="${ADMIN_EXCLUSIVE_TITLE}" data-unlocked="1"
+              style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(15,23,42,0.95)); border:2px solid ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#4ade80" : "#facc15"}; cursor:pointer;">
+              <div>
+                <div style="font-size:10px; font-weight:900; color:#facc15;">👑 管理者特別限定称号</div>
+                <div style="font-size:15px; font-weight:900; color:#ffffff; margin-top:2px;">「${ADMIN_EXCLUSIVE_TITLE}」</div>
+              </div>
+              <span style="background:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#22c55e" : "#facc15"}; color:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#ffffff" : "#090d16"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
+                ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "装備中" : "装備する"}
+              </span>
+            </div>
+
+            ${roster.map((b) => {
+              const bTheme = getVisualTheme(b);
+              const tVal = Number(allTrophies[b.id]) || 0;
+              const pct = Math.min(100, Math.round((tVal / 500) * 100));
+              const phrase = getBrawler500Title(b);
+              const isUnlocked = tVal >= 500;
+              const isEquippedPhrase = equippedPhrase === phrase;
+
+              return `
+                <div class="bs-profile-title-row" data-phrase="${phrase}" data-unlocked="${isUnlocked ? "1" : "0"}"
+                  style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border-radius:14px; background:rgba(15,23,42,0.9); border:1.5px solid ${isEquippedPhrase ? "#4ade80" : isUnlocked ? "#fde047" : "rgba(255,255,255,0.12)"}; cursor:pointer;">
+                  <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                    <div style="width:44px; height:44px; border-radius:11px; overflow:hidden; border:1.5px solid ${bTheme.accent}; background:${bTheme.cardBg}; padding:2px; box-sizing:border-box; flex-shrink:0;">
+                      ${buildPixelPortraitSvg(b.id)}
+                    </div>
+                    <div style="min-width:0; flex:1;">
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-size:13px; font-weight:900; color:#ffffff;">${b.name} (${tVal}/500)</span>
+                        ${isEquippedPhrase ? `<span style="background:#22c55e; color:#ffffff; font-size:9px; font-weight:900; padding:1px 6px; border-radius:999px;">装備中</span>` : ""}
+                      </div>
+                      <div style="font-size:12px; font-weight:900; color:${isUnlocked ? "#fde047" : "#94a3b8"}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        「${phrase}」
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; min-width:96px;">
+                    <div style="font-size:13px; font-weight:900; color:#fbbf24;">
+                      🏆 ${tVal} <span style="font-size:10px; color:#94a3b8;">/ 500</span>
+                    </div>
+                    <div style="width:92px; height:6px; background:#1e293b; border-radius:999px; overflow:hidden;">
+                      <div style="width:${pct}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+
+    // 10番のプレイヤーアイコンをcanvasへ描画
+    renderProfileSystem10IconCanvas(document.getElementById("bsProfileSystem10IconCanvas"), 52);
+
+    document.getElementById("bsProfileCloseBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeCustomProfileModal();
+    });
+
+    document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openSystem10IconPickerModal();
+    });
+
+    document.getElementById("bsCycleShowcaseBrawlerBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!roster.length) return;
+      const curIdx = roster.findIndex((b) => String(b.id).toLowerCase() === String(showcaseBrawler.id).toLowerCase());
+      const nextBrawler = roster[(curIdx + 1) % roster.length];
+      setProfileDisplayBrawlerId(nextBrawler.id);
+      renderCustomProfile();
+    });
+
+    const unequipBtn = document.getElementById("bsUnequipTitleBtn");
+    if (unequipBtn) {
+      unequipBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setEquippedTitle("");
+        renderCustomProfile();
+      });
+    }
+
+    overlay.querySelectorAll(".bs-profile-title-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        const phrase = row.dataset.phrase;
+        const unlocked = row.dataset.unlocked === "1";
+        if (!unlocked) {
+          alert(`「${phrase}」はトロフィー500到達で解放されます！`);
+          return;
+        }
+        if (phrase) {
+          setEquippedTitle(phrase);
+          renderCustomProfile();
+        }
+      });
+    });
+  }
+
+  function hookButtonsAndSyncState() {
+    syncTrophiesAndAutoGrantDarkAwards();
+
+    const selectBtn = document.getElementById("openBrawlerSelectBtn");
+    if (selectBtn && !selectBtn.dataset.bsHooked) {
+      selectBtn.dataset.bsHooked = "1";
+      selectBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.openBrawlStarsRosterModal();
+      }, true);
+    }
+
+    const profileCandidates = [
+      document.getElementById("openProfileBtn"),
+      document.getElementById("profileBtn"),
+      document.getElementById("playerProfileBtn"),
+      ...Array.from(document.querySelectorAll("button, [role='button']")).filter((el) => {
+        if (el.closest("#bsCustomProfileOverlay") || el.closest("#brawlStarsRosterOverlay") || el.closest("#bsBrawlerDetailModal")) {
+          return false;
+        }
+        const id = (el.id || "").toLowerCase();
+        const txt = (el.textContent || "").trim();
+        return id.includes("profile") || txt === "プロフィール" || txt.includes("プロフィール");
+      })
+    ].filter(Boolean);
+
+    for (const pBtn of profileCandidates) {
+      if (!pBtn.dataset.bsProfileHooked) {
+        pBtn.dataset.bsProfileHooked = "1";
+        pBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          window.openCustomProfileModal();
+        }, true);
+      }
+    }
+  }
+
+  setTimeout(() => {
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    const savedId = getCurrentlySelectedId();
+    const found = roster.find((b) => String(b.id).toLowerCase() === String(savedId).toLowerCase());
+    if (found) applyBrawlerSelectionToGame(found);
+    setEquippedTitle(getEquippedTitle());
+    syncTrophiesAndAutoGrantDarkAwards();
+  }, 150);
+
+  setInterval(hookButtonsAndSyncState, 400);
+})();
+// ============================================================================
 // 11. キャラ選択画面 ＆ プロフィール画面（ダークアワードをインベントリへ直接追加）
 // ============================================================================
 (function installBrawlStarsRosterUI() {
