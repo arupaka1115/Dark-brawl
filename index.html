@@ -545,7 +545,8 @@ document.getElementById("loginBtn").onclick = async () => {
   }
 };
 
-import("./script.js?v=" + Date.now()).then(() => {
+import("./script.js?v=" + Date.now()).then(async () => {
+  await import("./magnarts.js?v=" + Date.now());
   if (window.currentUser) {
     onAuthSuccess(window.currentUser, window.playerStats);
   }
@@ -553,6 +554,5 @@ import("./script.js?v=" + Date.now()).then(() => {
   document.getElementById("authMessage").textContent = "script.jsエラー: " + e.message;
 });
 </script>
-<script src="magnarts.js"></script>
 </body>
 </html>
