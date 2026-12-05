@@ -1905,3 +1905,14 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
 
         canvas.addEventListener("touchend", handleTouchEnd);
         canvas.addEventListener("touchcancel", handleTouchEnd);
+// 後半の script.js から使えるように window へ公開
+if (typeof renderCharacterSelectUI !== "undefined") window.renderCharacterSelectUI = renderCharacterSelectUI;
+if (typeof onAuthSuccess !== "undefined") window.onAuthSuccess = onAuthSuccess;
+if (typeof BRAWLER_ROSTER !== "undefined") window.BRAWLER_ROSTER = BRAWLER_ROSTER;
+if (typeof BRAWLERS !== "undefined") window.BRAWLERS = BRAWLERS;
+if (typeof CHARACTERS !== "undefined") window.CHARACTERS = CHARACTERS;
+if (typeof drawBrawlerModelOnly !== "undefined") window.drawBrawlerModelOnly = drawBrawlerModelOnly;
+if (typeof updateHomeHeroDisplay !== "undefined") window.updateHomeHeroDisplay = updateHomeHeroDisplay;
+if (typeof selectBrawler !== "undefined") window.selectBrawler = selectBrawler;
+if (typeof startGame !== "undefined") window.startGame = startGame;
+if (typeof initGame !== "undefined") window.initGame = initGame;
