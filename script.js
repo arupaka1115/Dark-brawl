@@ -11668,7 +11668,7 @@ function applyRemoteCoopPacket(data) {
   }
 
 // ==========================================================================
-  // 1個開封モーダル（フェーズ1：30%でフェーズ2移行 → フェーズ2：2回分裂抽選）
+  // 1個開封モーダル（ガチャ中は文字・ゲージ完全非表示／星と光のみ）
   // ==========================================================================
   function openSingleDarkAwardModal() {
     if (state.pendingAwards <= 0) return;
@@ -11697,13 +11697,11 @@ function applyRemoteCoopPacket(data) {
       document.body.appendChild(openModal);
     }
 
-    // 状態管理
     let phase = "rarity"; // "rarity" | "split" | "done"
-    let rarityIdx = 0;    // 0:コモン ～ 7:ネメシス
+    let rarityIdx = 0;
     let rarityTaps = 0;
-    let splitCount = 1;   // 1, 2, 4, 8, 16 (最大16)
-    let splitTapsLeft = 2; // ★2回だけ
-    let statusBanner = "タップでレアリティ昇格チャレンジ！";
+    let splitCount = 1;
+    let splitTapsLeft = 2;
 
     openModal.style.display = "flex";
 
@@ -11711,12 +11709,12 @@ function applyRemoteCoopPacket(data) {
       const curRarity = RARITIES[rarityIdx];
       openModal.style.cursor = "pointer";
 
-      let starSize = 230;
+      let starSize = 240;
       let gridCols = 1;
-      if (splitCount === 2) { starSize = 155; gridCols = 2; }
-      else if (splitCount === 4) { starSize = 120; gridCols = 2; }
-      else if (splitCount === 8) { starSize = 82; gridCols = 4; }
-      else if (splitCount >= 16) { starSize = 64; gridCols = 4; }
+      if (splitCount === 2) { starSize = 160; gridCols = 2; }
+      else if (splitCount === 4) { starSize = 125; gridCols = 2; }
+      else if (splitCount === 8) { starSize = 86; gridCols = 4; }
+      else if (splitCount >= 16) { starSize = 68; gridCols = 4; }
 
       const starsHtml = Array.from({ length: splitCount }, (_, i) => `
         <div style="display:flex; align-items:center; justify-content:center; animation:darkStarShake 0.4s ease;">
@@ -11724,48 +11722,14 @@ function applyRemoteCoopPacket(data) {
         </div>
       `).join("");
 
+      // ガチャ中は文字・ゲージ・バッジを一切出さず、背景の光と黒星のみ表示
       openModal.innerHTML = `
-        <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 48%, ${curRarity.bgB} 0%, ${curRarity.bgA} 55%, #020617 100%); pointer-events:none;"></div>
-        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from ${(rarityTaps + (2 - splitTapsLeft)) * 12}deg at 50% 48%, rgba(255,255,255,0.05) 0deg 10deg, transparent 10deg 20deg); pointer-events:none;"></div>
+        <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 50%, ${curRarity.bgB} 0%, ${curRarity.bgA} 55%, #020617 100%); pointer-events:none;"></div>
+        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from ${(rarityTaps + (2 - splitTapsLeft)) * 12}deg at 50% 50%, rgba(255,255,255,0.05) 0deg 10deg, transparent 10deg 20deg); pointer-events:none;"></div>
 
-        <div style="position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:32px 16px; box-sizing:border-box; text-align:center; color:#ffffff; pointer-events:none;">
-          <div>
-            <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:10px;">
-              <span style="display:inline-block; padding:5px 16px; border-radius:999px; background:rgba(2,6,23,0.8); border:2px solid ${curRarity.color}; font-size:14px; font-weight:900; letter-spacing:2px; color:${curRarity.color}; box-shadow:0 0 20px ${curRarity.glow};">
-                ${curRarity.name.toUpperCase()}
-              </span>
-              ${phase === "split" ? `
-                <span style="display:inline-block; padding:5px 14px; border-radius:999px; background:#fde047; color:#090d16; font-size:14px; font-weight:900; box-shadow:0 0 18px rgba(250,204,21,0.7);">
-                  ×${splitCount} 個
-                </span>
-              ` : ""}
-            </div>
-
-            <div style="font-size:clamp(20px, 3.8vw, 28px); font-weight:900; text-shadow:0 4px 16px rgba(0,0,0,0.85);">
-              ${statusBanner}
-            </div>
-          </div>
-
+        <div style="position:relative; z-index:2; width:100%; height:100%; display:flex; align-items:center; justify-content:center; pointer-events:none;">
           <div style="display:grid; grid-template-columns:repeat(${gridCols}, auto); gap:${splitCount >= 8 ? "8px" : "14px"}; align-items:center; justify-content:center; max-width:95vw;">
             ${starsHtml}
-          </div>
-
-          <div style="width:100%; max-width:360px;">
-            ${phase === "rarity" ? `
-              <div style="display:inline-block; padding:6px 16px; border-radius:999px; background:rgba(2,6,23,0.78); border:1px solid rgba(255,255,255,0.2); font-size:12px; font-weight:900; color:#e2e8f0;">
-                PHASE 1：昇格抽選中（連続 ${rarityTaps} 回目）
-              </div>
-            ` : `
-              <div style="display:flex; justify-content:center; gap:12px; margin-bottom:8px;">
-                ${[1, 2].map((n) => {
-                  const used = 2 - splitTapsLeft;
-                  return `<span style="flex:1; height:10px; border-radius:999px; background:${n <= used ? "#fde047" : "rgba(255,255,255,0.22)"}; box-shadow:${n <= used ? "0 0 12px rgba(250,204,21,0.8)" : "none"};"></span>`;
-                }).join("")}
-              </div>
-              <div style="font-size:13px; font-weight:900; color:#fde047;">
-                PHASE 2：分裂チャンス 残り ${splitTapsLeft} 回（最大16個）
-              </div>
-            `}
           </div>
         </div>
       `;
@@ -11893,13 +11857,12 @@ function applyRemoteCoopPacket(data) {
       if (phase === "rarity") {
         rarityTaps++;
 
-        // ★ 30%でフェーズ2へ移行
+        // 30%でフェーズ2へ移行
         if (Math.random() < 0.30) {
           phase = "split";
           splitTapsLeft = 2;
           playDarkAwardSound("tap", rarityIdx + 1);
           triggerScreenShakeAndFlash(3, "rgba(250,204,21,0.4)");
-          statusBanner = `💥 分裂フェーズ突入（残り2回）`;
           renderStage();
           return;
         }
@@ -11925,17 +11888,11 @@ function applyRemoteCoopPacket(data) {
           if (rarityIdx >= RARITIES.length - 1) {
             phase = "split";
             splitTapsLeft = 2;
-            statusBanner = `🔥 最高レア到達！分裂フェーズ突入（残り2回）`;
-          } else {
-            statusBanner = jump >= 2
-              ? `⚡ 大昇格 +${jump}！！ ${newR.name}！`
-              : `✨ レアリティUP！ ${newR.name}！`;
           }
           renderStage();
         } else {
           phase = "split";
           splitTapsLeft = 2;
-          statusBanner = `🔥 最高レア到達！分裂フェーズ突入（残り2回）`;
           renderStage();
         }
         return;
@@ -11943,8 +11900,6 @@ function applyRemoteCoopPacket(data) {
 
       if (phase === "split") {
         splitTapsLeft--;
-        // ★ 分裂確率をすべて半分に設定（25%:2倍, 12.5%:4倍, 6.25%:8倍, 残り56.25%:分裂なし）
-        // ※16が最大で、1回では16にならない（初回1×8=8、2回目で最大16）
         const r = Math.random();
         let mult = 1;
         if (r < 0.25) mult = 2;
@@ -11959,13 +11914,9 @@ function applyRemoteCoopPacket(data) {
         if (gained > 0) {
           playDarkAwardSound("upgrade", Math.min(7, rarityIdx + 2));
           triggerScreenShakeAndFlash(4, "rgba(250,204,21,0.45)");
-          statusBanner = splitCount >= 16
-            ? `👑 最大16個に分裂達成！！`
-            : `⚡ ${mult}倍分裂！！（現在 ${splitCount} 個）`;
         } else {
           playDarkAwardSound("tap", 2);
           triggerScreenShakeAndFlash(2, RARITIES[rarityIdx].glow);
-          statusBanner = `分裂せず…（現在 ${splitCount} 個）`;
         }
 
         if (splitTapsLeft <= 0 || splitCount >= 16) {
