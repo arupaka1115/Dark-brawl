@@ -11389,6 +11389,16 @@ function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
       }
     }
 
+let unlockedCharIcon = false;
+    for (const cIcon of CHAR_TROPHY_ICONS) {
+      const curT = Number(allTrophies[cIcon.charId]) || 0;
+      if (curT >= cIcon.reqTrophy && !state.unlockedIconIds.includes(cIcon.id)) {
+        state.unlockedIconIds.push(cIcon.id);
+        unlockedCharIcon = true;
+      }
+    }
+    if (unlockedCharIcon) saveAwardState();
+
     if (gainedTotal > 0) {
       state.pendingAwards = Math.max(0, Number(state.pendingAwards) || 0) + gainedTotal;
       saveAwardState();
