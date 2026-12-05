@@ -12561,11 +12561,20 @@ let unlockedCharIcon = false;
         animation: bsCharacterTurntableSpin 5.2s linear infinite;
         transform-style: preserve-3d;
         cursor: pointer;
+        overflow: visible !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
       .bs-spinning-hero svg {
-        width: clamp(135px, 24vh, 210px) !important;
-        height: clamp(135px, 24vh, 210px) !important;
+        width: clamp(150px, 26vh, 220px) !important;
+        height: auto !important;
+        max-height: clamp(150px, 26vh, 220px) !important;
+        overflow: visible !important;
         filter: drop-shadow(0 14px 22px rgba(0,0,0,0.75));
+      }
+      .bs-spinning-hero svg * {
+        transform-box: fill-box;
       }
 
       #bsCustomProfileOverlay {
