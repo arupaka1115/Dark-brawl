@@ -1906,30 +1906,18 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
         canvas.addEventListener("touchend", handleTouchEnd);
         canvas.addEventListener("touchcancel", handleTouchEnd);
 // ============================================================================
-// 自動公開ブリッジ（このファイル内のトップレベル関数・変数をすべて window へ登録）
+// 同期公開ブリッジ（待ち時間ゼロで関数・変数を即座に window へ公開）
 // ============================================================================
-(async function exportAllToWindow() {
+[
+  "onAuthSuccess", "renderCharacterSelectUI", "updateHomeLobbyUI",
+  "updateHomeHeroDisplay", "selectBrawler", "BRAWLER_ROSTER", "BRAWLERS",
+  "CHARACTERS", "drawBrawlerModelOnly", "startGame", "initGame", "gameLoop",
+  "player", "localPlayer", "enemies", "bullets", "walls", "canvas", "ctx",
+  "updateLobbyUI", "renderLobby", "openCharacterSelect", "closeCharacterSelect",
+  "updateTrophyUI", "updateCurrencyUI", "showToast", "playSound"
+].forEach(function (key) {
   try {
-    const res = await fetch(import.meta.url);
-    const code = await res.text();
-    const names = new Set();
-
-    // function 〇〇 / async function 〇〇 / const 〇〇 / let 〇〇 / var 〇〇 をすべて自動抽出
-    const regex = /^(?:export\s+)?(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
-    let m;
-    while ((m = regex.exec(code)) !== null) {
-      names.add(m[1]);
-    }
-
-    names.forEach(function (name) {
-      try {
-        const val = eval(name);
-        if (typeof val !== "undefined" && typeof window[name] === "undefined") {
-          window[name] = val;
-        }
-      } catch (e) {}
-    });
-  } catch (e) {
-    console.warn("自動公開ブリッジエラー:", e);
-  }
-})();
+    var val = eval(key);
+    if (typeof val !== "undefined") window[key] = val;
+  } catch (e) {}
+});
