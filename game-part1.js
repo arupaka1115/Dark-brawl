@@ -1919,7 +1919,9 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
   "currentUser", "playerStats", "GAME_MODES", "MAPS", "ITEMS", "SHOP_ITEMS",
   "renderGameModeUI", "selectGameMode", "updateModeDisplay", "initLobby",
   "resizeCanvas", "setupCanvas", "setupControls", "setupEventListeners",
-  "bindEvents", "initAudio", "loadAssets", "dpr", "width", "height"
+  "bindEvents", "initAudio", "loadAssets", "dpr", "width", "height",
+  "updateDefaultStickPositions", "resetSticks", "initJoysticks",
+  "leftStick", "rightStick", "ultStick", "joysticks"
 ].forEach(function (key) {
   try {
     var val = eval(key);
