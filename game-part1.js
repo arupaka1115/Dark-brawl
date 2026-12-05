@@ -1921,7 +1921,11 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
   "resizeCanvas", "setupCanvas", "setupControls", "setupEventListeners",
   "bindEvents", "initAudio", "loadAssets", "dpr", "width", "height",
   "updateDefaultStickPositions", "resetSticks", "initJoysticks",
-  "leftStick", "rightStick", "ultStick", "joysticks"
+  "leftStick", "rightStick", "ultStick", "joysticks",
+  "renderHomeHero", "drawHomeHero", "homeHeroLoop", "updateHomePreview",
+  "startHomePreview", "homePreviewCanvas", "homePreviewCtx", "heroCanvas",
+  "heroCtx", "previewCanvas", "previewCtx", "drawBrawler", "drawCharacter",
+  "renderBrawlerPreview", "animateHomeHero", "homeAnimId", "previewAnimId"
 ].forEach(function (key) {
   try {
     var val = eval(key);
