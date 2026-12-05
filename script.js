@@ -12890,7 +12890,7 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
 
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; height:100%; min-height:210px;">
           <div style="position:absolute; width:220px; height:220px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
-<div id="bsSpinningHeroBox" style="width:190px; height:190px; display:flex; align-items:center; justify-content:center; overflow:visible; position:relative; z-index:2;">
+<div id="bsSpinningHeroBox" class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
             ${getBrawlerMainSvgHtml(brawler)}
           </div>
           <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
