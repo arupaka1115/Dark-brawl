@@ -11560,8 +11560,94 @@ function applyRemoteCoopPacket(data) {
     };
   }
 
+// ==========================================================================
+  // 高精細ダークスター描画ヘルパー（Retina高画質Canvas）
   // ==========================================================================
-  // 1個開封モーダル（タップでレアリティ進化＋音＆画面揺れ）
+  function drawHighResDarkStar(canvas, rObj, tapProgress = 0, sizePx = 220) {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = sizePx * dpr;
+    canvas.height = sizePx * dpr;
+    canvas.style.width = sizePx + "px";
+    canvas.style.height = sizePx + "px";
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, sizePx, sizePx);
+
+    const cx = sizePx / 2;
+    const cy = sizePx / 2;
+
+    // 1. 背面オーラ＆放射光線
+    const outerGlow = ctx.createRadialGradient(cx, cy, sizePx * 0.05, cx, cy, sizePx * 0.48);
+    outerGlow.addColorStop(0, "#ffffff");
+    outerGlow.addColorStop(0.28, rObj.color);
+    outerGlow.addColorStop(0.65, rObj.glow);
+    outerGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = outerGlow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sizePx * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. 回転エネルギーリング
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(tapProgress * 0.45);
+    ctx.strokeStyle = rObj.color;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, sizePx * 0.38, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. 立体8芒ダークスター本体
+    const spikes = 8;
+    const outerR = sizePx * (0.31 + tapProgress * 0.015);
+    const innerR = sizePx * 0.13;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = rObj.color;
+    ctx.shadowBlur = 24;
+
+    const starGrad = ctx.createLinearGradient(0, -outerR, 0, outerR);
+    starGrad.addColorStop(0, "#ffffff");
+    starGrad.addColorStop(0.35, rObj.color);
+    starGrad.addColorStop(0.75, rObj.starBot);
+    starGrad.addColorStop(1, "#090d16");
+
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = (i * Math.PI) / spikes - Math.PI / 2;
+      const x = Math.cos(angle) * r;
+      const y = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = starGrad;
+    ctx.fill();
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    // 4. 中央コアクリスタル
+    const coreGrad = ctx.createRadialGradient(-4, -4, 1, 0, 0, innerR * 0.72);
+    coreGrad.addColorStop(0, "#ffffff");
+    coreGrad.addColorStop(0.5, rObj.color);
+    coreGrad.addColorStop(1, "#020617");
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ==========================================================================
+  // 1個開封モーダル（全画面・どこをタップしても進化＆開封・高画質版）
   // ==========================================================================
   function openSingleDarkAwardModal() {
     if (state.pendingAwards <= 0) return;
@@ -11574,14 +11660,18 @@ function applyRemoteCoopPacket(data) {
       openModal.style.cssText = [
         "position:fixed",
         "inset:0",
+        "width:100vw",
+        "height:100vh",
+        "height:100dvh",
         "z-index:10080",
         "display:none",
+        "flex-direction:column",
         "align-items:center",
         "justify-content:center",
-        "background:rgba(2,6,23,0.92)",
-        "backdrop-filter:blur(8px)",
-        "padding:16px",
-        "user-select:none"
+        "background:#020617",
+        "user-select:none",
+        "overflow:hidden",
+        "touch-action:manipulation"
       ].join(";");
       document.body.appendChild(openModal);
     }
@@ -11598,95 +11688,129 @@ function applyRemoteCoopPacket(data) {
       const shownIdx = Math.min(targetIdx, Math.floor((tapStep / maxTaps) * (targetIdx + 1)));
       const curRarity = RARITIES[shownIdx];
 
+      openModal.style.cursor = "pointer";
       openModal.innerHTML = `
-        <div id="daTapCard" style="width:100%; max-width:380px; background:radial-gradient(circle at center, ${curRarity.bgB}, #090d16); border:3px solid ${curRarity.color}; border-radius:28px; padding:28px 20px; text-align:center; color:#ffffff; box-shadow:0 0 40px ${curRarity.glow}; cursor:pointer;">
-          <div style="font-size:12px; font-weight:900; letter-spacing:2px; color:${curRarity.color}; margin-bottom:6px;">
-            ${curRarity.name.toUpperCase()}
-          </div>
-          <div style="font-size:20px; font-weight:900; margin-bottom:16px;">
-            ${tapStep < maxTaps ? "画面をタップしてパワーを込めろ！" : "⚡ タップして開封！！ ⚡"}
+        <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 48%, ${curRarity.bgB} 0%, ${curRarity.bgA} 55%, #020617 100%); pointer-events:none;"></div>
+        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from ${tapStep * 12}deg at 50% 48%, rgba(255,255,255,0.05) 0deg 10deg, transparent 10deg 20deg); pointer-events:none;"></div>
+
+        <div style="position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:36px 20px; box-sizing:border-box; text-align:center; color:#ffffff; pointer-events:none;">
+          <div>
+            <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:rgba(2,6,23,0.75); border:2px solid ${curRarity.color}; font-size:14px; font-weight:900; letter-spacing:3px; color:${curRarity.color}; box-shadow:0 0 20px ${curRarity.glow}; margin-bottom:10px;">
+              ${curRarity.name.toUpperCase()}
+            </div>
+            <div style="font-size:clamp(22px, 4vw, 30px); font-weight:900; text-shadow:0 4px 16px rgba(0,0,0,0.85);">
+              ${tapStep < maxTaps ? "画面のどこでもタップ！" : "⚡ タップして開封！！ ⚡"}
+            </div>
           </div>
 
-          <div id="daStarBounce" style="width:130px; height:130px; margin:0 auto 18px auto; border-radius:30px; background:linear-gradient(180deg, ${curRarity.starTop}, ${curRarity.starBot}); border:3px solid ${curRarity.color}; display:flex; align-items:center; justify-content:center; box-shadow:0 0 32px ${curRarity.glow}; animation:darkStarShake 0.45s ease;">
-            <span style="font-size:64px; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.7));">✦</span>
+          <div style="display:flex; align-items:center; justify-content:center; animation:darkStarShake 0.42s ease;">
+            <canvas id="daHighResStarCanvas" style="display:block;"></canvas>
           </div>
 
-          <div style="display:flex; justify-content:center; gap:8px; margin-bottom:10px;">
-            ${[1, 2, 3, 4].map((n) => `
-              <span style="width:42px; height:8px; border-radius:999px; background:${n <= tapStep ? curRarity.color : "rgba(255,255,255,0.18)"}; box-shadow:${n <= tapStep ? `0 0 10px ${curRarity.glow}` : "none"};"></span>
-            `).join("")}
+          <div style="width:100%; max-width:340px;">
+            <div style="display:flex; justify-content:center; gap:10px; margin-bottom:10px;">
+              ${[1, 2, 3, 4].map((n) => `
+                <span style="flex:1; height:10px; border-radius:999px; background:${n <= tapStep ? curRarity.color : "rgba(255,255,255,0.2)"}; box-shadow:${n <= tapStep ? `0 0 14px ${curRarity.glow}` : "none"};"></span>
+              `).join("")}
+            </div>
+            <div style="font-size:13px; font-weight:900; color:#e2e8f0; letter-spacing:1px;">
+              TAP (${tapStep} / ${maxTaps})
+            </div>
           </div>
-          <div style="font-size:11px; color:#cbd5e1;">タップ (${tapStep} / ${maxTaps})</div>
         </div>
       `;
 
-      document.getElementById("daTapCard").onclick = () => {
-        if (opened) return;
-        if (tapStep < maxTaps) {
-          tapStep++;
-          const nextShownIdx = Math.min(targetIdx, Math.floor((tapStep / maxTaps) * (targetIdx + 1)));
-          if (nextShownIdx > shownIdx) {
-            playDarkAwardSound("upgrade", nextShownIdx);
-            triggerScreenShakeAndFlash(nextShownIdx + 2, RARITIES[nextShownIdx].glow);
-          } else {
-            playDarkAwardSound("tap", tapStep);
-            triggerScreenShakeAndFlash(tapStep, curRarity.glow);
-          }
-          renderTapStage();
-        } else {
-          opened = true;
-          state.pendingAwards = Math.max(0, state.pendingAwards - 1);
-          saveAwardState();
-          updateBackpackButton();
-          syncPixelIconToProfileBadge(true);
-
-          playDarkAwardSound("open", targetIdx);
-          triggerScreenShakeAndFlash(targetIdx + 4, result.rarity.glow);
-          renderOpenedResult();
-        }
-      };
+      drawHighResDarkStar(document.getElementById("daHighResStarCanvas"), curRarity, tapStep, 230);
     }
 
     function renderOpenedResult() {
       const r = result.rarity;
+      openModal.style.cursor = "default";
+      openModal.onclick = null;
+
       openModal.innerHTML = `
-        <div style="width:100%; max-width:390px; background:radial-gradient(circle at top, ${r.bgB}, #090d16); border:3px solid ${r.color}; border-radius:28px; padding:24px 20px; text-align:center; color:#ffffff; box-shadow:0 0 50px ${r.glow};">
-          <div style="display:inline-block; padding:3px 12px; border-radius:999px; background:${r.color}; color:#090d16; font-size:11px; font-weight:900; margin-bottom:8px;">
-            ${r.name}
-          </div>
-          <div style="font-size:22px; font-weight:900; margin-bottom:4px;">${result.icon.name}</div>
-          <div style="font-size:12px; font-weight:900; color:${result.isNew ? "#fde047" : "#94a3b8"}; margin-bottom:14px;">
-            ${result.isNew ? "✨ NEW！プレイヤーアイコン獲得！" : "獲得済みアイコン"}
+        <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, ${r.bgB} 0%, ${r.bgA} 58%, #020617 100%); pointer-events:none;"></div>
+        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from 0deg at 50% 42%, rgba(255,255,255,0.06) 0deg 9deg, transparent 9deg 18deg); pointer-events:none;"></div>
+
+        <div style="position:relative; z-index:2; width:100%; max-width:440px; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:34px 20px; box-sizing:border-box; text-align:center; color:#ffffff;">
+          <div>
+            <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:${r.color}; color:#090d16; font-size:13px; font-weight:900; letter-spacing:1.5px; box-shadow:0 0 24px ${r.glow}; margin-bottom:10px;">
+              ${r.name}
+            </div>
+            <div style="font-size:clamp(26px, 4.5vw, 34px); font-weight:900; text-shadow:0 4px 16px rgba(0,0,0,0.85); margin-bottom:4px;">
+              ${result.icon.name}
+            </div>
+            <div style="font-size:14px; font-weight:900; color:${result.isNew ? "#fde047" : "#cbd5e1"};">
+              ${result.isNew ? "✨ NEW！プレイヤーアイコン獲得！" : "獲得済みアイコン"}
+            </div>
           </div>
 
-          <div style="width:104px; height:104px; margin:0 auto 18px auto; border-radius:22px; overflow:hidden; border:3px solid ${r.color}; box-shadow:0 0 28px ${r.glow};">
-            <canvas id="daResultIconCanvas" style="display:block;"></canvas>
+          <div style="width:176px; height:176px; border-radius:32px; overflow:hidden; border:4px solid ${r.color}; box-shadow:0 0 45px ${r.glow}, 0 16px 36px rgba(0,0,0,0.8); background:#090d16;">
+            <canvas id="daResultIconCanvas" style="display:block; image-rendering:pixelated;"></canvas>
           </div>
 
-          <div style="display:flex; gap:8px;">
-            <button id="daEquipNowBtn" type="button" style="flex:1; padding:11px; border-radius:14px; border:none; background:linear-gradient(90deg,#22c55e,#15803d); color:#ffffff; font-size:13px; font-weight:900; cursor:pointer;">
+          <div style="width:100%; display:flex; gap:10px;">
+            <button id="daEquipNowBtn" type="button" style="flex:1; padding:14px; border-radius:16px; border:none; background:linear-gradient(90deg,#22c55e,#15803d); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer; box-shadow:0 6px 20px rgba(22,163,74,0.45);">
               アイコンに装備
             </button>
-            <button id="daResultDoneBtn" type="button" style="flex:1; padding:11px; border-radius:14px; border:1px solid #94a3b8; background:#1e293b; color:#ffffff; font-size:13px; font-weight:900; cursor:pointer;">
+            <button id="daResultDoneBtn" type="button" style="flex:1; padding:14px; border-radius:16px; border:1.5px solid #94a3b8; background:rgba(15,23,42,0.9); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer;">
               閉じる (残:${state.pendingAwards})
             </button>
           </div>
         </div>
       `;
 
-      renderPixelIconToCanvas(document.getElementById("daResultIconCanvas"), result.icon.id, 98);
+      // 高精細168px（DPR対応）でくっきり描画
+      const resCvs = document.getElementById("daResultIconCanvas");
+      if (resCvs) {
+        renderPixelIconToCanvas(resCvs, result.icon.id, 168);
+        const ctx = resCvs.getContext("2d");
+        if (ctx) ctx.imageSmoothingEnabled = false;
+      }
 
-      document.getElementById("daEquipNowBtn").onclick = () => {
+      document.getElementById("daEquipNowBtn").onclick = (e) => {
+        e.stopPropagation();
         state.equippedIconId = result.icon.id;
         saveAwardState();
         syncPixelIconToProfileBadge(true);
         openModal.style.display = "none";
       };
-      document.getElementById("daResultDoneBtn").onclick = () => {
+      document.getElementById("daResultDoneBtn").onclick = (e) => {
+        e.stopPropagation();
         openModal.style.display = "none";
         if (state.pendingAwards > 0) openBackpackModal();
       };
     }
+
+    // 全画面（openModal全体）のどこをタップしても反応
+    openModal.onclick = () => {
+      if (opened) return;
+      const shownIdx = Math.min(targetIdx, Math.floor((tapStep / maxTaps) * (targetIdx + 1)));
+      const curRarity = RARITIES[shownIdx];
+
+      if (tapStep < maxTaps) {
+        tapStep++;
+        const nextShownIdx = Math.min(targetIdx, Math.floor((tapStep / maxTaps) * (targetIdx + 1)));
+        if (nextShownIdx > shownIdx) {
+          playDarkAwardSound("upgrade", nextShownIdx);
+          triggerScreenShakeAndFlash(nextShownIdx + 2, RARITIES[nextShownIdx].glow);
+        } else {
+          playDarkAwardSound("tap", tapStep);
+          triggerScreenShakeAndFlash(tapStep, curRarity.glow);
+        }
+        renderTapStage();
+      } else {
+        opened = true;
+        state.pendingAwards = Math.max(0, state.pendingAwards - 1);
+        saveAwardState();
+        updateBackpackButton();
+        syncPixelIconToProfileBadge(true);
+
+        playDarkAwardSound("open", targetIdx);
+        triggerScreenShakeAndFlash(targetIdx + 4, result.rarity.glow);
+        renderOpenedResult();
+      }
+    };
 
     renderTapStage();
   }
