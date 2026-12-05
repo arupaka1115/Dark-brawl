@@ -1,5 +1,5 @@
 // ============================================================================
-// magnarts.js - 新キャラ「マグナーツ（MAGNARTS）」＆詳細プレビュー拡張モジュール
+// magnarts.js - 新キャラ「マグナーツ（MAGNARTS）」完全統合モジュール
 // ============================================================================
 (function () {
   "use strict";
@@ -8,7 +8,7 @@
     id: "magnarts",
     name: "マグナーツ",
     enName: "MAGNARTS",
-    category: "heavy",
+    category: "ヘビー",
     role: "heavy",
     tagline: "超磁力重装機兵",
     desc: "N極とS極の巨大電磁コイルを背負う重装ヘビー。リロードは1スロットで遅めだが、細長い磁力ビームで敵を引き寄せ、ウルトで20m以内の敵全員を一気に手元へ引きずり込む！",
@@ -48,6 +48,36 @@
     `
   };
 
+  window.MAGNARTS_DATA = MAGNARTS_DATA;
+
+  // ピクセルアート風ポートレートSVG（新キャラ選択画面のカード用）
+  const MAGNARTS_PIXEL_PORTRAIT = `
+    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" style="width:92px; height:92px; display:block;">
+      <!-- U字磁石アーチ -->
+      <rect x="4" y="1" width="8" height="2" fill="#94a3b8"/>
+      <rect x="3" y="2" width="2" height="4" fill="#94a3b8"/>
+      <rect x="11" y="2" width="2" height="4" fill="#94a3b8"/>
+      <!-- N極(赤) / S極(青) 先端 -->
+      <rect x="3" y="5" width="2" height="2" fill="#ef4444"/>
+      <rect x="11" y="5" width="2" height="2" fill="#3b82f6"/>
+      <!-- ヘルメット＆バイザー本体 -->
+      <rect x="2" y="7" width="12" height="7" fill="#1e293b"/>
+      <rect x="3" y="8" width="10" height="5" fill="#090d16"/>
+      <!-- 左目(赤・マイナス) -->
+      <rect x="4" y="9" width="3" height="2" fill="#ef4444"/>
+      <rect x="4" y="9" width="3" height="1" fill="#fca5a5"/>
+      <!-- 右目(青・プラス) -->
+      <rect x="9" y="9" width="3" height="2" fill="#38bdf8"/>
+      <rect x="10" y="8" width="1" height="3" fill="#bae6fd"/>
+      <!-- 黄色スピーカー口 -->
+      <rect x="5" y="12" width="6" height="1" fill="#facc15"/>
+      <!-- 肩アーマー -->
+      <rect x="1" y="14" width="14" height="2" fill="#334155"/>
+      <rect x="1" y="14" width="2" height="2" fill="#ef4444"/>
+      <rect x="13" y="14" width="2" height="2" fill="#3b82f6"/>
+    </svg>
+  `;
+
   // マグナーツ専用 2.5D Canvas 全身モデル描画関数
   function drawMagnartsModel(targetCtx, ent) {
     const isFlashing = Boolean(ent.isFlashing || (ent.hitFlash && ent.hitFlash > 0));
@@ -67,7 +97,7 @@
     const poleRed = isFlashing ? "#ffffff" : "#ef4444";
     const poleBlue = isFlashing ? "#ffffff" : "#3b82f6";
 
-    // 1. 背面のN極・S極 巨大電磁コイル
+    // 背面電磁コイル
     targetCtx.fillStyle = poleRed;
     targetCtx.strokeStyle = "#0f172a";
     targetCtx.lineWidth = 1.2;
@@ -89,7 +119,7 @@
       targetCtx.stroke();
     });
 
-    // 2. 重装甲の左右脚部
+    // 脚部
     targetCtx.fillStyle = hullDark;
     targetCtx.strokeStyle = "#090d16";
     targetCtx.lineWidth = 1.2;
@@ -98,7 +128,7 @@
     targetCtx.fillRect(2.5, -7 + legSwing * 0.4, 8.5, 13);
     targetCtx.strokeRect(2.5, -7 + legSwing * 0.4, 8.5, 13);
 
-    // 3. 重厚な胴体ブロック
+    // 胴体
     targetCtx.fillStyle = hullMid;
     targetCtx.beginPath();
     if (targetCtx.roundRect) {
@@ -118,7 +148,7 @@
       targetCtx.fillRect(1, -17.5, 4.5, 3);
     }
 
-    // 4. 左右の重装アーム
+    // 両腕
     [-1, 1].forEach((side) => {
       const ax = side * 16;
       const ay = -20 + (side === -1 ? legSwing : -legSwing);
@@ -136,7 +166,7 @@
       targetCtx.fillRect(ax - 3.5, ay + 9, 7, 2.6);
     });
 
-    // 5. 頭部（U字磁石ヘッド＆バイザー）
+    // U字磁石ヘッド＆バイザー
     const hx = lookX * 0.35;
     const hy = -33 + lookY * 0.25;
 
@@ -217,25 +247,93 @@
     }
   }
 
+  // 新キャラ選択画面のDOMを監視し、マグナーツのカードを自動追加
+  function injectMagnartsCardToRosterUI() {
+    if (document.getElementById("magnartsInjectedCard")) return;
+
+    // 既存キャラカード（「タイ...」または「ブレ...」を含むカード要素）を探す
+    const allElements = document.querySelectorAll("div, button");
+    let sampleCard = null;
+    for (const el of allElements) {
+      if (
+        el.children.length >= 1 &&
+        el.offsetWidth > 120 &&
+        el.offsetWidth < 360 &&
+        el.offsetHeight > 110 &&
+        el.offsetHeight < 280 &&
+        (el.textContent.includes("タイ...") || el.textContent.includes("タイタン")) &&
+        el.textContent.includes("ヘビー")
+      ) {
+        sampleCard = el;
+        break;
+      }
+    }
+
+    if (!sampleCard || !sampleCard.parentElement) return;
+    const gridContainer = sampleCard.parentElement;
+    if (gridContainer.textContent.includes("マグナーツ") || gridContainer.textContent.includes("マグ...")) return;
+
+    const card = sampleCard.cloneNode(true);
+    card.id = "magnartsInjectedCard";
+    card.setAttribute("data-brawler", "magnarts");
+    card.setAttribute("data-id", "magnarts");
+
+    // 選択中バッジがあれば外す
+    card.style.borderColor = "rgba(148, 163, 184, 0.35)";
+    card.style.boxShadow = "none";
+    card.style.background = "linear-gradient(135deg, #1e293b 0%, #311042 100%)";
+
+    // ポートレート部分を差し替え
+    const svgOrCanvas = card.querySelector("svg, canvas");
+    if (svgOrCanvas && svgOrCanvas.parentElement) {
+      svgOrCanvas.parentElement.innerHTML = MAGNARTS_PIXEL_PORTRAIT;
+    }
+
+    // テキスト（「タイ...」→「マグ...」など）をマグナーツ表記に置換
+    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const txt = node.nodeValue.trim();
+      if (txt === "選択中✓" || txt === "選択中") {
+        node.nodeValue = "";
+      } else if (txt.startsWith("タイ")) {
+        node.nodeValue = txt.includes("...") ? "マグ..." : "マグナーツ";
+      }
+    }
+
+    card.addEventListener("click", (e) => {
+      e.stopPropagation();
+      window.selectedBrawlerId = "magnarts";
+      localStorage.setItem("selectedBrawlerId", "magnarts");
+
+      const nameDisp = document.getElementById("homeHeroNameDisplay") || document.getElementById("selectedBrawlerName");
+      const subTag = document.getElementById("homeHeroSubTag") || document.getElementById("selectedBrawlerTagline");
+      const catBadge = document.getElementById("homeSelectedCatBadge");
+      const miniIcon = document.getElementById("homeSelectedMiniIcon");
+
+      if (nameDisp) nameDisp.textContent = "MAGNARTS - マグナーツ";
+      if (subTag) subTag.textContent = MAGNARTS_DATA.tagline;
+      if (catBadge) catBadge.textContent = "ヘビー";
+      if (miniIcon) miniIcon.innerHTML = MAGNARTS_DATA.svgMini;
+
+      if (typeof window.openBrawlerDetailModal === "function") {
+        window.openBrawlerDetailModal(MAGNARTS_DATA);
+      }
+    });
+
+    gridContainer.appendChild(card);
+  }
+
   function installMagnarts() {
-    // 1. BRAWLER_ROSTER 等の配列にマグナーツを安全に追加（重複防止）
-    const rosterCandidates = [
-      window.BRAWLER_ROSTER,
-      window.BRAWLERS,
-      window.CHARACTERS
-    ];
-    rosterCandidates.forEach((arr) => {
+    [window.BRAWLER_ROSTER, window.BRAWLERS, window.CHARACTERS].forEach((arr) => {
       if (Array.isArray(arr) && !arr.some((b) => b && b.id === "magnarts")) {
         const titanSample = arr.find((b) => b && b.id === "titan");
         const entry = Object.assign({}, MAGNARTS_DATA);
-        if (titanSample && titanSample.category) {
-          entry.category = titanSample.category;
-        }
+        if (titanSample && titanSample.category) entry.category = titanSample.category;
         arr.push(entry);
       }
     });
 
-    // 2. drawBrawlerModelOnly をフックしてマグナーツの全身モデルを描画
     if (typeof window.drawBrawlerModelOnly === "function" && !window.drawBrawlerModelOnly.__magnartsHooked) {
       const origDraw = window.drawBrawlerModelOnly;
       const wrappedDraw = function (targetCtx, ent, x, y, scale) {
@@ -252,12 +350,15 @@
       wrappedDraw.__magnartsHooked = true;
       window.drawBrawlerModelOnly = wrappedDraw;
     }
+
+    injectMagnartsCardToRosterUI();
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", installMagnarts);
-  } else {
+  const observer = new MutationObserver(() => {
     installMagnarts();
-  }
-  setTimeout(installMagnarts, 300);
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
+  setInterval(installMagnarts, 600);
+  installMagnarts();
 })();
