@@ -11561,9 +11561,9 @@ function applyRemoteCoopPacket(data) {
   }
 
 // ==========================================================================
-  // 高精細・漆黒のダークスター描画ヘルパー（真ん中に黒色の星＋レアリティ発光）
+  // 高精細・漆黒のダークスター描画ヘルパー（周りの円なし・純粋な黒星＋発光）
   // ==========================================================================
-  function drawHighResDarkStar(canvas, rObj, tapProgress = 0, sizePx = 240) {
+  function drawHighResDarkStar(canvas, rObj, pulseLevel = 0, sizePx = 240) {
     if (!canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = sizePx * dpr;
@@ -11578,40 +11578,27 @@ function applyRemoteCoopPacket(data) {
     const cx = sizePx / 2;
     const cy = sizePx / 2;
 
-    // 1. 背後から溢れ出すレアリティオーラ（黒星を際立たせる強い逆光）
-    const outerGlow = ctx.createRadialGradient(cx, cy, sizePx * 0.08, cx, cy, sizePx * 0.49);
+    // 1. 背後オーラ（円形の線リングは一切なし）
+    const outerGlow = ctx.createRadialGradient(cx, cy, sizePx * 0.06, cx, cy, sizePx * 0.48);
     outerGlow.addColorStop(0, "#ffffff");
-    outerGlow.addColorStop(0.25, rObj.color);
-    outerGlow.addColorStop(0.62, rObj.glow);
+    outerGlow.addColorStop(0.24, rObj.color);
+    outerGlow.addColorStop(0.6, rObj.glow);
     outerGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = outerGlow;
     ctx.beginPath();
-    ctx.arc(cx, cy, sizePx * 0.49, 0, Math.PI * 2);
+    ctx.arc(cx, cy, sizePx * 0.48, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. 回転エネルギーリング
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(tapProgress * 0.45);
-    ctx.strokeStyle = rObj.color;
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([14, 8]);
-    ctx.beginPath();
-    ctx.arc(0, 0, sizePx * 0.41, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. 真ん中の「黒色の5芒星（★）」本体
+    // 2. 真ん中の「黒色の5芒星（★）」本体
     const spikes = 5;
-    const outerR = sizePx * (0.35 + tapProgress * 0.015);
+    const outerR = sizePx * Math.min(0.42, 0.35 + pulseLevel * 0.008);
     const innerR = outerR * 0.45;
 
     ctx.save();
     ctx.translate(cx, cy);
 
-    // 星の後ろにレアリティ色の強い発光シャドウ
     ctx.shadowColor = rObj.color;
-    ctx.shadowBlur = 32;
+    ctx.shadowBlur = Math.min(36, sizePx * 0.14);
 
     ctx.beginPath();
     for (let i = 0; i < spikes * 2; i++) {
@@ -11624,7 +11611,6 @@ function applyRemoteCoopPacket(data) {
     }
     ctx.closePath();
 
-    // 漆黒の立体グラデーション塗り
     const blackStarGrad = ctx.createLinearGradient(0, -outerR, 0, outerR);
     blackStarGrad.addColorStop(0, "#1e293b");
     blackStarGrad.addColorStop(0.35, "#090d16");
@@ -11632,12 +11618,11 @@ function applyRemoteCoopPacket(data) {
     ctx.fillStyle = blackStarGrad;
     ctx.fill();
 
-    // レアリティ色で輝く外枠ライン
-    ctx.lineWidth = 4;
+    ctx.lineWidth = Math.max(2, sizePx * 0.017);
     ctx.strokeStyle = rObj.color;
     ctx.stroke();
 
-    // 4. 黒星に立体感を与える内側の鋭いハイライトエッジ
+    // 3. 内側の立体ハイライトエッジ
     ctx.shadowBlur = 0;
     const bevelR = outerR * 0.84;
     const bevelInnerR = innerR * 0.84;
@@ -11651,11 +11636,11 @@ function applyRemoteCoopPacket(data) {
       else ctx.lineTo(x, y);
     }
     ctx.closePath();
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = Math.max(1, sizePx * 0.006);
     ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
     ctx.stroke();
 
-    // 5. 中心で脈打つダークコアの瞳
+    // 4. 中心コアの瞳
     const coreGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, innerR * 0.42);
     coreGrad.addColorStop(0, "#ffffff");
     coreGrad.addColorStop(0.45, rObj.color);
@@ -11668,8 +11653,22 @@ function applyRemoteCoopPacket(data) {
     ctx.restore();
   }
 
+  // 指定レアリティ固定でアイコンを1個抽選・付与するヘルパー
+  function rollIconForSpecificRarity(rarityIdx) {
+    const safeIdx = Math.max(0, Math.min(RARITIES.length - 1, rarityIdx));
+    const finalRarity = RARITIES[safeIdx];
+    const pool = PIXEL_ICONS.filter((ic) => ic.rarity === finalRarity.id);
+    const picked = pool[Math.floor(Math.random() * pool.length)] || PIXEL_ICONS[0];
+    const isNew = !state.unlockedIconIds.includes(picked.id);
+    if (isNew) {
+      state.unlockedIconIds.push(picked.id);
+      if (!state.equippedIconId) state.equippedIconId = picked.id;
+    }
+    return { rarityIdx: safeIdx, rarity: finalRarity, icon: picked, isNew };
+  }
+
   // ==========================================================================
-  // 1個開封モーダル（全画面・どこをタップしても進化＆開封・高画質版）
+  // 1個開封モーダル（フェーズ1：無限昇格抽選 → フェーズ2：4回分裂抽選 最大16個）
   // ==========================================================================
   function openSingleDarkAwardModal() {
     if (state.pendingAwards <= 0) return;
@@ -11698,143 +11697,285 @@ function applyRemoteCoopPacket(data) {
       document.body.appendChild(openModal);
     }
 
-    const result = rollSingleDarkAward();
-    const targetIdx = result.rarityIdx;
-    let tapStep = 0;
-    const maxTaps = 4;
-    let opened = false;
+    // 状態管理
+    let phase = "rarity"; // "rarity" | "split" | "done"
+    let rarityIdx = 0;    // 0:コモン ～ 7:ネメシス
+    let rarityTaps = 0;
+    let splitCount = 1;   // 1, 2, 4, 8, 16 (最大16)
+    let splitTapsLeft = 4;
+    let statusBanner = "タップでレアリティ昇格チャレンジ！";
 
     openModal.style.display = "flex";
 
-    function renderTapStage() {
-      const shownIdx = Math.min(targetIdx, Math.floor((tapStep / maxTaps) * (targetIdx + 1)));
-      const curRarity = RARITIES[shownIdx];
-
+    function renderStage() {
+      const curRarity = RARITIES[rarityIdx];
       openModal.style.cursor = "pointer";
+
+      // 個数に応じた星1個あたりのサイズと列数調整
+      let starSize = 230;
+      let gridCols = 1;
+      if (splitCount === 2) { starSize = 155; gridCols = 2; }
+      else if (splitCount === 4) { starSize = 120; gridCols = 2; }
+      else if (splitCount === 8) { starSize = 82; gridCols = 4; }
+      else if (splitCount >= 16) { starSize = 64; gridCols = 4; }
+
+      const starsHtml = Array.from({ length: splitCount }, (_, i) => `
+        <div style="display:flex; align-items:center; justify-content:center; animation:darkStarShake 0.4s ease;">
+          <canvas class="da-stage-star-canvas" data-idx="${i}" style="display:block;"></canvas>
+        </div>
+      `).join("");
+
       openModal.innerHTML = `
         <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 48%, ${curRarity.bgB} 0%, ${curRarity.bgA} 55%, #020617 100%); pointer-events:none;"></div>
-        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from ${tapStep * 12}deg at 50% 48%, rgba(255,255,255,0.05) 0deg 10deg, transparent 10deg 20deg); pointer-events:none;"></div>
+        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from ${(rarityTaps + (4 - splitTapsLeft)) * 12}deg at 50% 48%, rgba(255,255,255,0.05) 0deg 10deg, transparent 10deg 20deg); pointer-events:none;"></div>
 
-        <div style="position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:36px 20px; box-sizing:border-box; text-align:center; color:#ffffff; pointer-events:none;">
+        <div style="position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:32px 16px; box-sizing:border-box; text-align:center; color:#ffffff; pointer-events:none;">
           <div>
-            <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:rgba(2,6,23,0.75); border:2px solid ${curRarity.color}; font-size:14px; font-weight:900; letter-spacing:3px; color:${curRarity.color}; box-shadow:0 0 20px ${curRarity.glow}; margin-bottom:10px;">
-              ${curRarity.name.toUpperCase()}
+            <div style="display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:10px;">
+              <span style="display:inline-block; padding:5px 16px; border-radius:999px; background:rgba(2,6,23,0.8); border:2px solid ${curRarity.color}; font-size:14px; font-weight:900; letter-spacing:2px; color:${curRarity.color}; box-shadow:0 0 20px ${curRarity.glow};">
+                ${curRarity.name.toUpperCase()}
+              </span>
+              ${phase === "split" ? `
+                <span style="display:inline-block; padding:5px 14px; border-radius:999px; background:#fde047; color:#090d16; font-size:14px; font-weight:900; box-shadow:0 0 18px rgba(250,204,21,0.7);">
+                  ×${splitCount} 個
+                </span>
+              ` : ""}
             </div>
-            <div style="font-size:clamp(22px, 4vw, 30px); font-weight:900; text-shadow:0 4px 16px rgba(0,0,0,0.85);">
-              ${tapStep < maxTaps ? "画面のどこでもタップ！" : "⚡ タップして開封！！ ⚡"}
+
+            <div style="font-size:clamp(20px, 3.8vw, 28px); font-weight:900; text-shadow:0 4px 16px rgba(0,0,0,0.85);">
+              ${statusBanner}
             </div>
           </div>
 
-          <div style="display:flex; align-items:center; justify-content:center; animation:darkStarShake 0.42s ease;">
-            <canvas id="daHighResStarCanvas" style="display:block;"></canvas>
+          <div style="display:grid; grid-template-columns:repeat(${gridCols}, auto); gap:${splitCount >= 8 ? "8px" : "14px"}; align-items:center; justify-content:center; max-width:95vw;">
+            ${starsHtml}
           </div>
 
-          <div style="width:100%; max-width:340px;">
-            <div style="display:flex; justify-content:center; gap:10px; margin-bottom:10px;">
-              ${[1, 2, 3, 4].map((n) => `
-                <span style="flex:1; height:10px; border-radius:999px; background:${n <= tapStep ? curRarity.color : "rgba(255,255,255,0.2)"}; box-shadow:${n <= tapStep ? `0 0 14px ${curRarity.glow}` : "none"};"></span>
-              `).join("")}
-            </div>
-            <div style="font-size:13px; font-weight:900; color:#e2e8f0; letter-spacing:1px;">
-              TAP (${tapStep} / ${maxTaps})
-            </div>
+          <div style="width:100%; max-width:360px;">
+            ${phase === "rarity" ? `
+              <div style="display:inline-block; padding:6px 16px; border-radius:999px; background:rgba(2,6,23,0.78); border:1px solid rgba(255,255,255,0.2); font-size:12px; font-weight:900; color:#e2e8f0;">
+                PHASE 1：昇格抽選中（連続 ${rarityTaps} 回目）
+              </div>
+            ` : `
+              <div style="display:flex; justify-content:center; gap:10px; margin-bottom:8px;">
+                ${[1, 2, 3, 4].map((n) => {
+                  const used = 4 - splitTapsLeft;
+                  return `<span style="flex:1; height:10px; border-radius:999px; background:${n <= used ? "#fde047" : "rgba(255,255,255,0.22)"}; box-shadow:${n <= used ? "0 0 12px rgba(250,204,21,0.8)" : "none"};"></span>`;
+                }).join("")}
+              </div>
+              <div style="font-size:13px; font-weight:900; color:#fde047;">
+                PHASE 2：分裂チャンス 残り ${splitTapsLeft} 回（最大16個）
+              </div>
+            `}
           </div>
         </div>
       `;
 
-      drawHighResDarkStar(document.getElementById("daHighResStarCanvas"), curRarity, tapStep, 230);
+      openModal.querySelectorAll(".da-stage-star-canvas").forEach((cvs) => {
+        drawHighResDarkStar(cvs, curRarity, rarityTaps, starSize);
+      });
     }
 
-    function renderOpenedResult() {
-      const r = result.rarity;
+    function finishAndShowResults() {
+      phase = "done";
       openModal.style.cursor = "default";
       openModal.onclick = null;
 
-      openModal.innerHTML = `
-        <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, ${r.bgB} 0%, ${r.bgA} 58%, #020617 100%); pointer-events:none;"></div>
-        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from 0deg at 50% 42%, rgba(255,255,255,0.06) 0deg 9deg, transparent 9deg 18deg); pointer-events:none;"></div>
-
-        <div style="position:relative; z-index:2; width:100%; max-width:440px; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:34px 20px; box-sizing:border-box; text-align:center; color:#ffffff;">
-          <div>
-            <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:${r.color}; color:#090d16; font-size:13px; font-weight:900; letter-spacing:1.5px; box-shadow:0 0 24px ${r.glow}; margin-bottom:10px;">
-              ${r.name}
-            </div>
-            <div style="font-size:clamp(26px, 4.5vw, 34px); font-weight:900; text-shadow:0 4px 16px rgba(0,0,0,0.85); margin-bottom:4px;">
-              ${result.icon.name}
-            </div>
-            <div style="font-size:14px; font-weight:900; color:${result.isNew ? "#fde047" : "#cbd5e1"};">
-              ${result.isNew ? "✨ NEW！プレイヤーアイコン獲得！" : "獲得済みアイコン"}
-            </div>
-          </div>
-
-          <div style="width:176px; height:176px; border-radius:32px; overflow:hidden; border:4px solid ${r.color}; box-shadow:0 0 45px ${r.glow}, 0 16px 36px rgba(0,0,0,0.8); background:#090d16;">
-            <canvas id="daResultIconCanvas" style="display:block; image-rendering:pixelated;"></canvas>
-          </div>
-
-          <div style="width:100%; display:flex; gap:10px;">
-            <button id="daEquipNowBtn" type="button" style="flex:1; padding:14px; border-radius:16px; border:none; background:linear-gradient(90deg,#22c55e,#15803d); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer; box-shadow:0 6px 20px rgba(22,163,74,0.45);">
-              アイコンに装備
-            </button>
-            <button id="daResultDoneBtn" type="button" style="flex:1; padding:14px; border-radius:16px; border:1.5px solid #94a3b8; background:rgba(15,23,42,0.9); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer;">
-              閉じる (残:${state.pendingAwards})
-            </button>
-          </div>
-        </div>
-      `;
-
-      // 高精細168px（DPR対応）でくっきり描画
-      const resCvs = document.getElementById("daResultIconCanvas");
-      if (resCvs) {
-        renderPixelIconToCanvas(resCvs, result.icon.id, 168);
-        const ctx = resCvs.getContext("2d");
-        if (ctx) ctx.imageSmoothingEnabled = false;
+      // 消費＆到達レアリティ×分裂個数分のアイコンを獲得
+      state.pendingAwards = Math.max(0, state.pendingAwards - 1);
+      const rewardList = [];
+      for (let i = 0; i < splitCount; i++) {
+        rewardList.push(rollIconForSpecificRarity(rarityIdx));
       }
+      saveAwardState();
+      updateBackpackButton();
+      syncPixelIconToProfileBadge(true);
 
-      document.getElementById("daEquipNowBtn").onclick = (e) => {
-        e.stopPropagation();
-        state.equippedIconId = result.icon.id;
-        saveAwardState();
-        syncPixelIconToProfileBadge(true);
-        openModal.style.display = "none";
-      };
-      document.getElementById("daResultDoneBtn").onclick = (e) => {
-        e.stopPropagation();
-        openModal.style.display = "none";
-        if (state.pendingAwards > 0) openBackpackModal();
-      };
+      const r = RARITIES[rarityIdx];
+      playDarkAwardSound("open", rarityIdx);
+      triggerScreenShakeAndFlash(rarityIdx + 4, r.glow);
+
+      // 1個の場合と複数分裂した場合で最適レイアウト表示
+      if (rewardList.length === 1) {
+        const single = rewardList[0];
+        openModal.innerHTML = `
+          <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, ${r.bgB} 0%, ${r.bgA} 58%, #020617 100%); pointer-events:none;"></div>
+          <div style="position:relative; z-index:2; width:100%; max-width:440px; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:34px 20px; box-sizing:border-box; text-align:center; color:#ffffff;">
+            <div>
+              <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:${r.color}; color:#090d16; font-size:13px; font-weight:900; margin-bottom:10px;">
+                ${r.name}
+              </div>
+              <div style="font-size:clamp(26px, 4.5vw, 34px); font-weight:900; margin-bottom:4px;">${single.icon.name}</div>
+              <div style="font-size:14px; font-weight:900; color:${single.isNew ? "#fde047" : "#cbd5e1"};">
+                ${single.isNew ? "✨ NEW！プレイヤーアイコン獲得！" : "獲得済みアイコン"}
+              </div>
+            </div>
+
+            <div style="width:176px; height:176px; border-radius:32px; overflow:hidden; border:4px solid ${r.color}; box-shadow:0 0 45px ${r.glow}; background:#090d16;">
+              <canvas id="daResultIconCanvas" style="display:block; image-rendering:pixelated;"></canvas>
+            </div>
+
+            <div style="width:100%; display:flex; gap:10px;">
+              <button id="daEquipNowBtn" type="button" style="flex:1; padding:14px; border-radius:16px; border:none; background:linear-gradient(90deg,#22c55e,#15803d); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer;">
+                アイコンに装備
+              </button>
+              <button id="daResultDoneBtn" type="button" style="flex:1; padding:14px; border-radius:16px; border:1.5px solid #94a3b8; background:rgba(15,23,42,0.9); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer;">
+                閉じる (残:${state.pendingAwards})
+              </button>
+            </div>
+          </div>
+        `;
+
+        const resCvs = document.getElementById("daResultIconCanvas");
+        if (resCvs) {
+          renderPixelIconToCanvas(resCvs, single.icon.id, 168);
+          const ctx = resCvs.getContext("2d");
+          if (ctx) ctx.imageSmoothingEnabled = false;
+        }
+
+        document.getElementById("daEquipNowBtn").onclick = (e) => {
+          e.stopPropagation();
+          state.equippedIconId = single.icon.id;
+          saveAwardState();
+          syncPixelIconToProfileBadge(true);
+          openModal.style.display = "none";
+        };
+        document.getElementById("daResultDoneBtn").onclick = (e) => {
+          e.stopPropagation();
+          openModal.style.display = "none";
+          if (state.pendingAwards > 0) openBackpackModal();
+        };
+      } else {
+        openModal.innerHTML = `
+          <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, ${r.bgB} 0%, ${r.bgA} 58%, #020617 100%); pointer-events:none;"></div>
+          <div style="position:relative; z-index:2; width:100%; max-width:560px; height:100%; display:flex; flex-direction:column; justify-content:space-between; padding:24px 16px; box-sizing:border-box; text-align:center; color:#ffffff;">
+            <div>
+              <div style="display:inline-block; padding:4px 16px; border-radius:999px; background:${r.color}; color:#090d16; font-size:12px; font-weight:900; margin-bottom:6px;">
+                ${r.name} × ${rewardList.length}個 分裂獲得！
+              </div>
+              <div style="font-size:22px; font-weight:900;">⚡ ダークアワード開封結果 ⚡</div>
+            </div>
+
+            <div style="flex:1; overflow-y:auto; margin:12px 0; display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; align-content:center; padding:4px;">
+              ${rewardList.map((item, idx) => `
+                <div style="background:rgba(2,6,23,0.82); border:2px solid ${r.color}; border-radius:16px; padding:8px 4px; display:flex; flex-direction:column; align-items:center; gap:4px;">
+                  <canvas class="da-split-res-cvs" data-idx="${idx}" style="border-radius:10px; image-rendering:pixelated;"></canvas>
+                  <div style="font-size:10px; font-weight:900; color:#ffffff; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.icon.name}</div>
+                  ${item.isNew ? `<span style="font-size:9px; font-weight:900; color:#fde047;">NEW!</span>` : `<span style="font-size:9px; color:#94a3b8;">GET</span>`}
+                </div>
+              `).join("")}
+            </div>
+
+            <button id="daSplitDoneBtn" type="button" style="width:100%; padding:14px; border-radius:16px; border:none; background:linear-gradient(90deg,#3b82f6,#1d4ed8); color:#ffffff; font-size:16px; font-weight:900; cursor:pointer;">
+              受け取って閉じる (残:${state.pendingAwards})
+            </button>
+          </div>
+        `;
+
+        openModal.querySelectorAll(".da-split-res-cvs").forEach((cvs) => {
+          const item = rewardList[Number(cvs.dataset.idx)];
+          if (item) {
+            renderPixelIconToCanvas(cvs, item.icon.id, 54);
+            const ctx = cvs.getContext("2d");
+            if (ctx) ctx.imageSmoothingEnabled = false;
+          }
+        });
+
+        document.getElementById("daSplitDoneBtn").onclick = (e) => {
+          e.stopPropagation();
+          openModal.style.display = "none";
+          if (state.pendingAwards > 0) openBackpackModal();
+        };
+      }
     }
 
-    // 全画面（openModal全体）のどこをタップしても反応
+    // 全画面どこをタップしてもフェーズ1 / フェーズ2が進行
     openModal.onclick = () => {
-      if (opened) return;
-      const shownIdx = Math.min(targetIdx, Math.floor((tapStep / maxTaps) * (targetIdx + 1)));
-      const curRarity = RARITIES[shownIdx];
+      if (phase === "done") return;
 
-      if (tapStep < maxTaps) {
-        tapStep++;
-        const nextShownIdx = Math.min(targetIdx, Math.floor((tapStep / maxTaps) * (targetIdx + 1)));
-        if (nextShownIdx > shownIdx) {
-          playDarkAwardSound("upgrade", nextShownIdx);
-          triggerScreenShakeAndFlash(nextShownIdx + 2, RARITIES[nextShownIdx].glow);
-        } else {
-          playDarkAwardSound("tap", tapStep);
-          triggerScreenShakeAndFlash(tapStep, curRarity.glow);
+      if (phase === "rarity") {
+        rarityTaps++;
+        // 50%:+1, 25%:+2, 12.5%:+3, 6.25%:+4, 3.125%:+5, 1.5625%:+6, 0.78125%:+7, 残り:ハズレ(フェーズ2移行)
+        const rnd = Math.random();
+        let jump = 0;
+        let threshold = 0;
+        for (let step = 1; step <= 7; step++) {
+          threshold += Math.pow(0.5, step);
+          if (rnd < threshold) {
+            jump = step;
+            break;
+          }
         }
-        renderTapStage();
-      } else {
-        opened = true;
-        state.pendingAwards = Math.max(0, state.pendingAwards - 1);
-        saveAwardState();
-        updateBackpackButton();
-        syncPixelIconToProfileBadge(true);
 
-        playDarkAwardSound("open", targetIdx);
-        triggerScreenShakeAndFlash(targetIdx + 4, result.rarity.glow);
-        renderOpenedResult();
+        if (jump > 0 && rarityIdx < RARITIES.length - 1) {
+          rarityIdx = Math.min(RARITIES.length - 1, rarityIdx + jump);
+          const newR = RARITIES[rarityIdx];
+          playDarkAwardSound("upgrade", rarityIdx);
+          triggerScreenShakeAndFlash(rarityIdx + 2, newR.glow);
+
+          if (rarityIdx >= RARITIES.length - 1) {
+            // 最高レアリティ到達時は自動でフェーズ2（分裂フェーズ）へ
+            phase = "split";
+            statusBanner = `🔥 最高レア到達！分裂フェーズ突入（残り4回）`;
+          } else {
+            statusBanner = jump >= 2
+              ? `⚡ 大昇格 +${jump}！！ ${newR.name}！`
+              : `✨ レアリティUP！ ${newR.name}！`;
+          }
+          renderStage();
+        } else {
+          // 何もない確率を引いたら即座に4回の分裂フェーズへ突入
+          phase = "split";
+          splitTapsLeft = 4;
+          playDarkAwardSound("tap", rarityIdx + 1);
+          triggerScreenShakeAndFlash(3, "rgba(250,204,21,0.4)");
+          statusBanner = `💥 昇格終了！分裂フェーズ突入（残り4回）`;
+          renderStage();
+        }
+        return;
+      }
+
+      if (phase === "split") {
+        splitTapsLeft--;
+        // 50%:2倍(2つに分裂), 25%:4倍(4つに分裂), 12.5%:8倍(8つに分裂), 12.5%:分裂なし(1倍)
+        // ※16が最大で、1回では16にならない（初回はsplitCount=1なので最大1×8=8、次で最大16）
+        const r = Math.random();
+        let mult = 1;
+        if (r < 0.50) mult = 2;
+        else if (r < 0.75) mult = 4;
+        else if (r < 0.875) mult = 8;
+        else mult = 1;
+
+        const prevCount = splitCount;
+        splitCount = Math.min(16, splitCount * mult);
+        const gained = splitCount - prevCount;
+
+        if (gained > 0) {
+          playDarkAwardSound("upgrade", Math.min(7, rarityIdx + 2));
+          triggerScreenShakeAndFlash(4, "rgba(250,204,21,0.45)");
+          statusBanner = splitCount >= 16
+            ? `👑 最大16個に分裂達成！！`
+            : `⚡ ${mult}倍分裂！！（現在 ${splitCount} 個）`;
+        } else {
+          playDarkAwardSound("tap", 2);
+          triggerScreenShakeAndFlash(2, RARITIES[rarityIdx].glow);
+          statusBanner = `分裂せず…（現在 ${splitCount} 個）`;
+        }
+
+        if (splitTapsLeft <= 0 || splitCount >= 16) {
+          // 最後の分裂状態を一瞬見せてから開封結果へ
+          renderStage();
+          openModal.onclick = null;
+          setTimeout(() => {
+            finishAndShowResults();
+          }, 550);
+        } else {
+          renderStage();
+        }
       }
     };
 
-    renderTapStage();
+    renderStage();
   }
 
   // ==========================================================================
