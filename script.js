@@ -11698,8 +11698,8 @@ function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
   function rollIconForSpecificRarity(rarityIdx) {
     const safeIdx = Math.max(0, Math.min(RARITIES.length - 1, rarityIdx));
     const finalRarity = RARITIES[safeIdx];
-    const pool = PIXEL_ICONS.filter((ic) => ic.rarity === finalRarity.id);
-    const picked = pool[Math.floor(Math.random() * pool.length)] || PIXEL_ICONS[0];
+    const pool = GACHA_ICONS_100.filter((ic) => ic.rarity === finalRarity.id);
+    const picked = pool[Math.floor(Math.random() * pool.length)] || GACHA_ICONS_100[0];
     const isNew = !state.unlockedIconIds.includes(picked.id);
     if (isNew) {
       state.unlockedIconIds.push(picked.id);
