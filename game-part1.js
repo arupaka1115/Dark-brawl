@@ -1906,16 +1906,30 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
         canvas.addEventListener("touchend", handleTouchEnd);
         canvas.addEventListener("touchcancel", handleTouchEnd);
 // ============================================================================
-// 分割ファイル連携ブリッジ（後半の script.js へすべての関数・変数を公開）
+// 自動公開ブリッジ（このファイル内のトップレベル関数・変数をすべて window へ登録）
 // ============================================================================
-[
-  "onAuthSuccess", "renderCharacterSelectUI", "updateHomeHeroDisplay",
-  "selectBrawler", "BRAWLER_ROSTER", "BRAWLERS", "CHARACTERS",
-  "drawBrawlerModelOnly", "startGame", "initGame", "gameLoop",
-  "player", "localPlayer", "enemies", "bullets", "walls", "canvas", "ctx"
-].forEach(function (key) {
+(async function exportAllToWindow() {
   try {
-    var val = eval(key);
-    if (typeof val !== "undefined") window[key] = val;
-  } catch (e) {}
-});
+    const res = await fetch(import.meta.url);
+    const code = await res.text();
+    const names = new Set();
+
+    // function 〇〇 / async function 〇〇 / const 〇〇 / let 〇〇 / var 〇〇 をすべて自動抽出
+    const regex = /^(?:export\s+)?(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
+    let m;
+    while ((m = regex.exec(code)) !== null) {
+      names.add(m[1]);
+    }
+
+    names.forEach(function (name) {
+      try {
+        const val = eval(name);
+        if (typeof val !== "undefined" && typeof window[name] === "undefined") {
+          window[name] = val;
+        }
+      } catch (e) {}
+    });
+  } catch (e) {
+    console.warn("自動公開ブリッジエラー:", e);
+  }
+})();
