@@ -1906,18 +1906,26 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
         canvas.addEventListener("touchend", handleTouchEnd);
         canvas.addEventListener("touchcancel", handleTouchEnd);
 // ============================================================================
-// 同期公開ブリッジ（待ち時間ゼロで関数・変数を即座に window へ公開）
+// 完全自動・同期公開ブリッジ（game-part1.js 内のすべての変数・関数を一括公開）
 // ============================================================================
-[
-  "onAuthSuccess", "renderCharacterSelectUI", "updateHomeLobbyUI",
-  "updateHomeHeroDisplay", "selectBrawler", "BRAWLER_ROSTER", "BRAWLERS",
-  "CHARACTERS", "drawBrawlerModelOnly", "startGame", "initGame", "gameLoop",
-  "player", "localPlayer", "enemies", "bullets", "walls", "canvas", "ctx",
-  "updateLobbyUI", "renderLobby", "openCharacterSelect", "closeCharacterSelect",
-  "updateTrophyUI", "updateCurrencyUI", "showToast", "playSound"
-].forEach(function (key) {
+(function () {
   try {
-    var val = eval(key);
-    if (typeof val !== "undefined") window[key] = val;
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", import.meta.url, false); // false = 同期（待ち時間ゼロ）
+    xhr.send(null);
+    if (xhr.status === 200 || xhr.status === 0) {
+      var code = xhr.responseText;
+      var regex = /^(?:export\s+)?(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)/gm;
+      var match;
+      while ((match = regex.exec(code)) !== null) {
+        var name = match[1];
+        try {
+          var val = eval(name);
+          if (typeof val !== "undefined" && typeof window[name] === "undefined") {
+            window[name] = val;
+          }
+        } catch (e) {}
+      }
+    }
   } catch (e) {}
-});
+})();
