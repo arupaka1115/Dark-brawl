@@ -1,8 +1,43 @@
 // ============================================================================
-// magnarts.js - 新キャラ「マグナーツ（MAGNARTS）」完全統合モジュール（修正版）
+// magnarts.js - 新キャラ「マグナーツ（MAGNARTS）」完全統合モジュール
 // ============================================================================
 (function () {
   "use strict";
+
+  // キャラ選択カード・詳細画面・ホーム画面すべてで完全一致させる共通ドット絵アイコン
+  function buildMagnartsUnifiedSvg(extraClass, extraStyle) {
+    return `
+      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="${extraClass || ""}" style="${extraStyle || "width:100%; height:100%; display:block;"}">
+        <!-- 背面電磁コイル（左端） -->
+        <rect x="1" y="7" width="2" height="6" fill="#ef4444"/>
+        <rect x="1" y="9" width="2" height="1" fill="#f59e0b"/>
+        <rect x="1" y="11" width="2" height="1" fill="#f59e0b"/>
+        <!-- U字磁石アーチ（右向きアングル） -->
+        <rect x="5" y="0" width="9" height="2" fill="#94a3b8"/>
+        <rect x="4" y="1" width="2" height="5" fill="#94a3b8"/>
+        <rect x="13" y="1" width="2" height="5" fill="#94a3b8"/>
+        <!-- N極(赤) / S極(青) 先端 -->
+        <rect x="4" y="4" width="2" height="2" fill="#ef4444"/>
+        <rect x="13" y="4" width="2" height="2" fill="#3b82f6"/>
+        <!-- ヘルメット＆ダークバイザー -->
+        <rect x="3" y="6" width="12" height="8" fill="#1e293b"/>
+        <rect x="5" y="7" width="10" height="6" fill="#090d16"/>
+        <!-- 左目(赤・マイナス) -->
+        <rect x="6" y="8" width="3" height="3" fill="#ef4444"/>
+        <rect x="6" y="9" width="3" height="1" fill="#ffffff"/>
+        <!-- 右目(青・プラス) -->
+        <rect x="11" y="8" width="3" height="3" fill="#38bdf8"/>
+        <rect x="11" y="9" width="3" height="1" fill="#ffffff"/>
+        <rect x="12" y="8" width="1" height="3" fill="#ffffff"/>
+        <!-- 黄色スピーカー口 -->
+        <rect x="7" y="12" width="7" height="1" fill="#facc15"/>
+        <!-- 重装ボディ＆肩アーマー -->
+        <rect x="2" y="14" width="13" height="2" fill="#334155"/>
+        <rect x="2" y="14" width="3" height="2" fill="#ef4444"/>
+        <rect x="12" y="14" width="3" height="2" fill="#3b82f6"/>
+      </svg>
+    `;
+  }
 
   const MAGNARTS_DATA = {
     id: "magnarts",
@@ -21,62 +56,10 @@
     attackDesc: "リロードは1つだけ(1.90秒)の細長い電磁ビーム(450ダメージ)を発射。命中した敵を自分の方へ強力に引き寄せる。",
     ultName: "グラビティ・マグネット（20m全員引き寄せ）",
     ultDesc: "周囲半径20.0m以内の敵全員に強力な磁力パルスを放ち、自分の目の前へ一気に引き寄せる超広域キャッチ技。",
-    svgMini: `
-      <svg viewBox="0 0 40 40" class="w-8 h-8">
-        <rect x="4" y="4" width="32" height="32" rx="8" fill="#172033" stroke="#334155" stroke-width="1.5"/>
-        <path d="M12,17 L12,13 A8,8 0 0,1 28,13 L28,17" fill="none" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="butt"/>
-        <rect x="9.75" y="16.5" width="4.5" height="3.2" fill="#ef4444"/>
-        <rect x="25.75" y="16.5" width="4.5" height="3.2" fill="#3b82f6"/>
-        <rect x="11" y="20" width="18" height="12" rx="3" fill="#090d16" stroke="#475569" stroke-width="1"/>
-        <circle cx="15.8" cy="24.2" r="2.8" fill="#ef4444"/>
-        <line x1="14.3" y1="24.2" x2="17.3" y2="24.2" stroke="#ffffff" stroke-width="1.2"/>
-        <circle cx="24.2" cy="24.2" r="2.8" fill="#38bdf8"/>
-        <line x1="22.7" y1="24.2" x2="25.7" y2="24.2" stroke="#ffffff" stroke-width="1.2"/>
-        <line x1="24.2" y1="22.7" x2="24.2" y2="25.7" stroke="#ffffff" stroke-width="1.2"/>
-        <rect x="15" y="28.2" width="10" height="2.4" rx="1" fill="#facc15"/>
-        <line x1="17.5" y1="28.2" x2="17.5" y2="30.6" stroke="#713f12" stroke-width="0.9"/>
-        <line x1="20" y1="28.2" x2="20" y2="30.6" stroke="#713f12" stroke-width="0.9"/>
-        <line x1="22.5" y1="28.2" x2="22.5" y2="30.6" stroke="#713f12" stroke-width="0.9"/>
-      </svg>
-    `
+    svgMini: buildMagnartsUnifiedSvg("w-8 h-8 rounded-lg", "width:32px; height:32px; display:block;")
   };
 
   window.MAGNARTS_DATA = MAGNARTS_DATA;
-
-  // 右側を向いたドット絵ポートレート（他キャラと同じ右向きアングル）
-  function buildMagnartsPortraitSvg(existingClass, existingStyle) {
-    return `
-      <svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="${existingClass || ""}" style="${existingStyle || "width:100%; height:100%; display:block;"}">
-        <!-- 背面の電磁コイル（左側に見える） -->
-        <rect x="1" y="7" width="2" height="6" fill="#ef4444"/>
-        <rect x="1" y="9" width="2" height="1" fill="#f59e0b"/>
-        <rect x="1" y="11" width="2" height="1" fill="#f59e0b"/>
-        <!-- U字磁石アーチ（少し右寄り斜め向き） -->
-        <rect x="5" y="0" width="9" height="2" fill="#94a3b8"/>
-        <rect x="4" y="1" width="2" height="5" fill="#94a3b8"/>
-        <rect x="13" y="1" width="2" height="5" fill="#94a3b8"/>
-        <!-- N極(赤) / S極(青) 先端 -->
-        <rect x="4" y="4" width="2" height="2" fill="#ef4444"/>
-        <rect x="13" y="4" width="2" height="2" fill="#3b82f6"/>
-        <!-- ヘルメット＆ダークバイザー（右向き） -->
-        <rect x="3" y="6" width="12" height="8" fill="#1e293b"/>
-        <rect x="5" y="7" width="10" height="6" fill="#090d16"/>
-        <!-- 左目(赤・マイナス) ※右向きなので中央寄り -->
-        <rect x="6" y="8" width="3" height="3" fill="#ef4444"/>
-        <rect x="6" y="9" width="3" height="1" fill="#ffffff"/>
-        <!-- 右目(青・プラス) ※右向きなので右端寄り -->
-        <rect x="11" y="8" width="3" height="3" fill="#38bdf8"/>
-        <rect x="11" y="9" width="3" height="1" fill="#ffffff"/>
-        <rect x="12" y="8" width="1" height="3" fill="#ffffff"/>
-        <!-- 黄色スピーカー口（右寄り） -->
-        <rect x="7" y="12" width="7" height="1" fill="#facc15"/>
-        <!-- 重装ボディ＆肩アーマー -->
-        <rect x="2" y="14" width="13" height="2" fill="#334155"/>
-        <rect x="2" y="14" width="3" height="2" fill="#ef4444"/>
-        <rect x="12" y="14" width="3" height="2" fill="#3b82f6"/>
-      </svg>
-    `;
-  }
 
   // マグナーツ専用 2.5D Canvas 全身モデル描画関数
   function drawMagnartsModel(targetCtx, ent) {
@@ -247,7 +230,7 @@
     }
   }
 
-  // マグナーツ専用 詳細モーダルの全項目（アイコン・立ち絵・ステータス）書き換え
+  // 詳細モーダル内の表示をマグナーツへ書き換える
   function patchDetailModalForMagnarts() {
     let modalRoot = null;
     document.querySelectorAll("div").forEach((el) => {
@@ -264,7 +247,7 @@
     });
     if (!modalRoot) return false;
 
-    // 1. テキスト一覧をマグナーツのステータス・技説明へ完全置換
+    // テキスト置換
     const walker = document.createTreeWalker(modalRoot, NodeFilter.SHOW_TEXT, null);
     let node;
     while ((node = walker.nextNode())) {
@@ -278,19 +261,21 @@
         node.nodeValue = MAGNARTS_DATA.desc;
       } else if (/1[012],?000/.test(t)) {
         node.nodeValue = t.replace(/1[012],?000/g, "13,200");
-      } else if (t.includes("1.4") || t.includes("1.5") || t.includes("1.6") || t.includes("1.7") || t.includes("1.8")) {
+      } else if (/1\.[4-8]s?/.test(t)) {
         node.nodeValue = t.replace(/1\.[4-8]s?/g, "1.90s");
       } else if (t.includes("3スロット") || t.includes("3発")) {
         node.nodeValue = t.replace(/3スロット|3発/g, "1スロット");
       }
     }
 
-    // 2. 右側や上部のミニアイコンSVGをマグナーツのミニSVGに差し替え
+    // 詳細モーダル内の小アイコンもカードと完全一致のドット絵アイコンに統一
     modalRoot.querySelectorAll("svg").forEach((svg) => {
       const r = svg.getBoundingClientRect();
-      if (r.width >= 20 && r.width <= 56 && !svg.dataset.magnartsIconDone) {
+      if (r.width >= 20 && r.width <= 58 && !svg.dataset.magnartsIconDone) {
+        const cls = svg.getAttribute("class") || "";
+        const sty = svg.getAttribute("style") || "";
         const wrapper = document.createElement("div");
-        wrapper.innerHTML = MAGNARTS_DATA.svgMini.trim();
+        wrapper.innerHTML = buildMagnartsUnifiedSvg(cls, sty).trim();
         const newSvg = wrapper.firstElementChild;
         if (newSvg) {
           newSvg.dataset.magnartsIconDone = "1";
@@ -299,7 +284,7 @@
       }
     });
 
-    // 3. メインの立ち絵・3D/2Dプレビュー枠をマグナーツのアニメーションCanvasに差し替え
+    // 立ち絵エリアをマグナーツのアニメーションCanvasに差し替え
     let heroContainer =
       modalRoot.querySelector("#bsSpinningHeroBox") ||
       modalRoot.querySelector(".bs-spinning-hero");
@@ -366,7 +351,7 @@
     return true;
   }
 
-  // キャラ選択画面のグリッドにマグナーツのカードを追加（他ボタンへの干渉ゼロ）
+  // キャラ選択画面にマグナーツカードを即時追加（遅延ゼロ）
   function injectMagnartsCardToRosterUI() {
     if (document.getElementById("magnartsInjectedCard")) return;
 
@@ -400,14 +385,14 @@
     card.style.boxShadow = "none";
     card.style.background = "linear-gradient(135deg, #1e293b 0%, #311042 100%)";
 
-    // 「選択中✓」バッジだけを安全に削除
+    // 「選択中✓」バッジだけを削除
     card.querySelectorAll("*").forEach((child) => {
       if (child.children.length === 0 && child.textContent.trim().startsWith("選択中")) {
         child.remove();
       }
     });
 
-    // 一番大きいSVG（顔ポートレート）だけを右向きマグナーツのドット絵に置換
+    // 顔ポートレートSVGを共通ドット絵SVGに置換
     let portraitSvg = null;
     let maxW = 0;
     card.querySelectorAll("svg").forEach((s) => {
@@ -420,10 +405,10 @@
     if (portraitSvg) {
       const cls = portraitSvg.getAttribute("class") || "";
       const sty = portraitSvg.getAttribute("style") || "";
-      portraitSvg.outerHTML = buildMagnartsPortraitSvg(cls, sty);
+      portraitSvg.outerHTML = buildMagnartsUnifiedSvg(cls, sty);
     }
 
-    // テキスト「タイ...」→「マグ...」のみ置換
+    // テキスト置換
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null);
     let node;
     while ((node = walker.nextNode())) {
@@ -433,7 +418,6 @@
       }
     }
 
-    // マグナーツのカードを押した時だけ詳細画面を書き換える（他のボタン・報酬ボタンには一切触らない）
     card.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -445,7 +429,7 @@
         tries++;
         patchDetailModalForMagnarts();
         if (tries >= 20) clearInterval(timer);
-      }, 25);
+      }, 20);
     });
 
     gridContainer.appendChild(card);
@@ -481,7 +465,13 @@
     injectMagnartsCardToRosterUI();
   }
 
-  // MutationObserver は使わず軽量タイマーのみで実行（既存ボタンへの干渉を完全に防止）
-  setInterval(installMagnarts, 800);
+  // 詳細画面を閉じる・キャラ選択を開く等のクリック直後に0ms/16msで即座に再注入（一瞬消える現象を解消）
+  document.addEventListener("click", () => {
+    installMagnarts();
+    requestAnimationFrame(installMagnarts);
+    setTimeout(installMagnarts, 30);
+  }, true);
+
+  setInterval(installMagnarts, 400);
   installMagnarts();
 })();
