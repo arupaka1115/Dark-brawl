@@ -548,8 +548,9 @@ document.getElementById("loginBtn").onclick = async () => {
 import("./game-part1.js?v=" + Date.now()).then(async () => {
   const v = "?v=" + Date.now();
   await import("./script.js" + v);
-  await import("./magnarts.js" + v);
-  await import("./ui-trophy-road.js" + v);
+  try { await import("./ui-trophy-road.js" + v); } catch (e) {}
+  try { await import("./brawler-magnarts.js" + v); } catch (e) {}
+  try { await import("./battle-magnarts.js" + v); } catch (e) {}
   if (window.currentUser) {
     onAuthSuccess(window.currentUser, window.playerStats);
   }
