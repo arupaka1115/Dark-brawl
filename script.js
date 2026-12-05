@@ -12373,9 +12373,22 @@ let unlockedCharIcon = false;
     return { label: "普通", step: 3, color: "#4ade80" };
   }
 
- function getBrawlerMainSvgHtml(brawler) {
-    if (!brawler) return "";
-    return brawler.svgLarge || brawler.svgMini || "";
+  function renderFiveStepScale(rawStr) {
+    const meta = classifyFiveStep(rawStr);
+    const bars = [1, 2, 3, 4, 5].map((n) => {
+      const active = n <= meta.step;
+      return `<span style="flex:1; height:5px; border-radius:999px; background:${active ? meta.color : "rgba(148,163,184,0.22)"};"></span>`;
+    }).join("");
+    return `
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:13px; font-weight:900; color:${meta.color};">${meta.label}</span>
+          <span style="font-size:10px; font-weight:800; color:#94a3b8;">Lv.${meta.step}/5</span>
+        </div>
+        <div style="display:flex; gap:3px;">${bars}</div>
+        <div style="font-size:10px; font-weight:700; color:#cbd5e1; line-height:1.25;">${rawStr || ""}</div>
+      </div>
+    `;
   }
 
 function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
