@@ -11888,7 +11888,7 @@ function applyRemoteCoopPacket(data) {
   }, 250);
 })();
 // ============================================================================
-// 11. キャラ選択画面 ＆ プロフィール画面（9番のダークアワード・アイコン仕組み完全保持＆独立表示）
+// 11. キャラ選択画面 ＆ プロフィール画面（ダークアワードをインベントリへ直接追加）
 // ============================================================================
 (function installBrawlStarsRosterUI() {
   if (window._brawlStarsRosterInstalled) return;
@@ -11905,7 +11905,6 @@ function applyRemoteCoopPacket(data) {
     speeder: "スピーダー"
   };
 
-  // 画像準拠：キャラごとの500🏆到達時「限定フレーズ」一覧
   const BRAWLER_500_TITLES = {
     blaze: "灼熱の実力者",
     viper: "超銀河系アイドル",
@@ -11922,7 +11921,7 @@ function applyRemoteCoopPacket(data) {
   const ADMIN_EXCLUSIVE_TITLE = "Code. Ship. Brawl!!";
 
   // ==========================================================================
-  // 16x16 ドット絵ポートレート（全周1px安全余白・右前向き構図）
+  // 16x16 ドット絵ポートレート
   // ==========================================================================
   const PIXEL_ART_DEFS = {
     blaze: {
@@ -12267,11 +12266,10 @@ function applyRemoteCoopPacket(data) {
     if (heroPreview && (brawlerObj.svgLarge || brawlerObj.svgMini)) {
       heroPreview.innerHTML = brawlerObj.svgLarge || brawlerObj.svgMini;
     }
-    // ※ プロフィール画面の表示キャラやプレイヤーアイコンはここでは一切変更しない
   }
 
   // ==========================================================================
-  // ② 9番の「ダークアワード」仕組み＆「プレイヤーアイコン」仕組みとの完全連携
+  // ② 9番の「インベントリ」へダークアワードを直接追加するシステム
   // ==========================================================================
   function getSyncedTrophyMap() {
     const map = {};
@@ -12335,76 +12333,214 @@ function applyRemoteCoopPacket(data) {
     return 0;
   }
 
-  // 9番で作った既存のダークアワード変数・関数・ストレージをそのまま読み書きする
-  function getDarkAwardCount() {
-    try {
-      if (typeof window.getDarkAwards === "function") return Number(window.getDarkAwards()) || 0;
-      if (typeof window.getDarkAwardCount === "function") return Number(window.getDarkAwardCount()) || 0;
-      if (typeof darkAwards === "number") return darkAwards;
-      if (typeof window.darkAwards === "number") return window.darkAwards;
-      if (typeof darkAwardCount === "number") return darkAwardCount;
-      if (typeof window.darkAwardCount === "number") return window.darkAwardCount;
-    } catch (e) {}
+  // インベントリ内のダークアワード所持数を読み取る
+  function getInventoryDarkAwardCount() {
+    let count = 0;
 
-    const keys = ["darkAwards", "shadowBrawl_darkAwards", "darkAwardCount", "bs_dark_awards"];
-    for (const k of keys) {
+    // 1. グローバルインベントリ配列から検索
+    const globalInventories = [
+      typeof inventory !== "undefined" ? inventory : null,
+      window.inventory,
+      typeof playerInventory !== "undefined" ? playerInventory : null,
+      window.playerInventory,
+      typeof userInventory !== "undefined" ? userInventory : null,
+      window.userInventory
+    ];
+
+    for (const inv of globalInventories) {
+      if (Array.isArray(inv)) {
+        let foundInArr = 0;
+        for (const item of inv) {
+          if (!item) continue;
+          const idOrName = typeof item === "string" ? item : `${item.id || ""} ${item.type || ""} ${item.name || ""}`;
+          if (idOrName.includes("dark_award") || idOrName.includes("darkAward") || idOrName.includes("ダークアワード")) {
+            foundInArr += typeof item === "object" && typeof item.count === "number" ? item.count : 1;
+          }
+        }
+        if (foundInArr > count) count = foundInArr;
+      } else if (inv && typeof inv === "object") {
+        const val = Number(inv.dark_award || inv.darkAward || inv["ダークアワード"] || 0);
+        if (val > count) count = val;
+      }
+    }
+
+    // 2. localStorage のインベントリキーから検索
+    const invKeys = [
+      "inventory",
+      "playerInventory",
+      "userInventory",
+      "shadowBrawl_inventory",
+      "shadowBrawl_items",
+      "bs_inventory"
+    ];
+    for (const k of invKeys) {
       try {
-        const val = localStorage.getItem(k);
-        if (val !== null && !Number.isNaN(Number(val))) return Number(val);
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          let found = 0;
+          for (const item of parsed) {
+            if (!item) continue;
+            const idOrName = typeof item === "string" ? item : `${item.id || ""} ${item.type || ""} ${item.name || ""}`;
+            if (idOrName.includes("dark_award") || idOrName.includes("darkAward") || idOrName.includes("ダークアワード")) {
+              found += typeof item === "object" && typeof item.count === "number" ? item.count : 1;
+            }
+          }
+          if (found > count) count = found;
+        } else if (parsed && typeof parsed === "object") {
+          const val = Number(parsed.dark_award || parsed.darkAward || parsed["ダークアワード"] || 0);
+          if (val > count) count = val;
+        }
       } catch (e) {}
     }
-    return 0;
+
+    return count;
   }
 
-  function grantDarkAwardsToSystem9(amount) {
+  // インベントリへ「ダークアワード」アイテムを直接追加して保存・UI再描画する
+  function addDarkAwardToInventory(amount = 1) {
     if (!amount || amount <= 0) return;
 
-    // 1. 9番既存の加算関数があれば優先して呼び出す
-    let handledByNativeFn = false;
-    try {
-      if (typeof addDarkAward === "function") {
-        for (let i = 0; i < amount; i++) addDarkAward(1);
-        handledByNativeFn = true;
-      } else if (typeof window.addDarkAward === "function") {
-        for (let i = 0; i < amount; i++) window.addDarkAward(1);
-        handledByNativeFn = true;
-      } else if (typeof addDarkAwards === "function") {
-        addDarkAwards(amount);
-        handledByNativeFn = true;
-      } else if (typeof window.addDarkAwards === "function") {
-        window.addDarkAwards(amount);
-        handledByNativeFn = true;
-      } else if (typeof grantDarkAward === "function") {
-        for (let i = 0; i < amount; i++) grantDarkAward(1);
-        handledByNativeFn = true;
-      } else if (typeof window.grantDarkAward === "function") {
-        for (let i = 0; i < amount; i++) window.grantDarkAward(1);
-        handledByNativeFn = true;
-      }
-    } catch (e) {}
-
-    // 2. 関数がない場合のフォールバック加算＆変数・DOM同期
-    if (!handledByNativeFn) {
-      const next = getDarkAwardCount() + amount;
+    // 1. 9番で作ったインベントリ追加関数が存在すれば最優先で呼び出す
+    let calledNativeAdd = false;
+    const candidateFnNames = [
+      "addItemToInventory",
+      "addInventoryItem",
+      "giveInventoryItem",
+      "addToInventory",
+      "grantDarkAward",
+      "addDarkAward"
+    ];
+    for (const fnName of candidateFnNames) {
       try {
-        if (typeof darkAwards !== "undefined") darkAwards = next;
-        window.darkAwards = next;
-        if (typeof darkAwardCount !== "undefined") darkAwardCount = next;
-        window.darkAwardCount = next;
+        const fn = window[fnName] || (typeof eval === "function" ? null : null);
+        if (typeof fn === "function") {
+          for (let i = 0; i < amount; i++) {
+            fn({
+              id: "dark_award",
+              type: "dark_award",
+              name: "ダークアワード",
+              icon: "🌑",
+              rarity: "legendary",
+              desc: "トロフィー報酬で獲得できる闇の勲章。開封して豪華報酬を獲得！",
+              count: 1
+            });
+          }
+          calledNativeAdd = true;
+          break;
+        }
       } catch (e) {}
-      const keys = ["darkAwards", "shadowBrawl_darkAwards", "darkAwardCount", "bs_dark_awards"];
-      for (const k of keys) {
-        try { localStorage.setItem(k, String(next)); } catch (e) {}
+    }
+
+    // 2. インベントリ配列／オブジェクトへ直接 push / 加算する
+    const injectIntoTarget = (target) => {
+      if (Array.isArray(target)) {
+        // 既存要素の形式（文字列配列かオブジェクト配列か）に合わせて追加
+        const sample = target.find((x) => x !== null && x !== undefined);
+        const existingObj = target.find((item) => item && typeof item === "object" && (
+          item.id === "dark_award" || item.type === "dark_award" || item.name === "ダークアワード"
+        ));
+
+        if (existingObj && typeof existingObj.count === "number") {
+          existingObj.count += amount;
+        } else if (typeof sample === "string") {
+          for (let i = 0; i < amount; i++) target.push("dark_award");
+        } else {
+          for (let i = 0; i < amount; i++) {
+            target.push({
+              id: `dark_award_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+              itemId: "dark_award",
+              type: "dark_award",
+              name: "ダークアワード",
+              icon: "🌑",
+              rarity: "mythic",
+              desc: "トロフィー10上昇ごとに獲得できる特別なアワード",
+              obtainedAt: Date.now()
+            });
+          }
+        }
+        return true;
+      } else if (target && typeof target === "object") {
+        target.dark_award = (Number(target.dark_award) || 0) + amount;
+        return true;
+      }
+      return false;
+    };
+
+    if (!calledNativeAdd) {
+      let updatedAnyGlobal = false;
+      try {
+        if (typeof inventory !== "undefined" && inventory) {
+          if (injectIntoTarget(inventory)) updatedAnyGlobal = true;
+        }
+        if (window.inventory && window.inventory !== (typeof inventory !== "undefined" ? inventory : null)) {
+          if (injectIntoTarget(window.inventory)) updatedAnyGlobal = true;
+        }
+        if (typeof playerInventory !== "undefined" && playerInventory) {
+          if (injectIntoTarget(playerInventory)) updatedAnyGlobal = true;
+        }
+        if (window.playerInventory) {
+          if (injectIntoTarget(window.playerInventory)) updatedAnyGlobal = true;
+        }
+        if (typeof userInventory !== "undefined" && userInventory) {
+          if (injectIntoTarget(userInventory)) updatedAnyGlobal = true;
+        }
+        if (window.userInventory) {
+          if (injectIntoTarget(window.userInventory)) updatedAnyGlobal = true;
+        }
+      } catch (e) {}
+
+      // localStorage 内のインベントリデータにも確実に書き込み
+      const invKeys = [
+        "shadowBrawl_inventory",
+        "playerInventory",
+        "userInventory",
+        "inventory",
+        "bs_inventory"
+      ];
+      let savedToStorage = false;
+      for (const k of invKeys) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (injectIntoTarget(parsed)) {
+              localStorage.setItem(k, JSON.stringify(parsed));
+              savedToStorage = true;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // まだどのキーにもインベントリが作成されていなかった場合の新規作成
+      if (!savedToStorage && !updatedAnyGlobal) {
+        const freshList = [];
+        injectIntoTarget(freshList);
+        try {
+          window.playerInventory = freshList;
+          window.inventory = freshList;
+          localStorage.setItem("shadowBrawl_inventory", JSON.stringify(freshList));
+          localStorage.setItem("playerInventory", JSON.stringify(freshList));
+          localStorage.setItem("inventory", JSON.stringify(freshList));
+        } catch (e) {}
       }
     }
 
-    // 3. 9番のUI更新関数があれば呼び出す
-    try {
-      if (typeof updateDarkAwardUI === "function") updateDarkAwardUI();
-      if (typeof window.updateDarkAwardUI === "function") window.updateDarkAwardUI();
-      if (typeof renderDarkAwardUI === "function") renderDarkAwardUI();
-      if (typeof window.renderDarkAwardUI === "function") window.renderDarkAwardUI();
-    } catch (e) {}
+    // 3. 9番のインベントリ保存・UI再描画関数を呼び出す
+    const refreshFns = [
+      "saveInventory",
+      "renderInventory",
+      "updateInventoryUI",
+      "refreshInventory",
+      "renderInventoryModal",
+      "updateInventoryBadge"
+    ];
+    for (const fnName of refreshFns) {
+      try {
+        if (typeof window[fnName] === "function") window[fnName]();
+      } catch (e) {}
+    }
   }
 
   function getClaimedRewardsSet(brawlerId) {
@@ -12424,7 +12560,7 @@ function applyRemoteCoopPacket(data) {
     try {
       localStorage.setItem(`bs_claimed_rewards_${brawlerId}`, JSON.stringify(Array.from(set)));
     } catch (e) {}
-    grantDarkAwardsToSystem9(1);
+    addDarkAwardToInventory(1);
   }
 
   function syncTrophiesAndAutoGrantDarkAwards() {
@@ -12433,6 +12569,7 @@ function applyRemoteCoopPacket(data) {
     const selectedId = getCurrentlySelectedId();
     const selectedTrophy = Number(trophyMap[selectedId]) || 0;
 
+    // ホーム画面のトロフィー数表示を同期
     const totalEls = [
       document.getElementById("homeTotalTrophyDisplay"),
       document.getElementById("homePlayerTrophyDisplay"),
@@ -12449,7 +12586,7 @@ function applyRemoteCoopPacket(data) {
     ].filter(Boolean);
     for (const el of brawlerTrophyEls) el.textContent = String(selectedTrophy);
 
-    // 10トロフィーごとに達している未付与のダークアワードを9番の仕組みへ自動付与
+    // 10トロフィーごとに達している未付与分をインベントリへ自動追加
     const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
     for (const b of roster) {
       const tVal = Number(trophyMap[b.id]) || 0;
@@ -12467,7 +12604,7 @@ function applyRemoteCoopPacket(data) {
           try {
             localStorage.setItem(`bs_claimed_rewards_${b.id}`, JSON.stringify(Array.from(claimed)));
           } catch (e) {}
-          grantDarkAwardsToSystem9(newlyGranted);
+          addDarkAwardToInventory(newlyGranted);
         }
       }
     }
@@ -12477,7 +12614,6 @@ function applyRemoteCoopPacket(data) {
   // 9番の「プレイヤーアイコン仕組み」をそのまま取得・描画するヘルパー
   // ==========================================================================
   function getSystem9PlayerIconHtml() {
-    // 1. ホーム画面・既存UI上のプレイヤーアイコン要素が既に描画されていればその中身をそのままコピー
     const existingIconContainers = [
       document.getElementById("homePlayerIcon"),
       document.getElementById("playerIconDisplay"),
@@ -12491,7 +12627,6 @@ function applyRemoteCoopPacket(data) {
       if (html) return html;
     }
 
-    // 2. 9番のプレイヤーアイコン取得関数・変数・ストレージから取得
     let iconVal = "";
     try {
       if (typeof getPlayerIcon === "function") iconVal = getPlayerIcon();
@@ -12520,19 +12655,15 @@ function applyRemoteCoopPacket(data) {
       return `<span style="font-size:28px; line-height:1;">${iconVal}</span>`;
     }
 
-    // デフォルト（選択キャラとは無関係に固定のブレイズアイコン）
     return buildPixelPortraitSvg("blaze");
   }
 
-  // ==========================================================================
-  // プロフィール用の「表示キャラ」（バトルの選択キャラ変更とは完全独立！）
-  // ==========================================================================
   function getProfileDisplayBrawlerId() {
     try {
       const saved = localStorage.getItem("bs_profile_showcase_brawler");
       if (saved && saved.trim()) return saved.trim();
     } catch (e) {}
-    return "blaze"; // 初期はブレイズ固定。選択キャラを変えても勝手に変わらない
+    return "blaze";
   }
 
   function setProfileDisplayBrawlerId(brawlerId) {
@@ -12654,14 +12785,14 @@ function applyRemoteCoopPacket(data) {
         steps.push({
           trophy: 500,
           icon: "👑",
-          label: `限定フレーズ「${titlePhrase}」＋ 🌑 ダークアワード ×1`,
+          label: `限定フレーズ「${titlePhrase}」＋ 🌑 ダークアワード ×1（インベントリ追加）`,
           type: "title"
         });
       } else {
         steps.push({
           trophy: t,
           icon: "🌑",
-          label: "ダークアワード ×1",
+          label: "ダークアワード ×1（インベントリ追加）",
           type: "dark_award"
         });
       }
@@ -13040,7 +13171,7 @@ function applyRemoteCoopPacket(data) {
             </div>
 
             <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:#fef08a;">
-              <span>10🏆ごと: 🌑ダークアワード (次:${next10Milestone}🏆)</span>
+              <span>10🏆ごと: 🌑インベントリへ追加 (次:${next10Milestone}🏆)</span>
               <span>500🏆フレーズ</span>
             </div>
           </button>
@@ -13139,7 +13270,7 @@ function applyRemoteCoopPacket(data) {
   }
 
   // ==========================================================================
-  // トロフィー報酬モーダル（9番のダークアワード仕組みと完全連動）
+  // トロフィー報酬モーダル（インベントリ追加方式）
   // ==========================================================================
   function openBrawlerTrophyRewardsModal(brawler) {
     syncTrophiesAndAutoGrantDarkAwards();
@@ -13172,13 +13303,13 @@ function applyRemoteCoopPacket(data) {
 
     function renderRewardList() {
       const claimedSet = getClaimedRewardsSet(brawler.id);
-      const totalDarkAwards = getDarkAwardCount();
+      const invDarkAwards = getInventoryDarkAwardCount();
       rewardModal.style.display = "flex";
       rewardModal.innerHTML = `
         <div style="width:100%; max-width:540px; max-height:88vh; display:flex; flex-direction:column; background:#090d16; border:2.5px solid #f59e0b; border-radius:24px; overflow:hidden; box-shadow:0 24px 60px rgba(0,0,0,0.9);">
           <div style="padding:14px 18px; background:${theme.cardBg}; border-bottom:2px solid #f59e0b; display:flex; align-items:center; justify-content:space-between;">
             <div>
-              <div style="font-size:11px; font-weight:900; color:#fef08a;">所持ダークアワード: 🌑 ${totalDarkAwards}個（10🏆ごとに自動獲得）</div>
+              <div style="font-size:11px; font-weight:900; color:#fef08a;">インベントリ内ダークアワード: 🌑 ${invDarkAwards}個（10🏆ごとに自動追加）</div>
               <div style="font-size:19px; font-weight:900; color:#ffffff;">
                 ${brawler.name} のトロフィー報酬 <span style="color:#fbbf24;">(🏆 ${trophy})</span>
               </div>
@@ -13219,7 +13350,7 @@ function applyRemoteCoopPacket(data) {
                   <div>
                     ${
                       claimed
-                        ? `<span style="font-size:11px; font-weight:900; color:#4ade80; padding:4px 10px;">獲得済 ✓</span>`
+                        ? `<span style="font-size:11px; font-weight:900; color:#4ade80; padding:4px 10px;">インベントリ済 ✓</span>`
                         : reached
                           ? `<button class="bs-claim-reward-btn" data-step="${step.trophy}" type="button" style="background:linear-gradient(180deg,#a855f7,#7e22ce); border:1px solid #e9d5ff; color:#ffffff; font-size:11px; font-weight:900; padding:6px 12px; border-radius:10px; cursor:pointer;">受け取る</button>`
                           : `<span style="font-size:11px; font-weight:800; color:#64748b;">未達成</span>`
@@ -13253,9 +13384,7 @@ function applyRemoteCoopPacket(data) {
   }
 
   // ==========================================================================
-  // ④ プロフィール画面
-  // ・9番のプレイヤーアイコン仕組みをそのまま表示＆変更呼び出し
-  // ・真ん中のキャラは「選んだキャラ」とは完全に独立（勝手に変わらない）
+  // ④ プロフィール画面（右上のダークアワード数字表示は削除しインベントリ参照）
   // ==========================================================================
   window.openCustomProfileModal = function() {
     injectBrawlRosterStyles();
@@ -13276,7 +13405,6 @@ function applyRemoteCoopPacket(data) {
   }
 
   function openSystem9IconSelector() {
-    // 9番で作ったプレイヤーアイコン変更モーダル／関数があれば優先して開く
     try {
       if (typeof openPlayerIconModal === "function") { openPlayerIconModal(); return; }
       if (typeof window.openPlayerIconModal === "function") { window.openPlayerIconModal(); return; }
@@ -13290,7 +13418,6 @@ function applyRemoteCoopPacket(data) {
       return;
     }
 
-    // 既存モーダルが見つからない場合のフォールバックアイコン選択
     const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
     let picker = document.getElementById("bsProfileIconPickerModal");
     if (!picker) {
@@ -13344,7 +13471,6 @@ function applyRemoteCoopPacket(data) {
     if (!overlay) return;
 
     const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
-    // プロフィール用の表示キャラは「選んだキャラ」とは完全に独立！
     const showcaseId = getProfileDisplayBrawlerId();
     const showcaseBrawler = roster.find((b) => String(b.id).toLowerCase() === String(showcaseId).toLowerCase()) || roster[0] || { id: "blaze", name: "ブレイズ", themeColor: "amber" };
     const theme = getVisualTheme(showcaseBrawler);
@@ -13352,7 +13478,7 @@ function applyRemoteCoopPacket(data) {
     const allTrophies = getSyncedTrophyMap();
     const totalTrophies = getSyncedTotalTrophies();
     const accountName = getAccountPlayerName();
-    const equippedPhrase = getEquippedTitle(); // 最初は ""（未装備）
+    const equippedPhrase = getEquippedTitle();
 
     overlay.innerHTML = `
       <div style="position:relative; z-index:20; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
@@ -13363,22 +13489,15 @@ function applyRemoteCoopPacket(data) {
           <span style="font-size:16px; font-weight:900; color:#ffffff;">プレイヤープロフィール</span>
         </div>
 
-        <div style="display:flex; align-items:center; gap:8px;">
-          <div style="background:rgba(168,85,247,0.2); border:1.5px solid #a855f7; border-radius:10px; padding:4px 10px; font-size:12px; font-weight:900; color:#e9d5ff;">
-            🌑 ${getDarkAwardCount()}
-          </div>
-          <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
-            🏆 総トロ: ${totalTrophies}
-          </div>
+        <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
+          🏆 総トロ: ${totalTrophies}
         </div>
       </div>
 
       <div class="bs-profile-split">
-        <!-- 【左側】左に9番のプレイヤーアイコン＋アカウント名 → 真ん中に大きくキャラ見た目 → 下にキャッチフレーズ -->
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:space-between; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:16px; position:relative; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
           <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
 
-          <!-- 1. 一番上：左にプレイヤーアイコン（9番仕組み連携） ＋ アカウント名 -->
           <div style="position:relative; z-index:2; width:100%; display:flex; align-items:center; gap:12px; background:rgba(2,6,23,0.82); border:1.5px solid rgba(255,255,255,0.2); border-radius:16px; padding:10px 14px; box-sizing:border-box;">
             <button id="bsChangeProfileIconBtn" type="button" title="プレイヤーアイコンを変更" style="position:relative; width:54px; height:54px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; padding:3px; box-sizing:border-box; flex-shrink:0; cursor:pointer;">
               ${getSystem9PlayerIconHtml()}
@@ -13393,7 +13512,6 @@ function applyRemoteCoopPacket(data) {
             </div>
           </div>
 
-          <!-- 2. 真ん中：キャラクターの見た目を大きく表示（選んだキャラとは無関係に独立表示） -->
           <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; margin:6px 0;">
             <div style="position:absolute; width:190px; height:190px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
             <div class="bs-spinning-hero">
@@ -13405,7 +13523,6 @@ function applyRemoteCoopPacket(data) {
             </button>
           </div>
 
-          <!-- 3. 一番下：キャッチフレーズ（初期は未装備・選択キャラと独立） -->
           <div style="position:relative; z-index:2; width:100%; background:${equippedPhrase ? "linear-gradient(90deg, rgba(245,158,11,0.24), rgba(234,179,8,0.12))" : "rgba(15,23,42,0.85)"}; border:1.5px solid ${equippedPhrase ? "#fbbf24" : "rgba(148,163,184,0.35)"}; border-radius:14px; padding:10px 14px; text-align:center; box-sizing:border-box;">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2px;">
               <span style="font-size:10px; font-weight:900; color:${equippedPhrase ? "#fbbf24" : "#94a3b8"};">
@@ -13419,7 +13536,6 @@ function applyRemoteCoopPacket(data) {
           </div>
         </div>
 
-        <!-- 【右側全部】管理者特別限定称号 ＋ キャラクター達のトロフィー数一覧 -->
         <div style="display:flex; flex-direction:column; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden;">
           <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
             <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
