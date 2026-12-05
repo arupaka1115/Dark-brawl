@@ -10802,81 +10802,97 @@ function applyRemoteCoopPacket(data) {
     { id: "nemesis",   name: "ネメシス",     color: "#f43f5e", glow: "rgba(244,63,94,0.95)",  starTop: "#090d16", starBot: "#9f1239", bgA: "#020617", bgB: "#4c0519", bgAccent: "#f43f5e" }
   ];
 
-  // 高精細12x12ドット絵アイコンカタログ（全24種）
-  const PIXEL_ICONS = [
-    { id: "px_slime",   rarity: "common",    name: "ブルースライム", palette: { B: "#0284c7", M: "#38bdf8", L: "#bae6fd", W: "#ffffff", E: "#0f172a" }, grid: [
-      "............","....MMMM....","...MLLLLW...","..MLLLLLLM..","..MLMLMLMM..","..MLEMELMM..","..MLEMELMM..","..MMMMMMMM..",".BMMMMMMMMB.",".BBBBBBBBBB.","............","............"
-    ]},
-    { id: "px_sword",   rarity: "common",    name: "アイアンソード", palette: { W: "#ffffff", S: "#cbd5e1", D: "#64748b", G: "#f59e0b", Y: "#fde047", H: "#78350f" }, grid: [
-      ".........WS.","........WDS.",".......WDS..","......WDS...",".....WDS....","..Y.WDS.....","...GDS......","..HGD.......",".HH.Y.......",".H..........","............","............"
-    ]},
-    { id: "px_shield",  rarity: "common",    name: "ブロンズシールド", palette: { G: "#f59e0b", Y: "#fde047", B: "#334155", S: "#94a3b8", D: "#78350f" }, grid: [
-      "............","..YYYYYYYY..","..YSSSSSSG..","..YSBBBBBG..","..YSBBYBBG..","..YSBBBBBG..","...GBBBBD...","....GBBD....",".....GD.....","............","............","............"
-    ]},
-    { id: "px_leaf",    rarity: "uncommon",  name: "疾風の双葉", palette: { G: "#16a34a", M: "#4ade80", L: "#bbf7d0", D: "#14532d" }, grid: [
-      "............","......MMM...",".....MLLM...","....MLLM....","...MDLM.....","..MDDM..MM..","..MD...MLLM.","..G...MDLM..","..G..MDDM...","..D.........","............","............"
-    ]},
-    { id: "px_potion",  rarity: "uncommon",  name: "ヒールポーション", palette: { W: "#92400e", Y: "#fbbf24", C: "#e2e8f0", G: "#22c55e", L: "#bbf7d0", D: "#15803d" }, grid: [
-      ".....WW.....",".....YY.....","....CCCC....","...CGGGG...","..CGLGGGG...","..CGLGGGG...","..CGGGGGD...","..CGGGGDD...","...CCCCCD...","............","............","............"
-    ]},
-    { id: "px_shuriken",rarity: "uncommon",  name: "忍びの手裏剣", palette: { W: "#f8fafc", S: "#94a3b8", D: "#334155", G: "#4ade80" }, grid: [
-      ".....WW.....",".....SD.....","....WWDD....",".WWWWGDSSSS.",".DDDDGSDDDD.","....DDWW....",".....DS.....",".....DD.....","............","............","............","............"
-    ]},
-    { id: "px_bolt",    rarity: "rare",      name: "サンダーボルト", palette: { W: "#ffffff", Y: "#fde047", O: "#f59e0b", B: "#38bdf8" }, grid: [
-      "......WW....",".....WYY....","....WYY.....","...WYYYYO...","..WYYYYYO...",".....YYO....","....YYO.....","...YYO......","..YO........","............","............","............"
-    ]},
-    { id: "px_ice",     rarity: "rare",      name: "フロストクリスタル", palette: { W: "#ffffff", L: "#bae6fd", C: "#38bdf8", B: "#0284c7" }, grid: [
-      ".....WW.....","....WLLW....","...WLLCCW...","..WLLCCCCB..",".WLLCCCCCCB.","..CLCCCCCCB.","...CLCCCCB..","....CLCCB...",".....CB.....","............","............","............"
-    ]},
-    { id: "px_wing",    rarity: "rare",      name: "スカイフェザー", palette: { W: "#ffffff", L: "#e0f2fe", B: "#38bdf8", D: "#0369a1" }, grid: [
-      ".......WWW..",".....WWLLW..","....WLLBBW..","...WLLBBD...","..WLLBBD....","..WLBBD.....","..WBBD......","..WBD.......","..D.........","............","............","............"
-    ]},
-    { id: "px_flame",   rarity: "epic",      name: "ブレイズソウル", palette: { P: "#a855f7", R: "#ef4444", O: "#f97316", Y: "#fde047", W: "#ffffff" }, grid: [
-      ".....P......","....RRR.....","...PRORP....","..PROOORP...","..PROYORP...",".PROYYWORP..",".PROYYWORP..","..ROYYORR...","...RRRRR....","............","............","............"
-    ]},
-    { id: "px_orb",     rarity: "epic",      name: "シャドウオーブ", palette: { W: "#ffffff", L: "#f3e8ff", P: "#a855f7", D: "#581c87", G: "#facc15" }, grid: [
-      "............","....PPPP....","...PWLLPP...","..PWLLPPPP..","..PWLPPPPD..","..PPPPPPDD..","...PPPPDD...","...GGGGGG...","............","............","............","............"
-    ]},
-    { id: "px_ghost",   rarity: "epic",      name: "ファントムナイト", palette: { P: "#c084fc", L: "#f3e8ff", W: "#ffffff", E: "#1e1b4b", R: "#f43f5e" }, grid: [
-      "....PPPP....","...PWWWWP...","..PWWWWWWP..","..PWERERWP..","..PWWWWWWP..","..PWWWWWWP..","..PWWWWWWP..","..PW.WW.WP..","............","............","............","............"
-    ]},
-    { id: "px_crown",   rarity: "legendary", name: "王者ゴールドクラウン", palette: { W: "#fef9c3", Y: "#facc15", O: "#d97706", R: "#ef4444", B: "#38bdf8" }, grid: [
-      "............","..W..WW..W..","..YY.YY.YY..","..YYYYYYYY..","..YRYBYYRY..","..YYYYYYYY..","..OOOOOOOO..","............","............","............","............","............"
-    ]},
-    { id: "px_dragon",  rarity: "legendary", name: "黄金竜の紋章", palette: { W: "#ffffff", Y: "#fde047", O: "#ea580c", R: "#dc2626" }, grid: [
-      "...YY..YY...","..YYYYYYYY..","..YWWYYWWY..","..YYYYYYYY..","...YOOOOY...","..YYRRRRYY..",".YYYRRRRYYY.","..YY....YY..","............","............","............","............"
-    ]},
-    { id: "px_trophy",  rarity: "legendary", name: "チャンピオンカップ", palette: { W: "#ffffff", L: "#fef08a", Y: "#facc15", O: "#b45309" }, grid: [
-      "..WYYYYYYY..",".WLYYYYYYLO.",".WLYYYYYYLO.","..YYYYYYYO..","...YYYYYO...","....YYYO....",".....YO.....","...OOOOOO...","............","............","............","............"
-    ]},
-    { id: "px_skull",   rarity: "mythic",    name: "クリムゾンスカル", palette: { W: "#ffffff", L: "#ffe4e6", R: "#f43f5e", D: "#881337" }, grid: [
-      "....WWWW....","...WLLLLW...","..WLLLLLLW..","..WLRRWRRW..","..WLRRWRRW..","...WLLLLW...","...DWDDWD...","....DDDD....","............","............","............","............"
-    ]},
-    { id: "px_scythe",  rarity: "mythic",    name: "死神の紅鎌", palette: { W: "#ffe4e6", R: "#fb7185", C: "#be123c", S: "#94a3b8", D: "#334155" }, grid: [
-      "..WRRRRRR...",".WRCCCCCRR..",".WC.....S...","........D...",".......S....","......D.....",".....S......","....D.......","............","............","............","............"
-    ]},
-    { id: "px_heart",   rarity: "mythic",    name: "メシックハート", palette: { W: "#ffffff", L: "#fecdd3", R: "#f43f5e", D: "#9f1239" }, grid: [
-      "............","..RRR..RRR..",".RWLRRRRRRR.",".WLLRRRRRRD.",".RRRRRRRRRD.","..RRRRRRRD..","...RRRRRD...","....RRRD....",".....RD.....","............","............","............"
-    ]},
-    { id: "px_galaxy",  rarity: "ultimate",  name: "コズミックノヴァ", palette: { W: "#ffffff", C: "#22d3ee", P: "#c084fc", B: "#1d4ed8" }, grid: [
-      ".....CC.....","...CPWWPC...","..CPWWWWPC..",".CPWWBBWWPC.",".CWWBBBBWWC.",".CPWWBBWWPC.","..CPWWWWPC..","...CPWWPC...",".....CC.....","............","............","............"
-    ]},
-    { id: "px_mecha",   rarity: "ultimate",  name: "アルティメットコア", palette: { W: "#ffffff", C: "#67e8f9", B: "#0284c7", D: "#0f172a", Y: "#fde047" }, grid: [
-      "...BBBBBB...","..BCCCCCCB..",".BCDYYYYDCB.",".BCDYWWYDCB.",".BCDYYYYDCB.","..BCCCCCCB..","...BBBBBB...","............","............","............","............","............"
-    ]},
-    { id: "px_prism",   rarity: "ultimate",  name: "プリズムスター", palette: { W: "#ffffff", C: "#22d3ee", P: "#e879f9", Y: "#fde047" }, grid: [
-      ".....WW.....","....CWWP....","...CCWWPP...",".YYYYWWWWYYY","..YYWWWWWWY.","...PPWWCC...","....PWWC....",".....WW.....","............","............","............","............"
-    ]},
-    { id: "px_nemesis_eye", rarity: "nemesis", name: "ネメシスの深淵眼", palette: { K: "#090d16", P: "#9333ea", R: "#f43f5e", W: "#ffffff", Y: "#fde047" }, grid: [
-      "...PPPPPP...","..PKKKKKKP..",".PKRRRRRRKP.",".PKRRYWRRKP.",".PKRRRRRRKP.","..PKKKKKKP..","...PPPPPP...","............","............","............","............","............"
-    ]},
-    { id: "px_nemesis_lord", rarity: "nemesis", name: "ネメシス・オーバーロード", palette: { R: "#e11d48", P: "#9333ea", K: "#020617", Y: "#fde047", W: "#ffffff" }, grid: [
-      "..R..RR..R..",".RRR.RR.RRR.",".RPPPPPPPPR.",".PPWPPPPWPP.",".PPPPPPPPPP.","..PRRRRRRP..","...PPPPPP...","............","............","............","............","............"
-    ]},
-    { id: "px_dark_star", rarity: "nemesis", name: "ダークアワードの覇王星", palette: { N: "#1e1b4b", B: "#3b82f6", R: "#f43f5e", W: "#ffffff", Y: "#fde047" }, grid: [
-      ".....RR.....","....RWWB....","...RWYWWB...",".RRRRWWBBBB.","..RRRWWBBB..","...RWWWWB...","..RR....BB..",".R........B.","............","............","............","............"
-    ]}
+// ガチャ用100種 ＋ 全キャラ100トロ（キャラ同一）・300トロ（紺色背景＋光る輪郭）アイコン生成
+  const BASE_12X12_ICONS = [
+    { id: "px_slime", rarity: "common", name: "スライム", palette: { B: "#0284c7", M: "#38bdf8", L: "#bae6fd", W: "#ffffff", E: "#0f172a" }, grid: ["............","....MMMM....","...MLLLLW...","..MLLLLLLM..","..MLMLMLMM..","..MLEMELMM..","..MLEMELMM..","..MMMMMMMM..",".BMMMMMMMMB.",".BBBBBBBBBB.","............","............"] },
+    { id: "px_sword", rarity: "common", name: "ソード", palette: { W: "#ffffff", S: "#cbd5e1", D: "#64748b", G: "#f59e0b", Y: "#fde047", H: "#78350f" }, grid: [".........WS.","........WDS.",".......WDS..","......WDS...",".....WDS....","..Y.WDS.....","...GDS......","..HGD.......",".HH.Y.......",".H..........","............","............"] },
+    { id: "px_shield", rarity: "common", name: "シールド", palette: { G: "#f59e0b", Y: "#fde047", B: "#334155", S: "#94a3b8", D: "#78350f" }, grid: ["............","..YYYYYYYY..","..YSSSSSSG..","..YSBBBBBG..","..YSBBYBBG..","..YSBBBBBG..","...GBBBBD...","....GBBD....",".....GD.....","............","............","............"] },
+    { id: "px_leaf", rarity: "common", name: "リーフ", palette: { G: "#16a34a", M: "#4ade80", L: "#bbf7d0", D: "#14532d" }, grid: ["............","......MMM...",".....MLLM...","....MLLM....","...MDLM.....","..MDDM..MM..","..MD...MLLM.","..G...MDLM..","..G..MDDM...","..D.........","............","............"] },
+    { id: "px_potion", rarity: "uncommon", name: "ポーション", palette: { W: "#92400e", Y: "#fbbf24", C: "#e2e8f0", G: "#22c55e", L: "#bbf7d0", D: "#15803d" }, grid: [".....WW.....",".....YY.....","....CCCC....","...CGGGG...","..CGLGGGG...","..CGLGGGG...","..CGGGGGD...","..CGGGGDD...","...CCCCCD...","............","............","............"] },
+    { id: "px_shuriken", rarity: "uncommon", name: "手裏剣", palette: { W: "#f8fafc", S: "#94a3b8", D: "#334155", G: "#4ade80" }, grid: [".....WW.....",".....SD.....","....WWDD....",".WWWWGDSSSS.",".DDDDGSDDDD.","....DDWW....",".....DS.....",".....DD.....","............","............","............","............"] },
+    { id: "px_bolt", rarity: "uncommon", name: "サンダー", palette: { W: "#ffffff", Y: "#fde047", O: "#f59e0b", B: "#38bdf8" }, grid: ["......WW....",".....WYY....","....WYY.....","...WYYYYO...","..WYYYYYO...",".....YYO....","....YYO.....","...YYO......","..YO........","............","............","............"] },
+    { id: "px_ice", rarity: "rare", name: "クリスタル", palette: { W: "#ffffff", L: "#bae6fd", C: "#38bdf8", B: "#0284c7" }, grid: [".....WW.....","....WLLW....","...WLLCCW...","..WLLCCCCB..",".WLLCCCCCCB.","..CLCCCCCCB.","...CLCCCCB..","....CLCCB...",".....CB.....","............","............","............"] },
+    { id: "px_wing", rarity: "rare", name: "フェザー", palette: { W: "#ffffff", L: "#e0f2fe", B: "#38bdf8", D: "#0369a1" }, grid: [".......WWW..",".....WWLLW..","....WLLBBW..","...WLLBBD...","..WLLBBD....","..WLBBD.....","..WBBD......","..WBD.......","..D.........","............","............","............"] },
+    { id: "px_flame", rarity: "rare", name: "フレイム", palette: { P: "#a855f7", R: "#ef4444", O: "#f97316", Y: "#fde047", W: "#ffffff" }, grid: [".....P......","....RRR.....","...PRORP....","..PROOORP...","..PROYORP...",".PROYYWORP..",".PROYYWORP..","..ROYYORR...","...RRRRR....","............","............","............"] },
+    { id: "px_orb", rarity: "epic", name: "オーブ", palette: { W: "#ffffff", L: "#f3e8ff", P: "#a855f7", D: "#581c87", G: "#facc15" }, grid: ["............","....PPPP....","...PWLLPP...","..PWLLPPPP..","..PWLPPPPD..","..PPPPPPDD..","...PPPPDD...","...GGGGGG...","............","............","............","............"] },
+    { id: "px_ghost", rarity: "epic", name: "ファントム", palette: { P: "#c084fc", L: "#f3e8ff", W: "#ffffff", E: "#1e1b4b", R: "#f43f5e" }, grid: ["....PPPP....","...PWWWWP...","..PWWWWWWP..","..PWERERWP..","..PWWWWWWP..","..PWWWWWWP..","..PWWWWWWP..","..PW.WW.WP..","............","............","............","............"] },
+    { id: "px_crown", rarity: "legendary", name: "クラウン", palette: { W: "#fef9c3", Y: "#facc15", O: "#d97706", R: "#ef4444", B: "#38bdf8" }, grid: ["............","..W..WW..W..","..YY.YY.YY..","..YYYYYYYY..","..YRYBYYRY..","..YYYYYYYY..","..OOOOOOOO..","............","............","............","............","............"] },
+    { id: "px_dragon", rarity: "legendary", name: "ドラゴン", palette: { W: "#ffffff", Y: "#fde047", O: "#ea580c", R: "#dc2626" }, grid: ["...YY..YY...","..YYYYYYYY..","..YWWYYWWY..","..YYYYYYYY..","...YOOOOY...","..YYRRRRYY..",".YYYRRRRYYY.","..YY....YY..","............","............","............","............"] },
+    { id: "px_trophy", rarity: "legendary", name: "カップ", palette: { W: "#ffffff", L: "#fef08a", Y: "#facc15", O: "#b45309" }, grid: ["..WYYYYYYY..",".WLYYYYYYLO.",".WLYYYYYYLO.","..YYYYYYYO..","...YYYYYO...","....YYYO....",".....YO.....","...OOOOOO...","............","............","............","............"] },
+    { id: "px_skull", rarity: "mythic", name: "スカル", palette: { W: "#ffffff", L: "#ffe4e6", R: "#f43f5e", D: "#881337" }, grid: ["....WWWW....","...WLLLLW...","..WLLLLLLW..","..WLRRWRRW..","..WLRRWRRW..","...WLLLLW...","...DWDDWD...","....DDDD....","............","............","............","............"] },
+    { id: "px_heart", rarity: "mythic", name: "ハート", palette: { W: "#ffffff", L: "#fecdd3", R: "#f43f5e", D: "#9f1239" }, grid: ["............","..RRR..RRR..",".RWLRRRRRRR.",".WLLRRRRRRD.",".RRRRRRRRRD.","..RRRRRRRD..","...RRRRRD...","....RRRD....",".....RD.....","............","............","............"] },
+    { id: "px_galaxy", rarity: "ultimate", name: "ノヴァ", palette: { W: "#ffffff", C: "#22d3ee", P: "#c084fc", B: "#1d4ed8" }, grid: [".....CC.....","...CPWWPC...","..CPWWWWPC..",".CPWWBBWWPC.",".CWWBBBBWWC.",".CPWWBBWWPC.","..CPWWWWPC..","...CPWWPC...",".....CC.....","............","............","............"] },
+    { id: "px_nemesis_eye", rarity: "nemesis", name: "深淵眼", palette: { K: "#090d16", P: "#9333ea", R: "#f43f5e", W: "#ffffff", Y: "#fde047" }, grid: ["...PPPPPP...","..PKKKKKKP..",".PKRRRRRRKP.",".PKRRYWRRKP.",".PKRRRRRRKP.","..PKKKKKKP..","...PPPPPP...","............","............","............","............","............"] },
+    { id: "px_dark_star", rarity: "nemesis", name: "覇王星", palette: { N: "#1e1b4b", B: "#3b82f6", R: "#f43f5e", W: "#ffffff", Y: "#fde047" }, grid: [".....RR.....","....RWWB....","...RWYWWB...",".RRRRWWBBBB.","..RRRWWBBB..","...RWWWWB...","..RR....BB..",".R........B.","............","............","............","............"] }
   ];
+
+  const ICON_COLOR_VARIANTS = [
+    { prefix: "", tint: null },
+    { prefix: "紅蓮の", tint: "#f43f5e" },
+    { prefix: "蒼氷の", tint: "#38bdf8" },
+    { prefix: "翠緑の", tint: "#4ade80" },
+    { prefix: "黄金の", tint: "#facc15" }
+  ];
+
+  const GACHA_ICONS_100 = [];
+  ICON_COLOR_VARIANTS.forEach((v, vIdx) => {
+    BASE_12X12_ICONS.forEach((base) => {
+      const shiftedPalette = Object.assign({}, base.palette);
+      if (v.tint) {
+        const keys = Object.keys(shiftedPalette);
+        if (keys.length > 0) shiftedPalette[keys[0]] = v.tint;
+      }
+      GACHA_ICONS_100.push({
+        id: vIdx === 0 ? base.id : `${base.id}_v${vIdx}`,
+        rarity: base.rarity,
+        name: `${v.prefix}${base.name}`,
+        palette: shiftedPalette,
+        grid: base.grid
+      });
+    });
+  });
+
+  const CHAR_TROPHY_ICONS = [];
+  const CHAR_NEON_COLORS = {
+    blaze: "#fb923c", viper: "#f472b6", titan: "#c084fc", saital: "#34d399",
+    eric: "#fb7185", frost: "#38bdf8", pom: "#e879f9", centaur: "#22d3ee",
+    rearn: "#a855f7", forever: "#facc15"
+  };
+
+  (function buildCharIcons() {
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER))
+      ? BRAWLER_ROSTER
+      : [
+          { id: "blaze", name: "ブレイズ" }, { id: "viper", name: "ヴァイパー" },
+          { id: "titan", name: "タイタン" }, { id: "saital", name: "サイタル" },
+          { id: "eric", name: "エリック" }, { id: "frost", name: "フロスト" },
+          { id: "pom", name: "ポム" }, { id: "centaur", name: "ケンタウロス" },
+          { id: "rearn", name: "リアーン" }, { id: "forever", name: "フォーエバー" }
+        ];
+
+    roster.forEach((b) => {
+      const idLow = String(b.id).toLowerCase();
+      CHAR_TROPHY_ICONS.push({
+        id: `char_100_${idLow}`,
+        rarity: "rare",
+        name: `${b.name}（100🏆）`,
+        charId: idLow,
+        reqTrophy: 100,
+        isNeonOutline: false
+      });
+      CHAR_TROPHY_ICONS.push({
+        id: `char_300_${idLow}`,
+        rarity: "nemesis",
+        name: `${b.name}・極光（300🏆）`,
+        charId: idLow,
+        reqTrophy: 300,
+        isNeonOutline: true,
+        neonColor: CHAR_NEON_COLORS[idLow] || "#38bdf8"
+      });
+    });
+  })();
+
+  const PIXEL_ICONS = [...GACHA_ICONS_100, ...CHAR_TROPHY_ICONS];
 
   // ==========================================================================
   // Web Audio API サウンド合成エンジン
