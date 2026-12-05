@@ -11667,8 +11667,8 @@ function applyRemoteCoopPacket(data) {
     return { rarityIdx: safeIdx, rarity: finalRarity, icon: picked, isNew };
   }
 
-  // ==========================================================================
-  // 1個開封モーダル（フェーズ1：無限昇格抽選 → フェーズ2：4回分裂抽選 最大16個）
+// ==========================================================================
+  // 1個開封モーダル（フェーズ1：30%でフェーズ2移行 → フェーズ2：2回分裂抽選）
   // ==========================================================================
   function openSingleDarkAwardModal() {
     if (state.pendingAwards <= 0) return;
@@ -11702,7 +11702,7 @@ function applyRemoteCoopPacket(data) {
     let rarityIdx = 0;    // 0:コモン ～ 7:ネメシス
     let rarityTaps = 0;
     let splitCount = 1;   // 1, 2, 4, 8, 16 (最大16)
-    let splitTapsLeft = 4;
+    let splitTapsLeft = 2; // ★2回だけ
     let statusBanner = "タップでレアリティ昇格チャレンジ！";
 
     openModal.style.display = "flex";
@@ -11711,7 +11711,6 @@ function applyRemoteCoopPacket(data) {
       const curRarity = RARITIES[rarityIdx];
       openModal.style.cursor = "pointer";
 
-      // 個数に応じた星1個あたりのサイズと列数調整
       let starSize = 230;
       let gridCols = 1;
       if (splitCount === 2) { starSize = 155; gridCols = 2; }
@@ -11727,7 +11726,7 @@ function applyRemoteCoopPacket(data) {
 
       openModal.innerHTML = `
         <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 48%, ${curRarity.bgB} 0%, ${curRarity.bgA} 55%, #020617 100%); pointer-events:none;"></div>
-        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from ${(rarityTaps + (4 - splitTapsLeft)) * 12}deg at 50% 48%, rgba(255,255,255,0.05) 0deg 10deg, transparent 10deg 20deg); pointer-events:none;"></div>
+        <div style="position:absolute; inset:0; background:repeating-conic-gradient(from ${(rarityTaps + (2 - splitTapsLeft)) * 12}deg at 50% 48%, rgba(255,255,255,0.05) 0deg 10deg, transparent 10deg 20deg); pointer-events:none;"></div>
 
         <div style="position:relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:32px 16px; box-sizing:border-box; text-align:center; color:#ffffff; pointer-events:none;">
           <div>
@@ -11757,9 +11756,9 @@ function applyRemoteCoopPacket(data) {
                 PHASE 1：昇格抽選中（連続 ${rarityTaps} 回目）
               </div>
             ` : `
-              <div style="display:flex; justify-content:center; gap:10px; margin-bottom:8px;">
-                ${[1, 2, 3, 4].map((n) => {
-                  const used = 4 - splitTapsLeft;
+              <div style="display:flex; justify-content:center; gap:12px; margin-bottom:8px;">
+                ${[1, 2].map((n) => {
+                  const used = 2 - splitTapsLeft;
                   return `<span style="flex:1; height:10px; border-radius:999px; background:${n <= used ? "#fde047" : "rgba(255,255,255,0.22)"}; box-shadow:${n <= used ? "0 0 12px rgba(250,204,21,0.8)" : "none"};"></span>`;
                 }).join("")}
               </div>
@@ -11781,7 +11780,6 @@ function applyRemoteCoopPacket(data) {
       openModal.style.cursor = "default";
       openModal.onclick = null;
 
-      // 消費＆到達レアリティ×分裂個数分のアイコンを獲得
       state.pendingAwards = Math.max(0, state.pendingAwards - 1);
       const rewardList = [];
       for (let i = 0; i < splitCount; i++) {
@@ -11795,7 +11793,6 @@ function applyRemoteCoopPacket(data) {
       playDarkAwardSound("open", rarityIdx);
       triggerScreenShakeAndFlash(rarityIdx + 4, r.glow);
 
-      // 1個の場合と複数分裂した場合で最適レイアウト表示
       if (rewardList.length === 1) {
         const single = rewardList[0];
         openModal.innerHTML = `
@@ -11895,9 +11892,21 @@ function applyRemoteCoopPacket(data) {
 
       if (phase === "rarity") {
         rarityTaps++;
-        // 50%:+1, 25%:+2, 12.5%:+3, 6.25%:+4, 3.125%:+5, 1.5625%:+6, 0.78125%:+7, 残り:ハズレ(フェーズ2移行)
+
+        // ★ 30%でフェーズ2へ移行
+        if (Math.random() < 0.30) {
+          phase = "split";
+          splitTapsLeft = 2;
+          playDarkAwardSound("tap", rarityIdx + 1);
+          triggerScreenShakeAndFlash(3, "rgba(250,204,21,0.4)");
+          statusBanner = `💥 分裂フェーズ突入（残り2回）`;
+          renderStage();
+          return;
+        }
+
+        // 残り70%の枠内で、+1, +2, +3... と2倍ずつ確率が下がる昇格抽選
         const rnd = Math.random();
-        let jump = 0;
+        let jump = 1;
         let threshold = 0;
         for (let step = 1; step <= 7; step++) {
           threshold += Math.pow(0.5, step);
@@ -11907,16 +11916,16 @@ function applyRemoteCoopPacket(data) {
           }
         }
 
-        if (jump > 0 && rarityIdx < RARITIES.length - 1) {
+        if (rarityIdx < RARITIES.length - 1) {
           rarityIdx = Math.min(RARITIES.length - 1, rarityIdx + jump);
           const newR = RARITIES[rarityIdx];
           playDarkAwardSound("upgrade", rarityIdx);
           triggerScreenShakeAndFlash(rarityIdx + 2, newR.glow);
 
           if (rarityIdx >= RARITIES.length - 1) {
-            // 最高レアリティ到達時は自動でフェーズ2（分裂フェーズ）へ
             phase = "split";
-            statusBanner = `🔥 最高レア到達！分裂フェーズ突入（残り4回）`;
+            splitTapsLeft = 2;
+            statusBanner = `🔥 最高レア到達！分裂フェーズ突入（残り2回）`;
           } else {
             statusBanner = jump >= 2
               ? `⚡ 大昇格 +${jump}！！ ${newR.name}！`
@@ -11924,12 +11933,9 @@ function applyRemoteCoopPacket(data) {
           }
           renderStage();
         } else {
-          // 何もない確率を引いたら即座に4回の分裂フェーズへ突入
           phase = "split";
-          splitTapsLeft = 4;
-          playDarkAwardSound("tap", rarityIdx + 1);
-          triggerScreenShakeAndFlash(3, "rgba(250,204,21,0.4)");
-          statusBanner = `💥 昇格終了！分裂フェーズ突入（残り4回）`;
+          splitTapsLeft = 2;
+          statusBanner = `🔥 最高レア到達！分裂フェーズ突入（残り2回）`;
           renderStage();
         }
         return;
@@ -11937,13 +11943,13 @@ function applyRemoteCoopPacket(data) {
 
       if (phase === "split") {
         splitTapsLeft--;
-        // 50%:2倍(2つに分裂), 25%:4倍(4つに分裂), 12.5%:8倍(8つに分裂), 12.5%:分裂なし(1倍)
-        // ※16が最大で、1回では16にならない（初回はsplitCount=1なので最大1×8=8、次で最大16）
+        // ★ 分裂確率をすべて半分に設定（25%:2倍, 12.5%:4倍, 6.25%:8倍, 残り56.25%:分裂なし）
+        // ※16が最大で、1回では16にならない（初回1×8=8、2回目で最大16）
         const r = Math.random();
         let mult = 1;
-        if (r < 0.50) mult = 2;
-        else if (r < 0.75) mult = 4;
-        else if (r < 0.875) mult = 8;
+        if (r < 0.25) mult = 2;
+        else if (r < 0.375) mult = 4;
+        else if (r < 0.4375) mult = 8;
         else mult = 1;
 
         const prevCount = splitCount;
@@ -11963,7 +11969,6 @@ function applyRemoteCoopPacket(data) {
         }
 
         if (splitTapsLeft <= 0 || splitCount >= 16) {
-          // 最後の分裂状態を一瞬見せてから開封結果へ
           renderStage();
           openModal.onclick = null;
           setTimeout(() => {
@@ -11977,7 +11982,6 @@ function applyRemoteCoopPacket(data) {
 
     renderStage();
   }
-
   // ==========================================================================
   // 複数まとめて開封モーダル（10個／全て開封）
   // ==========================================================================
