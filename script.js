@@ -13096,7 +13096,7 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
 
           <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; margin:6px 0;">
             <div style="position:absolute; width:190px; height:190px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
-            <div class="bs-spinning-hero">
+<div class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
               ${getBrawlerMainSvgHtml(showcaseBrawler)}
             </div>
             <div style="width:135px; height:24px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
