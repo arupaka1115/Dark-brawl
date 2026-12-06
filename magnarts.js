@@ -536,3 +536,37 @@
   setInterval(installMagnarts, 250);
   installMagnarts();
 })();
+// 本体側が生成した「マグ...」カード内のブレイズSVGをマグナーツのドット絵に差し替える
+  function patchMagnartsCardIcon() {
+    var allBtns = document.querySelectorAll("button, div");
+    for (var i = 0; i < allBtns.length; i++) {
+      var el = allBtns[i];
+      if (
+        el.offsetParent !== null &&
+        el.offsetWidth > 80 &&
+        el.offsetWidth < 450 &&
+        el.offsetHeight > 70 &&
+        el.offsetHeight < 360 &&
+        el.textContent.indexOf("マグ...") !== -1 &&
+        el.textContent.indexOf("ヘビー") !== -1 &&
+        el.textContent.indexOf("ブレ...") === -1
+      ) {
+        var svgs = el.querySelectorAll("svg");
+        for (var s = 0; s < svgs.length; s++) {
+          var rect = svgs[s].getBoundingClientRect();
+          // トロフィーアイコン(小さいSVG)以外の大きいキャラ顔SVGを置換
+          if (rect.width >= 30 && svgs[s].innerHTML.indexOf("#38bdf8") === -1) {
+            var cls = svgs[s].getAttribute("class") || "";
+            var sty = svgs[s].getAttribute("style") || "width:100%; height:100%; display:block;";
+            var tmp = document.createElement("div");
+            tmp.innerHTML = buildMagnartsUnifiedSvg(cls, sty);
+            if (tmp.firstElementChild && svgs[s].parentNode) {
+              svgs[s].parentNode.replaceChild(tmp.firstElementChild, svgs[s]);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  setInterval(patchMagnartsCardIcon, 150);
