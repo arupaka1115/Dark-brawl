@@ -536,32 +536,44 @@
   setInterval(installMagnarts, 250);
   installMagnarts();
 })();
-// 本体側が生成した「マグ...」カード内のブレイズSVGをマグナーツのドット絵に差し替える
-  function patchMagnartsCardIcon() {
-    var allBtns = document.querySelectorAll("button, div");
-    for (var i = 0; i < allBtns.length; i++) {
-      var el = allBtns[i];
-      if (
-        el.offsetParent !== null &&
-        el.offsetWidth > 80 &&
-        el.offsetWidth < 450 &&
-        el.offsetHeight > 70 &&
-        el.offsetHeight < 360 &&
-        el.textContent.indexOf("マグ...") !== -1 &&
-        el.textContent.indexOf("ヘビー") !== -1 &&
-        el.textContent.indexOf("ブレ...") === -1
-      ) {
-        var svgs = el.querySelectorAll("svg");
-        for (var s = 0; s < svgs.length; s++) {
-          var rect = svgs[s].getBoundingClientRect();
-          // トロフィーアイコン(小さいSVG)以外の大きいキャラ顔SVGを置換
-          if (rect.width >= 30 && svgs[s].innerHTML.indexOf("#38bdf8") === -1) {
-            var cls = svgs[s].getAttribute("class") || "";
-            var sty = svgs[s].getAttribute("style") || "width:100%; height:100%; display:block;";
+// 「マグ... / マグナーツ」の文字から親のカード本体を確実に特定し、背景色とSVGアイコンをマグナーツ専用に変更
+  function patchMagnartsCardIconAndColor() {
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    var node;
+    while ((node = walker.nextNode())) {
+      var txt = (node.nodeValue || "").trim();
+      if (txt === "マグ..." || txt === "マグナーツ") {
+        // テキストから親を最大5段階たどり、キャラ顔SVGを持つ最小のカード要素を取得
+        var cardEl = node.parentElement;
+        var targetSvg = null;
+        for (var depth = 0; depth < 5 && cardEl; depth++) {
+          var svgs = cardEl.querySelectorAll("svg");
+          for (var s = 0; s < svgs.length; s++) {
+            var r = svgs[s].getBoundingClientRect();
+            if (r.width >= 30 || svgs[s].getAttribute("viewBox") === "0 0 16 16") {
+              targetSvg = svgs[s];
+              break;
+            }
+          }
+          if (targetSvg) break;
+          cardEl = cardEl.parentElement;
+        }
+
+        if (cardEl && targetSvg) {
+          // 1. カードの背景色・枠線をマグナーツ専用（電磁パープル×レッド・ブルー）に変更
+          cardEl.style.background = "linear-gradient(135deg, #3b0764 0%, #1e1b4b 55%, #0f172a 100%)";
+          if (!cardEl.style.borderColor || cardEl.style.borderColor.indexOf("250") === -1) {
+            cardEl.style.borderColor = "#a855f7";
+          }
+
+          // 2. ブレイズのドット絵SVGをマグナーツのドット絵SVGに置換
+          if (targetSvg.getAttribute("data-magnarts-svg") !== "1") {
+            var cls = targetSvg.getAttribute("class") || "";
+            var sty = targetSvg.getAttribute("style") || "width:100%; height:100%; display:block;";
             var tmp = document.createElement("div");
             tmp.innerHTML = buildMagnartsUnifiedSvg(cls, sty);
-            if (tmp.firstElementChild && svgs[s].parentNode) {
-              svgs[s].parentNode.replaceChild(tmp.firstElementChild, svgs[s]);
+            if (tmp.firstElementChild && targetSvg.parentNode) {
+              targetSvg.parentNode.replaceChild(tmp.firstElementChild, targetSvg);
             }
           }
         }
@@ -569,4 +581,4 @@
     }
   }
 
-  setInterval(patchMagnartsCardIcon, 150);
+  setInterval(patchMagnartsCardIconAndColor, 150);
