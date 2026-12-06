@@ -735,6 +735,52 @@ document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
                         <circle cx="22.5" cy="13.5" r="1.4" fill="#38bdf8"/>
                     </svg>
                 `
+            },
+            {
+                id: "magnarts",
+                name: "マグナーツ",
+                enName: "MAGNARTS",
+                category: "heavy",
+                playable: true,
+                themeColor: "magnarts",
+                tagline: "N極とS極の巨大電磁コイルを背負う超磁力重装機兵",
+                attackName: "マグネティック・テザー",
+                attackDesc: "リロードは1つだけ(1.8秒)の細長い電磁ビーム(450ダメージ)を発射。命中した敵を自分の方へ強力に引き寄せる。",
+                ultName: "グラビティ・マグネット",
+                ultDesc: "周囲半径20.0m以内の敵全員に強力な磁力パルスを放ち、自分の目の前へ一気に引き寄せる超広域キャッチ技！",
+                stats: {
+                    hp: 11200,
+                    speed: "極遅 (110)",
+                    reload: "1.8秒 (ごく遅)",
+                    bulletSpeed: "820 (高速ビーム)",
+                    range: "520 (長距離)",
+                    ultCharge: "1発 25% (4発命中でMAX)",
+                    power: "450 × 1発 (引き寄せ効果)",
+                    ultPower: "20m以内の敵全員を引き寄せ"
+                },
+                svgMini: `
+                    <svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="w-8 h-8" style="image-rendering:pixelated;">
+                        <rect x="1" y="7" width="2" height="6" fill="#ef4444"/>
+                        <rect x="1" y="9" width="2" height="1" fill="#f59e0b"/>
+                        <rect x="1" y="11" width="2" height="1" fill="#f59e0b"/>
+                        <rect x="5" y="0" width="9" height="2" fill="#94a3b8"/>
+                        <rect x="4" y="1" width="2" height="5" fill="#94a3b8"/>
+                        <rect x="13" y="1" width="2" height="5" fill="#94a3b8"/>
+                        <rect x="4" y="4" width="2" height="2" fill="#ef4444"/>
+                        <rect x="13" y="4" width="2" height="2" fill="#3b82f6"/>
+                        <rect x="3" y="6" width="12" height="8" fill="#1e293b"/>
+                        <rect x="5" y="7" width="10" height="6" fill="#090d16"/>
+                        <rect x="6" y="8" width="3" height="3" fill="#ef4444"/>
+                        <rect x="6" y="9" width="3" height="1" fill="#ffffff"/>
+                        <rect x="11" y="8" width="3" height="3" fill="#38bdf8"/>
+                        <rect x="11" y="9" width="3" height="1" fill="#ffffff"/>
+                        <rect x="12" y="8" width="1" height="3" fill="#ffffff"/>
+                        <rect x="7" y="12" width="7" height="1" fill="#facc15"/>
+                        <rect x="2" y="14" width="13" height="2" fill="#334155"/>
+                        <rect x="2" y="14" width="3" height="2" fill="#ef4444"/>
+                        <rect x="12" y="14" width="3" height="2" fill="#3b82f6"/>
+                    </svg>
+                `
             }
         ];
 
