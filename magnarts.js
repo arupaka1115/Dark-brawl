@@ -561,4 +561,192 @@
 
   setInterval(installMagnarts, 250);
   installMagnarts();
+  // --------------------------------------------------------------------------
+  // 【追加分】試合中のステータス同期・通常攻撃「マグネティック・テザー」・ウルト「グラビティ・マグネット」
+  // --------------------------------------------------------------------------
+  function syncMagnartsCombatStats(ent) {
+    if (!ent) return false;
+    var r = String(ent.role || ent.id || ent.brawlerId || "").toLowerCase();
+    if (r !== "magnarts") return false;
+
+    if (!ent.__magnartsInitialized) {
+      ent.__magnartsInitialized = true;
+      ent.role = "magnarts";
+      ent.maxHp = 11200;
+      if (!ent.hp || ent.hp < 10000) ent.hp = 11200;
+      ent.maxAmmo = 1;
+      if (typeof ent.ammo !== "number" || ent.ammo > 1) ent.ammo = 1;
+      ent.reloadTime = 1.8;
+      ent.reloadDuration = 1.8;
+      ent.speed = 110;
+      ent.moveSpeed = 110;
+    }
+    if (ent.maxAmmo > 1) ent.maxAmmo = 1;
+    if (ent.ammo > 1) ent.ammo = 1;
+    return true;
+  }
+
+  function fireMagnartsPrimary(ent, aimAngle) {
+    if (!ent || ent.dead || ent.hp <= 0) return;
+    syncMagnartsCombatStats(ent);
+
+    if (typeof ent.ammo === "number" && ent.ammo < 1) return;
+    if (typeof ent.ammo === "number") ent.ammo = Math.max(0, ent.ammo - 1);
+
+    var angle = typeof aimAngle === "number" ? aimAngle : (ent.facingAngle || 0);
+    ent.facingAngle = angle;
+
+    var startX = ent.x + Math.cos(angle) * 22;
+    var startY = ent.y + Math.sin(angle) * 22;
+    var speed = 820;
+    var range = 520;
+
+    var bulletArr = window.bullets || window.projectiles;
+    if (Array.isArray(bulletArr)) {
+      bulletArr.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        angle: angle,
+        speed: speed,
+        damage: 450,
+        radius: 9,
+        maxDist: range,
+        traveled: 0,
+        life: range / speed,
+        owner: ent,
+        ownerId: ent.id,
+        team: ent.team,
+        isEnemy: Boolean(ent.isEnemy),
+        color: "#38bdf8",
+        type: "magnarts_tether",
+        ultGain: 25
+      });
+    }
+
+    var allUnits = [];
+    if (window.player) allUnits.push(window.player);
+    if (Array.isArray(window.entities)) allUnits = allUnits.concat(window.entities);
+    if (Array.isArray(window.enemies)) allUnits = allUnits.concat(window.enemies);
+    if (Array.isArray(window.allies)) allUnits = allUnits.concat(window.allies);
+    if (Array.isArray(window.bots)) allUnits = allUnits.concat(window.bots);
+
+    var seen = new Set();
+    var cosA = Math.cos(angle);
+    var sinA = Math.sin(angle);
+    var hitTarget = null;
+    var bestProj = range;
+
+    allUnits.forEach(function (u) {
+      if (!u || u === ent || seen.has(u) || u.dead || u.hp <= 0) return;
+      seen.add(u);
+      if (u.team !== undefined && ent.team !== undefined && u.team === ent.team) return;
+
+      var dx = u.x - ent.x;
+      var dy = u.y - ent.y;
+      var proj = dx * cosA + dy * sinA;
+      if (proj < 10 || proj > bestProj) return;
+      var perp = Math.abs(-dx * sinA + dy * cosA);
+      if (perp <= (u.radius || 20) + 14) {
+        bestProj = proj;
+        hitTarget = u;
+      }
+    });
+
+    if (hitTarget) {
+      if (typeof window.applyDamage === "function") {
+        window.applyDamage(hitTarget, 450, ent);
+      } else {
+        hitTarget.hp = Math.max(0, (hitTarget.hp || 0) - 450);
+        hitTarget.hitFlash = 0.15;
+      }
+      var pullDist = Math.max(44, bestProj * 0.35);
+      hitTarget.x = ent.x + cosA * pullDist;
+      hitTarget.y = ent.y + sinA * pullDist;
+      if (typeof ent.ultCharge === "number") {
+        ent.ultCharge = Math.min(100, ent.ultCharge + 25);
+      }
+    }
+  }
+
+  function fireMagnartsUlt(ent) {
+    if (!ent || ent.dead || ent.hp <= 0) return;
+    if (typeof ent.ultCharge === "number" && ent.ultCharge < 100) return;
+    ent.ultCharge = 0;
+
+    var radius = 560;
+    var allUnits = [];
+    if (window.player) allUnits.push(window.player);
+    if (Array.isArray(window.entities)) allUnits = allUnits.concat(window.entities);
+    if (Array.isArray(window.enemies)) allUnits = allUnits.concat(window.enemies);
+    if (Array.isArray(window.allies)) allUnits = allUnits.concat(window.allies);
+    if (Array.isArray(window.bots)) allUnits = allUnits.concat(window.bots);
+
+    var seen = new Set();
+    allUnits.forEach(function (u) {
+      if (!u || u === ent || seen.has(u) || u.dead || u.hp <= 0) return;
+      seen.add(u);
+      if (u.team !== undefined && ent.team !== undefined && u.team === ent.team) return;
+
+      var dx = u.x - ent.x;
+      var dy = u.y - ent.y;
+      var dist = Math.hypot(dx, dy);
+      if (dist > 0 && dist <= radius) {
+        var ang = Math.atan2(dy, dx);
+        u.x = ent.x + Math.cos(ang) * 48;
+        u.y = ent.y + Math.sin(ang) * 48;
+        u.hitFlash = 0.15;
+      }
+    });
+  }
+
+  function hookCombatFunctions() {
+    var attackFns = ["firePrimaryAttack", "shootBullet", "performAttack", "playerAttack", "triggerPrimaryAttack"];
+    attackFns.forEach(function (fnName) {
+      if (typeof window[fnName] === "function" && !window[fnName].__magnartsWrapped) {
+        var orig = window[fnName];
+        var wrapped = function (ent, angle) {
+          var actor = (ent && typeof ent === "object") ? ent : window.player;
+          var ang = (typeof ent === "number") ? ent : angle;
+          if (actor && String(actor.role || actor.id || "").toLowerCase() === "magnarts") {
+            return fireMagnartsPrimary(actor, ang);
+          }
+          return orig.apply(this, arguments);
+        };
+        wrapped.__magnartsWrapped = true;
+        window[fnName] = wrapped;
+      }
+    });
+
+    var ultFns = ["triggerUlt", "useUlt", "activateUlt", "fireUlt", "playerUlt"];
+    ultFns.forEach(function (fnName) {
+      if (typeof window[fnName] === "function" && !window[fnName].__magnartsWrapped) {
+        var origUlt = window[fnName];
+        var wrappedUlt = function (ent) {
+          var actor = (ent && typeof ent === "object") ? ent : window.player;
+          if (actor && String(actor.role || actor.id || "").toLowerCase() === "magnarts") {
+            return fireMagnartsUlt(actor);
+          }
+          return origUlt.apply(this, arguments);
+        };
+        wrappedUlt.__magnartsWrapped = true;
+        window[fnName] = wrappedUlt;
+      }
+    });
+
+    if (window.player) syncMagnartsCombatStats(window.player);
+    if (Array.isArray(window.entities)) window.entities.forEach(syncMagnartsCombatStats);
+    if (Array.isArray(window.allies)) window.allies.forEach(syncMagnartsCombatStats);
+    if (Array.isArray(window.enemies)) window.enemies.forEach(syncMagnartsCombatStats);
+  }
+
+  window.addEventListener("keydown", function (e) {
+    if (e.code === "Space" && window.player && String(window.player.role || window.player.id || "").toLowerCase() === "magnarts") {
+      fireMagnartsPrimary(window.player, window.player.facingAngle);
+    }
+  });
+
+  setInterval(hookCombatFunctions, 200);
+  hookCombatFunctions();
 })();
