@@ -7,7 +7,7 @@
   // キャラ選択カード・詳細画面・プロフィール・ホーム画面すべてで完全一致させる共通ドット絵SVG
   function buildMagnartsUnifiedSvg(extraClass, extraStyle) {
     return [
-      '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="' + (extraClass || "") + '" style="' + (extraStyle || "width:100%; height:100%; display:block;") + '">',
+      '<svg data-magnarts-svg="1" viewBox="0 0 16 16" shape-rendering="crispEdges" class="' + (extraClass || "") + '" style="' + (extraStyle || "width:100%; height:100%; display:block;") + '">',
       '  <rect x="1" y="7" width="2" height="6" fill="#ef4444"/>',
       '  <rect x="1" y="9" width="2" height="1" fill="#f59e0b"/>',
       '  <rect x="1" y="11" width="2" height="1" fill="#f59e0b"/>',
@@ -255,7 +255,6 @@
       '</div>',
 
       '<div style="flex:1; max-width:1180px; width:100%; margin:0 auto; padding:20px 18px; display:grid; grid-template-columns:1.05fr 0.9fr 1.25fr; gap:18px; align-items:center;">',
-
       '  <div style="background:rgba(15,20,36,0.92); border:1px solid rgba(148,163,184,0.22); border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:14px;">',
       '    <div style="display:flex; align-items:center; gap:14px;">',
       '      <div style="width:68px; height:68px; border-radius:14px; background:#1e293b; border:2px solid #475569; overflow:hidden; flex-shrink:0;">',
@@ -390,7 +389,7 @@
 
     document.getElementById("magNativeBackBtn").onclick = function () {
       screen.remove();
-      fixExistingMagnartsCardAndIcons();
+      replaceAllBlazeIconsWithMagnarts();
     };
 
     document.getElementById("magNativeRewardBtn").onclick = function () {
@@ -400,7 +399,7 @@
     document.getElementById("magNativeSelectBtn").onclick = function () {
       window.selectedBrawlerId = "magnarts";
       localStorage.setItem("selectedBrawlerId", "magnarts");
-      fixExistingMagnartsCardAndIcons();
+      replaceAllBlazeIconsWithMagnarts();
 
       var nameDisp = document.getElementById("homeHeroNameDisplay") || document.getElementById("selectedBrawlerName");
       var subTag = document.getElementById("homeHeroSubTag") || document.getElementById("selectedBrawlerTagline");
@@ -423,69 +422,72 @@
     };
   }
 
-  // 本体が生成した「マグ...（ヘビー）」カードやプロフィール画面のブレイズSVGをマグナーツSVGへ自動差し替え
-  function fixExistingMagnartsCardAndIcons() {
-    // 1. キャラ選択画面にすでに並んでいる「マグ... / マグナーツ」のカードを探して中のSVGをマグナーツのドット絵に置換
-    var candidates = document.querySelectorAll("div, button");
-    for (var i = 0; i < candidates.length; i++) {
-      var el = candidates[i];
-      if (
-        el.offsetParent !== null &&
-        el.offsetWidth > 120 &&
-        el.offsetWidth < 380 &&
-        el.offsetHeight > 100 &&
-        el.offsetHeight < 280 &&
-        (el.textContent.indexOf("マグ...") !== -1 || el.textContent.indexOf("マグナーツ") !== -1) &&
-        el.textContent.indexOf("ヘビー") !== -1
-      ) {
-        // カード内のすべてのSVGのうち、マグナーツ専用SVG（#38bdf8の右目を持つもの）以外は差し替え
-        var svgs = el.querySelectorAll("svg");
-        for (var s = 0; s < svgs.length; s++) {
-          var svg = svgs[s];
-          var rect = svg.getBoundingClientRect();
-          if (rect.width >= 30 && svg.innerHTML.indexOf("#38bdf8") === -1) {
-            var cls = svg.getAttribute("class") || "";
-            var sty = svg.getAttribute("style") || "";
-            svg.outerHTML = buildMagnartsUnifiedSvg(cls, sty);
-          }
-        }
-
-        // カードクリック時に本物のマグナーツ詳細画面を開くようにバインド
-        if (!el.__magnartsClickBound) {
-          el.__magnartsClickBound = true;
-          el.addEventListener("click", function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-            openMagnartsNativeDetailScreen();
-          }, true);
-        }
-      }
-    }
-
-    // 2. マグナーツ選択中なら、ホームアイコン・プロフィールモーダル内のブレイズアイコンもマグナーツに置換
+  // 画面上のすべてのSVGを直接スキャンして、マグナーツのカード・プロフィール・ホームアイコンのブレイズSVGを置換
+  function replaceAllBlazeIconsWithMagnarts() {
+    var allSvgs = document.querySelectorAll("svg");
     var currentSel = window.selectedBrawlerId || localStorage.getItem("selectedBrawlerId");
-    if (currentSel === "magnarts") {
-      var directIds = ["#homeSelectedMiniIcon", "#profileBrawlerIcon", "#profileAvatar", "#profileSelectedBrawlerIcon"];
-      for (var d = 0; d < directIds.length; d++) {
-        var box = document.querySelector(directIds[d]);
-        if (box && box.innerHTML.indexOf("#38bdf8") === -1) {
-          box.innerHTML = buildMagnartsUnifiedSvg("w-full h-full", "width:100%; height:100%; display:block;");
+
+    for (var i = 0; i < allSvgs.length; i++) {
+      var svg = allSvgs[i];
+      if (svg.getAttribute("data-magnarts-svg") === "1") continue;
+
+      // SVGの親を最大4段階まで遡ってカード/枠のテキストを確認
+      var container = svg.parentElement;
+      var matchedMagnartsCard = false;
+      var matchedProfileOrHome = false;
+
+      for (var depth = 0; depth < 4 && container; depth++) {
+        var txt = container.textContent || "";
+        var idAndCls = (container.id || "") + " " + (typeof container.className === "string" ? container.className : "");
+
+        // 1) 「マグ...」または「マグナーツ」と書かれたカード内のSVG（他のキャラ名を複数含む全体グリッドは除外）
+        if (
+          (txt.indexOf("マグ...") !== -1 || txt.indexOf("マグナーツ") !== -1 || txt.indexOf("MAGNARTS") !== -1) &&
+          txt.indexOf("ブレ...") === -1 &&
+          txt.indexOf("タイ...") === -1
+        ) {
+          matchedMagnartsCard = true;
+          break;
         }
+
+        // 2) マグナーツ選択中のホーム左上アイコン・プロフィール画面のアイコン
+        if (
+          currentSel === "magnarts" &&
+          (idAndCls.toLowerCase().indexOf("profile") !== -1 ||
+           idAndCls.indexOf("homeSelectedMiniIcon") !== -1 ||
+           txt.indexOf("総トロフィー") !== -1 ||
+           txt.indexOf("プレイヤープロフィール") !== -1 ||
+           txt.indexOf("キャラ選択") !== -1) &&
+          txt.indexOf("ブレ...") === -1
+        ) {
+          matchedProfileOrHome = true;
+          break;
+        }
+
+        container = container.parentElement;
       }
 
-      // プロフィール画面が開いている場合、その中のアイコンSVGを置換
-      var profilePanels = document.querySelectorAll("[id*='profile' i], [id*='Profile'], [class*='profile' i]");
-      for (var p = 0; p < profilePanels.length; p++) {
-        var panel = profilePanels[p];
-        if (panel.offsetParent === null) continue;
-        var pSvgs = panel.querySelectorAll("svg");
-        for (var ps = 0; ps < pSvgs.length; ps++) {
-          var pSvg = pSvgs[ps];
-          var pBox = pSvg.getBoundingClientRect();
-          if (pBox.width >= 28 && pBox.width <= 110 && pSvg.innerHTML.indexOf("#38bdf8") === -1) {
-            var pCls = pSvg.getAttribute("class") || "";
-            var pSty = pSvg.getAttribute("style") || "";
-            pSvg.outerHTML = buildMagnartsUnifiedSvg(pCls, pSty);
+      if (matchedMagnartsCard || matchedProfileOrHome) {
+        var rect = svg.getBoundingClientRect();
+        // 小さなUI矢印やトロフィーアイコン(20px以下)は除外し、キャラ顔アイコン(24px以上)のみ置換
+        if (rect.width >= 22 || rect.height >= 22 || svg.getAttribute("viewBox") === "0 0 16 16") {
+          var cls = svg.getAttribute("class") || "";
+          var sty = svg.getAttribute("style") || "";
+          var wrapper = document.createElement("div");
+          wrapper.innerHTML = buildMagnartsUnifiedSvg(cls, sty);
+          var newSvg = wrapper.firstElementChild;
+          if (newSvg && svg.parentNode) {
+            svg.parentNode.replaceChild(newSvg, svg);
+          }
+
+          // キャラ選択カードならクリック時に詳細画面を開く
+          if (matchedMagnartsCard && container && !container.__magnartsClickBound) {
+            container.__magnartsClickBound = true;
+            container.addEventListener("click", function (e) {
+              e.preventDefault();
+              e.stopPropagation();
+              openMagnartsNativeDetailScreen();
+            }, true);
           }
         }
       }
@@ -582,23 +584,6 @@
       }
     }
 
-    // キャラアイコンSVG生成関数がグローバルにある場合はマグナーツを直接返すようにフック
-    var iconFns = ["getBrawlerPortraitSvg", "getBrawlerIconSvg", "getBrawlerSvg"];
-    for (var k = 0; k < iconFns.length; k++) {
-      var fn = iconFns[k];
-      if (typeof window[fn] === "function" && !window[fn].__magnartsIconHooked) {
-        (function (origIconFn) {
-          var wrappedIcon = function (brawlerOrId) {
-            var id = typeof brawlerOrId === "string" ? brawlerOrId : (brawlerOrId && brawlerOrId.id);
-            if (id === "magnarts") return MAGNARTS_SVG_HTML;
-            return origIconFn.apply(this, arguments);
-          };
-          wrappedIcon.__magnartsIconHooked = true;
-          window[fn] = wrappedIcon;
-        })(window[fn]);
-      }
-    }
-
     if (typeof window.drawBrawlerModelOnly === "function" && !window.drawBrawlerModelOnly.__magnartsHooked) {
       var origDraw = window.drawBrawlerModelOnly;
       var wrappedDraw = function (targetCtx, ent, x, y, scale) {
@@ -616,7 +601,7 @@
       window.drawBrawlerModelOnly = wrappedDraw;
     }
 
-    fixExistingMagnartsCardAndIcons();
+    replaceAllBlazeIconsWithMagnarts();
     syncMagnartsBattleAndShooting();
   }
 
@@ -626,6 +611,6 @@
     setTimeout(installMagnarts, 30);
   }, true);
 
-  setInterval(installMagnarts, 200);
+  setInterval(installMagnarts, 150);
   installMagnarts();
 })();
