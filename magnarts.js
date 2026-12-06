@@ -59,8 +59,15 @@
 
   window.MAGNARTS_DATA = MAGNARTS_DATA;
 
- // マグナーツ専用 2.5D Canvas 全身モデル描画関数
+// ============================================================================
+// magnarts.js - マグナーツ専用 2.5Dアニメーション描画モジュール（完全版）
+// ============================================================================
+(function () {
+  "use strict";
+
   function drawMagnartsModel(targetCtx, ent) {
+    if (!targetCtx) return;
+
     var isFlashing = Boolean(ent && (ent.isFlashing || (ent.hitFlash && ent.hitFlash > 0)));
     var phaseTime = performance.now() * 0.00062;
     var cycle = phaseTime - Math.floor(phaseTime);
@@ -89,14 +96,14 @@
       landSquash = Math.sin(tLand * Math.PI) * 3.5;
     }
 
-    var pulse = 0.75 + Math.sin(performance.now() * 0.008) * 0.25;
     var hullDark = isFlashing ? "#ffffff" : "#172033";
     var hullMid = isFlashing ? "#ffffff" : "#27354f";
     var magnetSteel = isFlashing ? "#ffffff" : "#94a3b8";
     var poleRed = isFlashing ? "#ffffff" : "#ef4444";
     var poleBlue = isFlashing ? "#ffffff" : "#3b82f6";
 
-    if (hoverLift > 0.8 && !isFlash) {
+    // 足元の反発磁力リング（浮遊中に発生）
+    if (hoverLift > 0.8 && !isFlashing) {
       var ratio = hoverLift / 22;
       targetCtx.save();
       targetCtx.strokeStyle = "rgba(56, 189, 248, " + (ratio * 0.85) + ")";
@@ -104,13 +111,19 @@
       targetCtx.beginPath();
       targetCtx.ellipse(0, 5, 12 + ratio * 12, (12 + ratio * 12) * 0.34, 0, 0, Math.PI * 2);
       targetCtx.stroke();
+
+      targetCtx.strokeStyle = "rgba(248, 113, 113, " + (ratio * 0.65) + ")";
+      targetCtx.lineWidth = 1.5;
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, 5, 7 + ratio * 7, (7 + ratio * 7) * 0.34, 0, 0, Math.PI * 2);
+      targetCtx.stroke();
       targetCtx.restore();
     }
 
     targetCtx.save();
     targetCtx.translate(0, -hoverLift + landSquash);
 
-    // 背面コイル
+    // 背面 N極・S極 コイルユニット
     targetCtx.fillStyle = poleRed;
     targetCtx.strokeStyle = "#0f172a";
     targetCtx.lineWidth = 1.2;
@@ -120,16 +133,29 @@
     targetCtx.fillRect(11, -24, 5, 13);
     targetCtx.strokeRect(11, -24, 5, 13);
 
+    targetCtx.strokeStyle = "#f59e0b";
+    targetCtx.lineWidth = 1.4;
+    [-21, -17.5, -14].forEach(function (cy) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(-16.5, cy);
+      targetCtx.lineTo(-10.5, cy);
+      targetCtx.moveTo(10.5, cy);
+      targetCtx.lineTo(16.5, cy);
+      targetCtx.stroke();
+    });
+
     // 両脚
+    var legSpread = (hoverLift / 22) * 2.5;
     var legH = Math.max(8.5, 13 - landSquash * 1.2);
     targetCtx.fillStyle = hullDark;
     targetCtx.strokeStyle = "#090d16";
-    targetCtx.fillRect(-11, -7 + landSquash * 0.6, 8.5, legH);
-    targetCtx.strokeRect(-11, -7 + landSquash * 0.6, 8.5, legH);
-    targetCtx.fillRect(2.5, -7 + landSquash * 0.6, 8.5, legH);
-    targetCtx.strokeRect(2.5, -7 + landSquash * 0.6, 8.5, legH);
+    targetCtx.lineWidth = 1.2;
+    targetCtx.fillRect(-11 - legSpread * 0.4, -7 + landSquash * 0.6, 8.5, legH);
+    targetCtx.strokeRect(-11 - legSpread * 0.4, -7 + landSquash * 0.6, 8.5, legH);
+    targetCtx.fillRect(2.5 + legSpread * 0.4, -7 + landSquash * 0.6, 8.5, legH);
+    targetCtx.strokeRect(2.5 + legSpread * 0.4, -7 + landSquash * 0.6, 8.5, legH);
 
-    // 胴体
+    // 胴体装甲
     targetCtx.fillStyle = hullMid;
     targetCtx.fillRect(-13.5, -24, 27, 17);
     targetCtx.strokeRect(-13.5, -24, 27, 17);
@@ -140,7 +166,7 @@
     targetCtx.fillStyle = poleBlue;
     targetCtx.fillRect(1, -17.5, 4.5, 3);
 
-    // 右手（前方へ突き出し）
+    // 右手（前方へ突き出し＋赤磁力リング）
     targetCtx.save();
     targetCtx.translate(-15.5, -19);
     targetCtx.rotate(0.35 + poseExtend * 0.55);
@@ -159,7 +185,7 @@
     }
     targetCtx.restore();
 
-    // 左手（真上へ突き上げ）
+    // 左手（真上へ突き上げ＋青白磁力スパーク）
     targetCtx.save();
     targetCtx.translate(15.5, -19);
     targetCtx.rotate(-0.35 - poseExtend * 2.65);
@@ -180,7 +206,7 @@
     }
     targetCtx.restore();
 
-    // 頭部＆U字磁石
+    // 頭部＆U字磁石ホーン
     var hy = -33 - poseExtend * 1.5;
     targetCtx.strokeStyle = magnetSteel;
     targetCtx.lineWidth = 5.5;
@@ -190,6 +216,7 @@
     targetCtx.moveTo(-9.5, hy - 5);
     targetCtx.lineTo(-9.5, hy + 1);
     targetCtx.stroke();
+
     targetCtx.fillStyle = poleRed;
     targetCtx.fillRect(-12.3, hy - 1, 5.6, 3.8);
     targetCtx.fillStyle = poleBlue;
@@ -215,6 +242,9 @@
 
     targetCtx.restore();
   }
+
+  window.drawMagnartsModel = drawMagnartsModel;
+})();
 
   // 本物の詳細画面と100%同じ見た目・構造のマグナーツ専用詳細画面を開く
   function openMagnartsNativeDetailScreen() {
