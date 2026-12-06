@@ -10176,7 +10176,8 @@ let unlockedCharIcon = false;
     pom: "邪悪な道化師",
     centaur: "迷宮の斧使い",
     rearn: "糸に踊る者",
-    forever: "誇り高き一指し"
+    forever: "誇り高き一指し",
+    magnarts: "反発"
   };
 
   const ADMIN_EXCLUSIVE_TITLE = "Code. Ship. Brawl!!";
@@ -10271,8 +10272,28 @@ let unlockedCharIcon = false;
         "....LLLLLLLL....",".W..YYYYYYYY..W.",".WWYYYYYYYYYYWW.",".WKKKKKKKKKKKKW.",
         "..YYYYYYYYYYYY..","..KKKKKKKKKKKK..","...YYYYYYYYYY...","................"
       ]
+    },
+    magnarts: {
+      palette: { K: "#090d16", S: "#94a3b8", D: "#1e293b", M: "#334155", R: "#ef4444", B: "#3b82f6", C: "#38bdf8", W: "#ffffff", Y: "#facc15", O: "#f59e0b" },
+      rows: [
+        ".....SSSSSSSSS..",
+        "....SS.......SS.",
+        "....SS.......SS.",
+        "....SS.......SS.",
+        "....RR.......BB.",
+        "....RR.......BB.",
+        "...DDDDDDDDDDDD.",
+        ".RRDKKKKKKKKKKD.",
+        ".RRDKKRRRKKCCCD.",
+        ".OODKKWWWKKWWWD.",
+        ".RRDKKRRRKKCCWD.",
+        ".OODKKKKKKKKKKD.",
+        ".RRDKKKYYYYYYKD.",
+        "...DDDDDDDDDDDD.",
+        "..RRRMMMMMMMMBBB",
+        "..RRRMMMMMMMMBBB"
+      ]
     }
-  };
 
   function buildPixelPortraitSvg(brawlerId, className = "") {
     const idLow = String(brawlerId || "blaze").toLowerCase();
@@ -10301,10 +10322,14 @@ let unlockedCharIcon = false;
     emerald: { cardBg: "linear-gradient(155deg, #064e3b 0%, #047857 55%, #10b981 100%)", accent: "#6ee7b7", glow: "rgba(110, 231, 183, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(110,231,183,0.32), transparent 65%)" },
     rose: { cardBg: "linear-gradient(155deg, #090d16 0%, #881337 55%, #e11d48 100%)", accent: "#fda4af", glow: "rgba(253, 164, 175, 0.45)", pattern: "repeating-linear-gradient(-45deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 8px, transparent 8px, transparent 16px)" },
     cyan: { cardBg: "linear-gradient(155deg, #083344 0%, #0e7490 55%, #06b6d4 100%)", accent: "#67e8f9", glow: "rgba(103, 232, 249, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(103,232,249,0.35), transparent 65%)" },
-    yellow: { cardBg: "linear-gradient(155deg, #422006 0%, #854d0e 52%, #eab308 100%)", accent: "#fef08a", glow: "rgba(254, 240, 138, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(254,240,138,0.32), transparent 65%)" }
+    yellow: { cardBg: "linear-gradient(155deg, #422006 0%, #854d0e 52%, #eab308 100%)", accent: "#fef08a", glow: "rgba(254, 240, 138, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(254,240,138,0.32), transparent 65%)" },
+    magnarts: { cardBg: "linear-gradient(155deg, #1e1b4b 0%, #3b0764 55%, #1d4ed8 100%)", accent: "#38bdf8", glow: "rgba(56, 189, 248, 0.45)", pattern: "radial-gradient(circle at 20% 50%, rgba(239,68,68,0.28), rgba(59,130,246,0.28) 45%, transparent 70%)" }
   };
 
   function getVisualTheme(brawler) {
+    if (brawler && String(brawler.id || "").toLowerCase() === "magnarts") {
+      return THEME_COLOR_STYLES.magnarts;
+    }
     const key = String(brawler && brawler.themeColor || "amber").toLowerCase();
     return THEME_COLOR_STYLES[key] || THEME_COLOR_STYLES.amber;
   }
