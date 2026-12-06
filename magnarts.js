@@ -40,8 +40,8 @@
     role: "heavy",
     tagline: "N極とS極の巨大電磁コイルを背負う超磁力重装機兵",
     desc: "N極とS極の巨大電磁コイルを背負う重装ヘビー。リロードは1スロットで遅めだが、細長い磁力ビームで敵を引き寄せ、ウルトで20m以内の敵全員を一気に手元へ引きずり込む！",
-    hp: 13200,
-    maxHp: 13200,
+    hp: 11200,
+    maxHp: 11200,
     speed: 145,
     reloadTime: 1.9,
     maxAmmo: 1,
@@ -51,7 +51,7 @@
     ultName: "グラビティ・マグネット",
     ultBadge: "効果 : 20m全員引き寄せ",
     ultDesc: "周囲半径20.0m以内の敵全員に強力な磁力パルスを放ち、自分の目の前へ一気に引き寄せる超広域キャッチ技！",
-    phrase: "「絶対零度の磁場」",
+    phrase: "「反発」",
     svgMini: buildMagnartsUnifiedSvg("w-8 h-8 rounded-lg", "width:32px; height:32px; display:block;")
   };
 
@@ -388,7 +388,7 @@
     };
 
     document.getElementById("magNativeRewardBtn").onclick = function () {
-      alert("【マグナーツ トロフィー報酬】\n・10🏆ごと：🎟️ ダークアワード\n・500🏆到達：👑 限定フレーズ「絶対零度の磁場」");
+      alert("【マグナーツ トロフィー報酬】\n・10🏆ごと：🎟️ ダークアワード\n・500🏆到達：👑 限定フレーズ「反発」");
     };
 
     document.getElementById("magNativeSelectBtn").onclick = function () {
