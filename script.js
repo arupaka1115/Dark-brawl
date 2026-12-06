@@ -10344,10 +10344,38 @@ magnarts: {
     const raw = (brawlerId && typeof brawlerId === "object") ? (brawlerId.id || brawlerId.name) : brawlerId;
     let idLow = String(raw || "blaze").toLowerCase();
     if (idLow.includes("マグ") || idLow.includes("magnarts")) idLow = "magnarts";
-    const def = PIXEL_ART_DEFS[idLow] || PIXEL_ART_DEFS.blaze;
+
+    const fallbackMagnarts = {
+      palette: { K: "#090d16", S: "#94a3b8", D: "#1e293b", M: "#334155", R: "#ef4444", B: "#3b82f6", C: "#38bdf8", W: "#ffffff", Y: "#facc15", O: "#f59e0b" },
+      rows: [
+        ".....SSSSSSSSS..",
+        "....SS.......SS.",
+        "....SS.......SS.",
+        "....SS.......SS.",
+        "....RR.......BB.",
+        "....RR.......BB.",
+        "...DDDDDDDDDDDD.",
+        ".RRDKKKKKKKKKKD.",
+        ".RRDKKRRRKKCCCD.",
+        ".OODKKWWWKKWWWD.",
+        ".RRDKKRRRKKCCWD.",
+        ".OODKKKKKKKKKKD.",
+        ".RRDKKKYYYYYYKD.",
+        "...DDDDDDDDDDDD.",
+        "..RRRMMMMMMMMBBB",
+        "..RRRMMMMMMMMBBB"
+      ]
+    };
+
+    const defs = (typeof PIXEL_ART_DEFS === "object" && PIXEL_ART_DEFS) ? PIXEL_ART_DEFS : {};
+    let def = defs[idLow] || (idLow === "magnarts" ? fallbackMagnarts : defs.blaze);
+    if (!def || !Array.isArray(def.rows) || !def.palette) {
+      def = fallbackMagnarts;
+    }
+
     let rects = "";
     for (let y = 0; y < def.rows.length; y++) {
-      const row = def.rows[y];
+      const row = def.rows[y] || "";
       for (let x = 0; x < row.length; x++) {
         const ch = row[x];
         if (ch !== "." && def.palette[ch]) {
