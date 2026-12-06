@@ -10345,6 +10345,16 @@ magnarts: {
     let idLow = String(raw || "blaze").toLowerCase();
     if (idLow.includes("マグ") || idLow.includes("magnarts")) idLow = "magnarts";
     const def = PIXEL_ART_DEFS[idLow] || PIXEL_ART_DEFS.blaze;
+    let rects = "";
+    for (let y = 0; y < def.rows.length; y++) {
+      const row = def.rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch !== "." && def.palette[ch]) {
+          rects += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${def.palette[ch]}"/>`;
+        }
+      }
+    }
     return `
       <svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" class="${className}" style="display:block; image-rendering:pixelated;">
         ${rects}
