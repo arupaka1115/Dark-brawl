@@ -8299,7 +8299,8 @@ function applyRemoteCoopPacket(data) {
     { keys: ["pom", "pom_lil", "pomandlil", "pom&lil"], name: "ポム&リル", title: "邪悪な道化師" },
     { keys: ["centaur", "centaurus", "kentauros"], name: "ケンタウロス", title: "迷宮の斧使い" },
     { keys: ["rearn", "lean", "leahn", "raen"], name: "レアーン", title: "糸に踊る者" },
-    { keys: ["forever"], name: "フォーエバー", title: "誇り高き一指し" }
+    { keys: ["forever"], name: "フォーエバー", title: "誇り高き一指し" },
+    { keys: ["magnarts"], name: "マグナーツ", title: "反発" }
   ];
 
   function isAdminTestUser(name) {
