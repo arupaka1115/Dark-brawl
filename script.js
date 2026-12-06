@@ -3332,7 +3332,7 @@
 
             targetCtx.translate(0, bobY);
 
-　　　　if (role === "magnarts" || String(ent.id || "").toLowerCase() === "magnarts") {
+　　　　if (String((ent && (ent.role || ent.id || ent.brawlerId)) || "").toLowerCase() === "magnarts") {
       var phaseTime = (ent.capePhase || (performance.now() * 0.0025)) * 0.55;
       var cycle = phaseTime - Math.floor(phaseTime);
       var hoverLift = 0;
