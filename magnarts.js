@@ -539,3 +539,291 @@
   setInterval(installMagnarts, 250);
   installMagnarts();
 })();
+// マグナーツ専用 2.5D Canvas 全身モデル描画関数
+  // （右手を前方へ突き出し、左手を上へ突き上げ、磁力反発で少し浮かんで落ちるアニメーション付き）
+  function drawMagnartsModel(targetCtx, ent) {
+    var isFlashing = Boolean(ent.isFlashing || (ent.hitFlash && ent.hitFlash > 0));
+    var angle = typeof ent.facingAngle === "number" ? ent.facingAngle : Math.PI / 2;
+    var cosA = Math.cos(angle);
+    var sinA = Math.sin(angle);
+    var isFacingBack = sinA < -0.35;
+
+    var lookX = cosA * 4.2;
+    var lookY = sinA * 2.0;
+    var legSwing = Math.sin(ent.walkAnim || 0) * 2.0;
+
+    // ------------------------------------------------------------------
+    // 磁力反発ホバー周期（0.0 〜 1.0）
+    // 0.00〜0.45: フワッと上に浮かび上がる
+    // 0.45〜0.72: 上空でポーズを決めて滞空（右手突き出し＆左手突き上げMAX）
+    // 0.72〜0.92: スッと落下
+    // 0.92〜1.00: 着地クッション
+    // ------------------------------------------------------------------
+    var phaseTime = (ent.capePhase || 0) * 0.45;
+    var cycle = phaseTime - Math.floor(phaseTime);
+    var hoverLift = 0;   // 上方向への浮き上がり量（px）
+    var poseExtend = 0;  // 腕の突き出し・突き上げ強度（0〜1）
+    var landSquash = 0;  // 着地時の沈み込み量
+
+    if (cycle < 0.45) {
+      var tUp = cycle / 0.45;
+      var easeUp = 1 - Math.pow(1 - tUp, 2.4);
+      hoverLift = easeUp * 11.5;
+      poseExtend = easeUp;
+    } else if (cycle < 0.72) {
+      var tHold = (cycle - 0.45) / 0.27;
+      hoverLift = 11.5 + Math.sin(tHold * Math.PI) * 1.4;
+      poseExtend = 1.0;
+    } else if (cycle < 0.92) {
+      var tFall = (cycle - 0.72) / 0.20;
+      var easeFall = tFall * tFall;
+      hoverLift = 11.5 * (1 - easeFall);
+      poseExtend = Math.max(0.25, 1 - easeFall * 0.75);
+    } else {
+      var tLand = (cycle - 0.92) / 0.08;
+      hoverLift = 0;
+      poseExtend = 0.25;
+      landSquash = Math.sin(tLand * Math.PI) * 2.2;
+    }
+
+    var pulse = 0.75 + Math.sin((ent.capePhase || 0) * 1.8) * 0.25;
+    var bodyOffsetY = -hoverLift + landSquash;
+
+    var hullDark = isFlashing ? "#ffffff" : "#172033";
+    var hullMid = isFlashing ? "#ffffff" : "#27354f";
+    var magnetSteel = isFlashing ? "#ffffff" : "#94a3b8";
+    var poleRed = isFlashing ? "#ffffff" : "#ef4444";
+    var poleBlue = isFlashing ? "#ffffff" : "#3b82f6";
+
+    // 足元の反発磁力フィールド（浮かんでいる間だけ足元に青い反発リングが出現）
+    if (hoverLift > 0.5 && !isFlashing) {
+      var ringAlpha = Math.min(0.65, (hoverLift / 11.5) * 0.65);
+      var ringRadius = 11 + (hoverLift / 11.5) * 6;
+      targetCtx.save();
+      targetCtx.strokeStyle = "rgba(56, 189, 248, " + ringAlpha + ")";
+      targetCtx.lineWidth = 1.6;
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, 5, ringRadius, ringRadius * 0.34, 0, 0, Math.PI * 2);
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    // ここから全身（浮遊＋着地沈み込みを適用）
+    targetCtx.save();
+    targetCtx.translate(0, bodyOffsetY);
+
+    // 背面 N極・S極 コイルユニット
+    targetCtx.fillStyle = poleRed;
+    targetCtx.strokeStyle = "#0f172a";
+    targetCtx.lineWidth = 1.2;
+    targetCtx.fillRect(-16, -24, 5, 13);
+    targetCtx.strokeRect(-16, -24, 5, 13);
+
+    targetCtx.fillStyle = poleBlue;
+    targetCtx.fillRect(11, -24, 5, 13);
+    targetCtx.strokeRect(11, -24, 5, 13);
+
+    targetCtx.strokeStyle = "#f59e0b";
+    targetCtx.lineWidth = 1.4;
+    [-21, -17.5, -14].forEach(function (cy) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(-16.5, cy);
+      targetCtx.lineTo(-10.5, cy);
+      targetCtx.moveTo(10.5, cy);
+      targetCtx.lineTo(16.5, cy);
+      targetCtx.stroke();
+    });
+
+    // 両脚（浮遊中は少し足を揃えて浮き、着地時は膝が曲がって沈む）
+    var airLegSpread = (hoverLift / 11.5) * 1.8;
+    var legH = Math.max(9.5, 13 - landSquash * 1.1);
+    targetCtx.fillStyle = hullDark;
+    targetCtx.strokeStyle = "#090d16";
+    targetCtx.lineWidth = 1.2;
+    targetCtx.fillRect(-11 - airLegSpread * 0.4, -7 - legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+    targetCtx.strokeRect(-11 - airLegSpread * 0.4, -7 - legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+    targetCtx.fillRect(2.5 + airLegSpread * 0.4, -7 + legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+    targetCtx.strokeRect(2.5 + airLegSpread * 0.4, -7 + legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+
+    // 胴体装甲
+    targetCtx.fillStyle = hullMid;
+    targetCtx.beginPath();
+    if (targetCtx.roundRect) {
+      targetCtx.roundRect(-13.5, -24, 27, 17, 4);
+    } else {
+      targetCtx.rect(-13.5, -24, 27, 17);
+    }
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    if (!isFacingBack) {
+      targetCtx.fillStyle = "#090d16";
+      targetCtx.fillRect(-7, -19, 14, 6);
+      targetCtx.fillStyle = poleRed;
+      targetCtx.fillRect(-5.5, -17.5, 4.5, 3);
+      targetCtx.fillStyle = poleBlue;
+      targetCtx.fillRect(1, -17.5, 4.5, 3);
+    }
+
+    // ------------------------------------------------------------------
+    // 【右手（画面左側・N極アーム）】前方へ力強く突き出すモーション
+    // ------------------------------------------------------------------
+    targetCtx.save();
+    var rShoulderX = -15.5;
+    var rShoulderY = -19;
+    // 突き出し時に少し前傾・外開きしながら前方へ伸びる
+    var rRot = 0.28 + poseExtend * 0.32;
+    var rThrustLen = 13 + poseExtend * 6.5;
+    targetCtx.translate(rShoulderX, rShoulderY);
+    targetCtx.rotate(rRot);
+
+    targetCtx.fillStyle = hullDark;
+    targetCtx.strokeStyle = "#090d16";
+    targetCtx.lineWidth = 1.2;
+    targetCtx.beginPath();
+    if (targetCtx.roundRect) {
+      targetCtx.roundRect(-4.2, 0, 8.4, rThrustLen, 3.2);
+    } else {
+      targetCtx.rect(-4.2, 0, 8.4, rThrustLen);
+    }
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    // 右手先端の赤極ガントレット
+    targetCtx.fillStyle = poleRed;
+    targetCtx.fillRect(-4.0, rThrustLen - 4.2, 8.0, 3.8);
+
+    // 突き出しMAX付近で右手先端に赤い磁力波リング
+    if (poseExtend > 0.65 && !isFlashing) {
+      targetCtx.strokeStyle = "rgba(248, 113, 113, " + ((poseExtend - 0.65) * 2.2) + ")";
+      targetCtx.lineWidth = 1.4;
+      targetCtx.beginPath();
+      targetCtx.arc(0, rThrustLen + 1.5, 4.5 + poseExtend * 2.5, 0, Math.PI * 2);
+      targetCtx.stroke();
+    }
+    targetCtx.restore();
+
+    // ------------------------------------------------------------------
+    // 【左手（画面右側・S極アーム）】真上へ高く突き上げるモーション
+    // ------------------------------------------------------------------
+    targetCtx.save();
+    var lShoulderX = 15.5;
+    var lShoulderY = -19;
+    // 腕の基準（下向き0rad）から上向き（約 -2.85rad ≒ 上方向へ突き上げ）へ回転
+    var lRot = -0.35 - poseExtend * 2.52;
+    var lRaiseLen = 13 + poseExtend * 5.0;
+    targetCtx.translate(lShoulderX, lShoulderY);
+    targetCtx.rotate(lRot);
+
+    targetCtx.fillStyle = hullDark;
+    targetCtx.strokeStyle = "#090d16";
+    targetCtx.lineWidth = 1.2;
+    targetCtx.beginPath();
+    if (targetCtx.roundRect) {
+      targetCtx.roundRect(-4.2, 0, 8.4, lRaiseLen, 3.2);
+    } else {
+      targetCtx.rect(-4.2, 0, 8.4, lRaiseLen);
+    }
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    // 左手先端の青極ガントレット
+    targetCtx.fillStyle = poleBlue;
+    targetCtx.fillRect(-4.0, lRaiseLen - 4.2, 8.0, 3.8);
+
+    // 突き上げ中に左手先端から青白い磁力スパーク
+    if (poseExtend > 0.55 && !isFlashing) {
+      targetCtx.strokeStyle = "rgba(56, 189, 248, " + ((poseExtend - 0.55) * 2.0) + ")";
+      targetCtx.lineWidth = 1.4;
+      targetCtx.beginPath();
+      targetCtx.moveTo(-4, lRaiseLen + 1);
+      targetCtx.lineTo(0, lRaiseLen + 5.5);
+      targetCtx.lineTo(4, lRaiseLen + 1);
+      targetCtx.stroke();
+    }
+    targetCtx.restore();
+
+    // ------------------------------------------------------------------
+    // 頭部＆U字磁石ホーン（浮遊に合わせて少し上を向く）
+    // ------------------------------------------------------------------
+    var hx = lookX * 0.35;
+    var hy = -33 + lookY * 0.25 - poseExtend * 1.2;
+
+    targetCtx.strokeStyle = magnetSteel;
+    targetCtx.lineWidth = 5.5;
+    targetCtx.beginPath();
+    targetCtx.arc(hx, hy - 5, 9.5, Math.PI, 0, false);
+    targetCtx.lineTo(hx + 9.5, hy + 1);
+    targetCtx.moveTo(hx - 9.5, hy - 5);
+    targetCtx.lineTo(hx - 9.5, hy + 1);
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = poleRed;
+    targetCtx.fillRect(hx - 12.3, hy - 1, 5.6, 3.8);
+    targetCtx.fillStyle = poleBlue;
+    targetCtx.fillRect(hx + 6.7, hy - 1, 5.6, 3.8);
+
+    targetCtx.strokeStyle = "rgba(125, 211, 252, " + (pulse * 0.65) + ")";
+    targetCtx.lineWidth = 1.1;
+    targetCtx.beginPath();
+    targetCtx.moveTo(hx - 6.5, hy + 1);
+    targetCtx.lineTo(hx, hy + 2.2 * Math.sin((ent.capePhase || 0) * 3));
+    targetCtx.lineTo(hx + 6.5, hy + 1);
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = hullDark;
+    targetCtx.strokeStyle = "#475569";
+    targetCtx.lineWidth = 1.2;
+    targetCtx.beginPath();
+    if (targetCtx.roundRect) {
+      targetCtx.roundRect(hx - 11.5, hy + 1.5, 23, 13.5, 3.5);
+    } else {
+      targetCtx.rect(hx - 11.5, hy + 1.5, 23, 13.5);
+    }
+    targetCtx.fill();
+    targetCtx.stroke();
+
+    if (!isFacingBack) {
+      var ex = hx + lookX * 0.45;
+      var ey = hy + 6.5 + lookY * 0.3;
+
+      targetCtx.fillStyle = poleRed;
+      targetCtx.beginPath();
+      targetCtx.arc(ex - 5.2, ey, 3.1, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.strokeStyle = "#ffffff";
+      targetCtx.lineWidth = 1.3;
+      targetCtx.beginPath();
+      targetCtx.moveTo(ex - 6.8, ey);
+      targetCtx.lineTo(ex - 3.6, ey);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = "#38bdf8";
+      targetCtx.beginPath();
+      targetCtx.arc(ex + 5.2, ey, 3.1, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.strokeStyle = "#ffffff";
+      targetCtx.lineWidth = 1.3;
+      targetCtx.beginPath();
+      targetCtx.moveTo(ex + 3.6, ey);
+      targetCtx.lineTo(ex + 6.8, ey);
+      targetCtx.moveTo(ex + 5.2, ey - 1.6);
+      targetCtx.lineTo(ex + 5.2, ey + 1.6);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
+      targetCtx.fillRect(ex - 5.5, ey + 4.3, 11, 2.6);
+      targetCtx.strokeStyle = "#713f12";
+      targetCtx.lineWidth = 0.9;
+      targetCtx.beginPath();
+      targetCtx.moveTo(ex - 2.7, ey + 4.3);
+      targetCtx.lineTo(ex - 2.7, ey + 6.9);
+      targetCtx.moveTo(ex, ey + 4.3);
+      targetCtx.lineTo(ex, ey + 6.9);
+      targetCtx.moveTo(ex + 2.7, ey + 4.3);
+      targetCtx.lineTo(ex + 2.7, ey + 6.9);
+      targetCtx.stroke();
+    }
+
+    targetCtx.restore();
+  }
