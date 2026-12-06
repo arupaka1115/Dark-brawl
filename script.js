@@ -11134,8 +11134,6 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
     }
     return steps;
   }
-
-  function openBrawlerTrophyRewardsModal(brawler) {
         
     function openBrawlerTrophyRewardsModal(brawler) {
     checkTrophyMilestonesForDarkAwards();
