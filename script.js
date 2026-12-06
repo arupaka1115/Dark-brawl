@@ -10273,7 +10273,7 @@ let unlockedCharIcon = false;
         "..YYYYYYYYYYYY..","..KKKKKKKKKKKK..","...YYYYYYYYYY...","................"
       ]
     },
-    magnarts: {
+magnarts: {
       palette: { K: "#090d16", S: "#94a3b8", D: "#1e293b", M: "#334155", R: "#ef4444", B: "#3b82f6", C: "#38bdf8", W: "#ffffff", Y: "#facc15", O: "#f59e0b" },
       rows: [
         ".....SSSSSSSSS..",
@@ -10294,6 +10294,51 @@ let unlockedCharIcon = false;
         "..RRRMMMMMMMMBBB"
       ]
     }
+  };
+
+  function buildPixelPortraitSvg(brawlerId, className = "") {
+    const raw = (brawlerId && typeof brawlerId === "object") ? (brawlerId.id || brawlerId.name) : brawlerId;
+    let idLow = String(raw || "blaze").toLowerCase();
+    if (idLow.includes("マグ") || idLow.includes("magnarts")) idLow = "magnarts";
+    const def = PIXEL_ART_DEFS[idLow] || PIXEL_ART_DEFS.blaze;
+    let rects = "";
+    for (let y = 0; y < def.rows.length; y++) {
+      const row = def.rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch !== "." && def.palette[ch]) {
+          rects += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${def.palette[ch]}"/>`;
+        }
+      }
+    }
+    return `
+      <svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" class="${className}" style="display:block; image-rendering:pixelated;">
+        ${rects}
+      </svg>
+    `;
+  }
+
+  function buildPixelPortraitSvg(brawlerId, className = "") {
+    const raw = (brawlerId && typeof brawlerId === "object") ? (brawlerId.id || brawlerId.name) : brawlerId;
+    let idLow = String(raw || "blaze").toLowerCase();
+    if (idLow.includes("マグ") || idLow.includes("magnarts")) idLow = "magnarts";
+    const def = PIXEL_ART_DEFS[idLow] || PIXEL_ART_DEFS.blaze;
+    let rects = "";
+    for (let y = 0; y < def.rows.length; y++) {
+      const row = def.rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch !== "." && def.palette[ch]) {
+          rects += `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${def.palette[ch]}"/>`;
+        }
+      }
+    }
+    return `
+      <svg viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" class="${className}" style="display:block; image-rendering:pixelated;">
+        ${rects}
+      </svg>
+    `;
+  }
 
   function buildPixelPortraitSvg(brawlerId, className = "") {
     const raw = (brawlerId && typeof brawlerId === "object") ? (brawlerId.id || brawlerId.name) : brawlerId;
