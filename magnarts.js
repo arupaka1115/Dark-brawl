@@ -1,6 +1,5 @@
 // ============================================================================
 // magnarts.js - 新キャラ「マグナーツ（MAGNARTS）」本物UI完全統一モジュール
-// （タイタン流用を完全廃止・本物の詳細画面と100%同一デザイン＆ボタン搭載）
 // ============================================================================
 (function () {
   "use strict";
@@ -8,7 +7,7 @@
   // キャラ選択カード・詳細画面・ホーム画面すべてで完全一致させる共通ドット絵SVG
   function buildMagnartsUnifiedSvg(extraClass, extraStyle) {
     return [
-      '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" class="' + (extraClass || "") + '" style="' + (extraStyle || "width:100%; height:100%; display:block;") + '">',
+      '<svg viewBox="0 0 16 16" shape-rendering="crispEdges" data-magnarts-svg="1" class="' + (extraClass || "") + '" style="' + (extraStyle || "width:100%; height:100%; display:block; image-rendering:pixelated;") + '">',
       '  <rect x="1" y="7" width="2" height="6" fill="#ef4444"/>',
       '  <rect x="1" y="9" width="2" height="1" fill="#f59e0b"/>',
       '  <rect x="1" y="11" width="2" height="1" fill="#f59e0b"/>',
@@ -36,8 +35,10 @@
     id: "magnarts",
     name: "マグナーツ",
     enName: "MAGNARTS",
-    category: "ヘビー",
+    category: "heavy",
+    categoryLabel: "ヘビー",
     role: "heavy",
+    themeColor: "magnarts",
     tagline: "N極とS極の巨大電磁コイルを背負う超磁力重装機兵",
     desc: "N極とS極の巨大電磁コイルを背負う重装ヘビー。リロードは1スロットで遅めだが、細長い磁力ビームで敵を引き寄せ、ウルトで20m以内の敵全員を一気に手元へ引きずり込む！",
     hp: 11200,
@@ -52,7 +53,8 @@
     ultBadge: "効果 : 20m全員引き寄せ",
     ultDesc: "周囲半径20.0m以内の敵全員に強力な磁力パルスを放ち、自分の目の前へ一気に引き寄せる超広域キャッチ技！",
     phrase: "「反発」",
-    svgMini: buildMagnartsUnifiedSvg("w-8 h-8 rounded-lg", "width:32px; height:32px; display:block;")
+    title500: "反発",
+    svgMini: buildMagnartsUnifiedSvg("w-8 h-8 rounded-lg", "width:32px; height:32px; display:block; image-rendering:pixelated;")
   };
 
   window.MAGNARTS_DATA = MAGNARTS_DATA;
@@ -221,7 +223,7 @@
     }
   }
 
-  // 本物の詳細画面と100%同じ見た目・構造のマグナーツ専用詳細画面を開く（タイタンは一切使わない）
+  // 本物の詳細画面と100%同じ見た目・構造のマグナーツ専用詳細画面を開く
   function openMagnartsNativeDetailScreen() {
     var old = document.getElementById("magnartsNativeDetailScreen");
     if (old) old.remove();
@@ -286,10 +288,10 @@
       '    <div style="background:rgba(15,20,36,0.92); border:1px solid rgba(148,163,184,0.22); border-radius:14px; padding:12px 16px;">',
       '      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">',
       '        <span style="font-size:12px; font-weight:900; color:#34d399;">♥ 体力 (HP)</span>',
-      '        <span style="font-size:18px; font-weight:900; color:#ffffff;">13,200</span>',
+      '        <span style="font-size:18px; font-weight:900; color:#ffffff;">11,200</span>',
       '      </div>',
       '      <div style="width:100%; height:9px; border-radius:999px; background:#1e293b; overflow:hidden;">',
-      '        <div style="width:88%; height:100%; background:linear-gradient(90deg, #10b981, #34d399); border-radius:999px;"></div>',
+      '        <div style="width:82%; height:100%; background:linear-gradient(90deg, #10b981, #34d399); border-radius:999px;"></div>',
       '      </div>',
       '    </div>',
 
@@ -394,6 +396,9 @@
     document.getElementById("magNativeSelectBtn").onclick = function () {
       window.selectedBrawlerId = "magnarts";
       localStorage.setItem("selectedBrawlerId", "magnarts");
+      localStorage.setItem("bs_selected_brawler_id", "magnarts");
+      localStorage.setItem("selectedBrawler", "magnarts");
+      localStorage.setItem("selectedRole", "magnarts");
 
       var nameDisp = document.getElementById("homeHeroNameDisplay") || document.getElementById("selectedBrawlerName");
       var subTag = document.getElementById("homeHeroSubTag") || document.getElementById("selectedBrawlerTagline");
@@ -416,7 +421,7 @@
     };
   }
 
-  // キャラ選択画面にマグナーツカードを即時追加（タイタンは一切クリックしない）
+  // キャラ選択画面にマグナーツカードを即時追加
   function injectMagnartsCardToRosterUI() {
     if (document.getElementById("magnartsInjectedCard")) return;
 
@@ -448,9 +453,9 @@
     card.setAttribute("data-id", "magnarts");
 
     var isSelected = (window.selectedBrawlerId || localStorage.getItem("selectedBrawlerId")) === "magnarts";
-    card.style.borderColor = isSelected ? "#facc15" : "rgba(148, 163, 184, 0.35)";
+    card.style.borderColor = isSelected ? "#facc15" : "#38bdf8";
     card.style.boxShadow = isSelected ? "0 0 18px rgba(250, 204, 21, 0.45)" : "none";
-    card.style.background = "linear-gradient(135deg, #1e293b 0%, #311042 100%)";
+    card.style.background = "linear-gradient(155deg, #1e1b4b 0%, #3b0764 55%, #1d4ed8 100%)";
 
     var children = card.querySelectorAll("*");
     for (var c = 0; c < children.length; c++) {
@@ -500,9 +505,7 @@
     for (var r = 0; r < rosters.length; r++) {
       var arr = rosters[r];
       if (Array.isArray(arr) && !arr.some(function (b) { return b && b.id === "magnarts"; })) {
-        var titanSample = arr.find(function (b) { return b && b.id === "titan"; });
         var entry = Object.assign({}, MAGNARTS_DATA);
-        if (titanSample && titanSample.category) entry.category = titanSample.category;
         arr.push(entry);
       }
     }
@@ -536,49 +539,3 @@
   setInterval(installMagnarts, 250);
   installMagnarts();
 })();
-// 「マグ... / マグナーツ」の文字から親のカード本体を確実に特定し、背景色とSVGアイコンをマグナーツ専用に変更
-  function patchMagnartsCardIconAndColor() {
-    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    var node;
-    while ((node = walker.nextNode())) {
-      var txt = (node.nodeValue || "").trim();
-      if (txt === "マグ..." || txt === "マグナーツ") {
-        // テキストから親を最大5段階たどり、キャラ顔SVGを持つ最小のカード要素を取得
-        var cardEl = node.parentElement;
-        var targetSvg = null;
-        for (var depth = 0; depth < 5 && cardEl; depth++) {
-          var svgs = cardEl.querySelectorAll("svg");
-          for (var s = 0; s < svgs.length; s++) {
-            var r = svgs[s].getBoundingClientRect();
-            if (r.width >= 30 || svgs[s].getAttribute("viewBox") === "0 0 16 16") {
-              targetSvg = svgs[s];
-              break;
-            }
-          }
-          if (targetSvg) break;
-          cardEl = cardEl.parentElement;
-        }
-
-        if (cardEl && targetSvg) {
-          // 1. カードの背景色・枠線をマグナーツ専用（電磁パープル×レッド・ブルー）に変更
-          cardEl.style.background = "linear-gradient(135deg, #3b0764 0%, #1e1b4b 55%, #0f172a 100%)";
-          if (!cardEl.style.borderColor || cardEl.style.borderColor.indexOf("250") === -1) {
-            cardEl.style.borderColor = "#a855f7";
-          }
-
-          // 2. ブレイズのドット絵SVGをマグナーツのドット絵SVGに置換
-          if (targetSvg.getAttribute("data-magnarts-svg") !== "1") {
-            var cls = targetSvg.getAttribute("class") || "";
-            var sty = targetSvg.getAttribute("style") || "width:100%; height:100%; display:block;";
-            var tmp = document.createElement("div");
-            tmp.innerHTML = buildMagnartsUnifiedSvg(cls, sty);
-            if (tmp.firstElementChild && targetSvg.parentNode) {
-              targetSvg.parentNode.replaceChild(tmp.firstElementChild, targetSvg);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  setInterval(patchMagnartsCardIconAndColor, 150);
