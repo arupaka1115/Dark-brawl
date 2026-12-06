@@ -545,18 +545,16 @@ document.getElementById("loginBtn").onclick = async () => {
   }
 };
 
-import("./game-part1.js?v=" + Date.now()).then(async () => {
-  const v = "?v=" + Date.now();
-  await import("./script.js" + v);
-  try { await import("./ui-trophy-road.js" + v); } catch (e) {}
-  try { await import("./brawler-magnarts.js" + v); } catch (e) {}
-  try { await import("./battle-magnarts.js" + v); } catch (e) {}
-  if (window.currentUser) {
-    onAuthSuccess(window.currentUser, window.playerStats);
-  }
-}).catch(e => {
-  document.getElementById("authMessage").textContent = "読み込みエラー: " + e.message;
-});
+<script src="./game-part1.js?v=10"></script>
+<script src="./script.js?v=10"></script>
+<script src="./ui-trophy-road.js?v=10"></script>
+<script src="./magnarts.js?v=10"></script>
+<script>
+  window.addEventListener("load", () => {
+    if (window.currentUser && typeof onAuthSuccess === "function") {
+      onAuthSuccess(window.currentUser, window.playerStats);
+    }
+  });
 </script>
 </body>
 </html>
