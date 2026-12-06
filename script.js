@@ -3332,6 +3332,234 @@
 
             targetCtx.translate(0, bobY);
 
+            if (role === "magnarts" || String(ent.id || "").toLowerCase() === "magnarts") {
+      var phaseTime = (ent.capePhase || (performance.now() * 0.0025)) * 0.55;
+      var cycle = phaseTime - Math.floor(phaseTime);
+      var hoverLift = 0;
+      var poseExtend = 0;
+      var landSquash = 0;
+
+      if (cycle < 0.45) {
+        var tUp = cycle / 0.45;
+        var easeUp = 1 - Math.pow(1 - tUp, 2.4);
+        hoverLift = easeUp * 11.5;
+        poseExtend = easeUp;
+      } else if (cycle < 0.72) {
+        var tHold = (cycle - 0.45) / 0.27;
+        hoverLift = 11.5 + Math.sin(tHold * Math.PI) * 1.4;
+        poseExtend = 1.0;
+      } else if (cycle < 0.92) {
+        var tFall = (cycle - 0.72) / 0.20;
+        var easeFall = tFall * tFall;
+        hoverLift = 11.5 * (1 - easeFall);
+        poseExtend = Math.max(0.25, 1 - easeFall * 0.75);
+      } else {
+        var tLand = (cycle - 0.92) / 0.08;
+        hoverLift = 0;
+        poseExtend = 0.25;
+        landSquash = Math.sin(tLand * Math.PI) * 2.2;
+      }
+
+      var pulse = 0.75 + Math.sin((ent.capePhase || (performance.now() * 0.003)) * 1.8) * 0.25;
+      var hullDark = isFlashing ? "#ffffff" : "#172033";
+      var hullMid = isFlashing ? "#ffffff" : "#27354f";
+      var magnetSteel = isFlashing ? "#ffffff" : "#94a3b8";
+      var poleRed = isFlashing ? "#ffffff" : "#ef4444";
+      var poleBlue = isFlashing ? "#ffffff" : "#3b82f6";
+
+      // 足元の反発磁力リング（浮遊中に発生）
+      if (hoverLift > 0.5 && !isFlashing) {
+        var ringAlpha = Math.min(0.7, (hoverLift / 11.5) * 0.7);
+        var ringRadius = 11 + (hoverLift / 11.5) * 6.5;
+        targetCtx.save();
+        targetCtx.strokeStyle = "rgba(56, 189, 248, " + ringAlpha + ")";
+        targetCtx.lineWidth = 1.7;
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 5, ringRadius, ringRadius * 0.34, 0, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+
+      targetCtx.translate(0, -hoverLift + landSquash);
+
+      // 背面 N極・S極 コイルユニット
+      targetCtx.fillStyle = poleRed;
+      targetCtx.strokeStyle = "#0f172a";
+      targetCtx.lineWidth = 1.2;
+      targetCtx.fillRect(-16, -24, 5, 13);
+      targetCtx.strokeRect(-16, -24, 5, 13);
+      targetCtx.fillStyle = poleBlue;
+      targetCtx.fillRect(11, -24, 5, 13);
+      targetCtx.strokeRect(11, -24, 5, 13);
+
+      targetCtx.strokeStyle = "#f59e0b";
+      targetCtx.lineWidth = 1.4;
+      [-21, -17.5, -14].forEach(function (cy) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(-16.5, cy);
+        targetCtx.lineTo(-10.5, cy);
+        targetCtx.moveTo(10.5, cy);
+        targetCtx.lineTo(16.5, cy);
+        targetCtx.stroke();
+      });
+
+      // 両脚
+      var airLegSpread = (hoverLift / 11.5) * 1.8;
+      var legH = Math.max(9.5, 13 - landSquash * 1.1);
+      targetCtx.fillStyle = hullDark;
+      targetCtx.strokeStyle = "#090d16";
+      targetCtx.lineWidth = 1.2;
+      targetCtx.fillRect(-11 - airLegSpread * 0.4, -7 - legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+      targetCtx.strokeRect(-11 - airLegSpread * 0.4, -7 - legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+      targetCtx.fillRect(2.5 + airLegSpread * 0.4, -7 + legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+      targetCtx.strokeRect(2.5 + airLegSpread * 0.4, -7 + legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+
+      // 胴体
+      targetCtx.fillStyle = hullMid;
+      targetCtx.beginPath();
+      if (targetCtx.roundRect) targetCtx.roundRect(-13.5, -24, 27, 17, 4);
+      else targetCtx.rect(-13.5, -24, 27, 17);
+      targetCtx.fill();
+      targetCtx.stroke();
+
+      if (!isFacingBack) {
+        targetCtx.fillStyle = "#090d16";
+        targetCtx.fillRect(-7, -19, 14, 6);
+        targetCtx.fillStyle = poleRed;
+        targetCtx.fillRect(-5.5, -17.5, 4.5, 3);
+        targetCtx.fillStyle = poleBlue;
+        targetCtx.fillRect(1, -17.5, 4.5, 3);
+      }
+
+      // 右手（N極アーム）：前方へ突き出し＋赤磁力リング
+      targetCtx.save();
+      targetCtx.translate(-15.5, -19);
+      targetCtx.rotate(0.28 + poseExtend * 0.35);
+      var rThrustLen = 13 + poseExtend * 6.5;
+      targetCtx.fillStyle = hullDark;
+      targetCtx.strokeStyle = "#090d16";
+      targetCtx.lineWidth = 1.2;
+      targetCtx.beginPath();
+      if (targetCtx.roundRect) targetCtx.roundRect(-4.2, 0, 8.4, rThrustLen, 3.2);
+      else targetCtx.rect(-4.2, 0, 8.4, rThrustLen);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.fillStyle = poleRed;
+      targetCtx.fillRect(-4.0, rThrustLen - 4.2, 8.0, 3.8);
+      if (poseExtend > 0.65 && !isFlashing) {
+        targetCtx.strokeStyle = "rgba(248, 113, 113, " + ((poseExtend - 0.65) * 2.2) + ")";
+        targetCtx.lineWidth = 1.4;
+        targetCtx.beginPath();
+        targetCtx.arc(0, rThrustLen + 1.5, 4.5 + poseExtend * 2.5, 0, Math.PI * 2);
+        targetCtx.stroke();
+      }
+      targetCtx.restore();
+
+      // 左手（S極アーム）：真上へ突き上げ＋青白い磁力スパーク
+      targetCtx.save();
+      targetCtx.translate(15.5, -19);
+      targetCtx.rotate(-0.35 - poseExtend * 2.52);
+      var lRaiseLen = 13 + poseExtend * 5.0;
+      targetCtx.fillStyle = hullDark;
+      targetCtx.strokeStyle = "#090d16";
+      targetCtx.lineWidth = 1.2;
+      targetCtx.beginPath();
+      if (targetCtx.roundRect) targetCtx.roundRect(-4.2, 0, 8.4, lRaiseLen, 3.2);
+      else targetCtx.rect(-4.2, 0, 8.4, lRaiseLen);
+      targetCtx.fill();
+      targetCtx.stroke();
+      targetCtx.fillStyle = poleBlue;
+      targetCtx.fillRect(-4.0, lRaiseLen - 4.2, 8.0, 3.8);
+      if (poseExtend > 0.55 && !isFlashing) {
+        targetCtx.strokeStyle = "rgba(56, 189, 248, " + ((poseExtend - 0.55) * 2.0) + ")";
+        targetCtx.lineWidth = 1.4;
+        targetCtx.beginPath();
+        targetCtx.moveTo(-4, lRaiseLen + 1);
+        targetCtx.lineTo(0, lRaiseLen + 5.5);
+        targetCtx.lineTo(4, lRaiseLen + 1);
+        targetCtx.stroke();
+      }
+      targetCtx.restore();
+
+      // 頭部＆U字磁石ホーン
+      var hx = lookX * 0.35;
+      var hy = -33 + lookY * 0.25 - poseExtend * 1.2;
+      targetCtx.strokeStyle = magnetSteel;
+      targetCtx.lineWidth = 5.5;
+      targetCtx.beginPath();
+      targetCtx.arc(hx, hy - 5, 9.5, Math.PI, 0, false);
+      targetCtx.lineTo(hx + 9.5, hy + 1);
+      targetCtx.moveTo(hx - 9.5, hy - 5);
+      targetCtx.lineTo(hx - 9.5, hy + 1);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = poleRed;
+      targetCtx.fillRect(hx - 12.3, hy - 1, 5.6, 3.8);
+      targetCtx.fillStyle = poleBlue;
+      targetCtx.fillRect(hx + 6.7, hy - 1, 5.6, 3.8);
+
+      targetCtx.strokeStyle = "rgba(125, 211, 252, " + (pulse * 0.65) + ")";
+      targetCtx.lineWidth = 1.1;
+      targetCtx.beginPath();
+      targetCtx.moveTo(hx - 6.5, hy + 1);
+      targetCtx.lineTo(hx, hy + 2.2 * Math.sin(phaseTime * 6));
+      targetCtx.lineTo(hx + 6.5, hy + 1);
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = hullDark;
+      targetCtx.strokeStyle = "#475569";
+      targetCtx.lineWidth = 1.2;
+      targetCtx.beginPath();
+      if (targetCtx.roundRect) targetCtx.roundRect(hx - 11.5, hy + 1.5, 23, 13.5, 3.5);
+      else targetCtx.rect(hx - 11.5, hy + 1.5, 23, 13.5);
+      targetCtx.fill();
+      targetCtx.stroke();
+
+      if (!isFacingBack) {
+        var ex = hx + lookX * 0.45;
+        var ey = hy + 6.5 + lookY * 0.3;
+        targetCtx.fillStyle = poleRed;
+        targetCtx.beginPath();
+        targetCtx.arc(ex - 5.2, ey, 3.1, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.strokeStyle = "#ffffff";
+        targetCtx.lineWidth = 1.3;
+        targetCtx.beginPath();
+        targetCtx.moveTo(ex - 6.8, ey);
+        targetCtx.lineTo(ex - 3.6, ey);
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = "#38bdf8";
+        targetCtx.beginPath();
+        targetCtx.arc(ex + 5.2, ey, 3.1, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.strokeStyle = "#ffffff";
+        targetCtx.lineWidth = 1.3;
+        targetCtx.beginPath();
+        targetCtx.moveTo(ex + 3.6, ey);
+        targetCtx.lineTo(ex + 6.8, ey);
+        targetCtx.moveTo(ex + 5.2, ey - 1.6);
+        targetCtx.lineTo(ex + 5.2, ey + 1.6);
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
+        targetCtx.fillRect(ex - 5.5, ey + 4.3, 11, 2.6);
+        targetCtx.strokeStyle = "#713f12";
+        targetCtx.lineWidth = 0.9;
+        targetCtx.beginPath();
+        targetCtx.moveTo(ex - 2.7, ey + 4.3);
+        targetCtx.lineTo(ex - 2.7, ey + 6.9);
+        targetCtx.moveTo(ex, ey + 4.3);
+        targetCtx.lineTo(ex, ey + 6.9);
+        targetCtx.moveTo(ex + 2.7, ey + 4.3);
+        targetCtx.lineTo(ex + 2.7, ey + 6.9);
+        targetCtx.stroke();
+      }
+
+      targetCtx.restore();
+      return;
+    }
+
             if (ent.role === "blaze") {
                 // ====================================================================
                 // ブレイズ（アタックディーラー）：赤いマント＆黄色い王冠の骸骨王
