@@ -11112,7 +11112,32 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
     });
   }
 
+  function buildTrophyRewardSteps(brawler) {
+    const title500 = getBrawler500Title(brawler);
+    const steps = [];
+    for (let t = 10; t <= 500; t += 10) {
+      if (t === 500) {
+        steps.push({
+          trophy: 500,
+          type: "title",
+          icon: "👑",
+          label: `限定フレーズ「${title500}」`
+        });
+      } else {
+        steps.push({
+          trophy: t,
+          type: "dark_award",
+          icon: "🎟️",
+          label: "ダークアワード ×1"
+        });
+      }
+    }
+    return steps;
+  }
+
   function openBrawlerTrophyRewardsModal(brawler) {
+        
+    function openBrawlerTrophyRewardsModal(brawler) {
     checkTrophyMilestonesForDarkAwards();
     const theme = getVisualTheme(brawler);
     const trophyMap = getSyncedTrophyMap();
