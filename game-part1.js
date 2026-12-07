@@ -30,18 +30,20 @@ async function saveMatchResult(isWin, trophyChange) {
   });
 }
 
-// ▼ フレンド機能（フェーズ2：オンライン状態表示対応版） ▼
+// ▼ フレンド機能（フェーズ2：リアルタイム即同期＆招待ボタン改善版） ▼
 let unsubscribeUserDoc = null;
 let presenceTimer = null;
 let currentPresenceState = "online";
+let listeningUid = null;
 
 async function updateMyPresence(status) {
-  if (!currentUser) return;
+  const user = currentUser || window.currentUser;
+  if (!user) return;
   if (status) currentPresenceState = status;
   const { db, doc, updateDoc } = getFb();
   if (!db || !doc || !updateDoc) return;
   try {
-    await updateDoc(doc(db, "users", currentUser.uid), {
+    await updateDoc(doc(db, "users", user.uid), {
       presence: currentPresenceState,
       lastSeen: Date.now()
     });
@@ -50,7 +52,8 @@ async function updateMyPresence(status) {
 
 function getFriendStatusBadge(userData) {
   const lastSeen = userData.lastSeen || 0;
-  const isFresh = (Date.now() - lastSeen) < 40000;
+  // タブ切り替えやスマホ操作でもオフライン扱いにならないよう3分(180000ms)に設定
+  const isFresh = (Date.now() - lastSeen) < 180000;
   if (!isFresh) {
     return { text: "⚫ オフライン", cls: "text-slate-500", online: false };
   }
@@ -61,23 +64,30 @@ function getFriendStatusBadge(userData) {
 }
 
 window.initFriendRealtimeListener = function initFriendRealtimeListener() {
-  if (!currentUser) return;
+  const user = currentUser || window.currentUser;
+  if (!user) return;
+  currentUser = user;
+  if (window.playerStats) playerStats = window.playerStats;
+
   const { db, doc, onSnapshot } = getFb();
   if (!db || !doc || !onSnapshot) {
     setTimeout(initFriendRealtimeListener, 300);
     return;
   }
 
+  if (listeningUid === user.uid && unsubscribeUserDoc) return;
+  listeningUid = user.uid;
+
   if (unsubscribeUserDoc) unsubscribeUserDoc();
   if (presenceTimer) clearInterval(presenceTimer);
 
   updateMyPresence("online");
-  presenceTimer = setInterval(() => updateMyPresence(), 20000);
+  presenceTimer = setInterval(() => updateMyPresence(), 15000);
 
   const label = document.getElementById("myFriendIdLabel");
   if (label) label.textContent = `あなたの名前: ${playerStats.username}`;
 
-  unsubscribeUserDoc = onSnapshot(doc(db, "users", currentUser.uid), (snap) => {
+  unsubscribeUserDoc = onSnapshot(doc(db, "users", user.uid), (snap) => {
     if (!snap.exists()) return;
     playerStats = snap.data();
     window.playerStats = playerStats;
@@ -105,16 +115,36 @@ window.initFriendRealtimeListener = function initFriendRealtimeListener() {
   });
 };
 
+// ログイン状態が後からセットされた場合でも確実にリアルタイム監視を開始する安全装置
+setInterval(() => {
+  const user = currentUser || window.currentUser;
+  if (user && (!unsubscribeUserDoc || listeningUid !== user.uid)) {
+    initFriendRealtimeListener();
+  }
+}, 1000);
+
+// タブに戻ってきた瞬間にオンライン状態を即更新
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    updateMyPresence();
+    const modal = document.getElementById("friendsModal");
+    if (modal && !modal.classList.contains("hidden")) {
+      renderFriendsModal();
+    }
+  }
+});
+
 async function sendFriendRequestByName(targetName) {
   const msgEl = document.getElementById("friendSearchMsg");
   const trimmed = targetName.trim();
+  const user = currentUser || window.currentUser;
   const { db, doc, updateDoc, collection, query, where, getDocs, arrayUnion } = getFb();
 
   if (!db || !collection) {
     msgEl.textContent = "Firebase初期化中です。数秒後にもう一度お試しください";
     return;
   }
-  if (!currentUser) {
+  if (!user) {
     msgEl.textContent = "ログインが必要です";
     return;
   }
@@ -147,7 +177,7 @@ async function sendFriendRequestByName(targetName) {
     }
 
     await updateDoc(doc(db, "users", targetUid), {
-      friendRequests: arrayUnion(currentUser.uid)
+      friendRequests: arrayUnion(user.uid)
     });
 
     msgEl.textContent = `✅ 「${trimmed}」さんにフレンド申請を送りました！`;
@@ -158,16 +188,17 @@ async function sendFriendRequestByName(targetName) {
 }
 
 window.acceptFriendRequest = async function(fromUid) {
-  if (!currentUser) return;
+  const user = currentUser || window.currentUser;
+  if (!user) return;
   const { db, doc, updateDoc, arrayUnion, arrayRemove } = getFb();
   if (!db || !doc || !updateDoc) return;
   try {
-    await updateDoc(doc(db, "users", currentUser.uid), {
+    await updateDoc(doc(db, "users", user.uid), {
       friends: arrayUnion(fromUid),
       friendRequests: arrayRemove(fromUid)
     });
     await updateDoc(doc(db, "users", fromUid), {
-      friends: arrayUnion(currentUser.uid)
+      friends: arrayUnion(user.uid)
     });
     renderFriendsModal();
   } catch (err) {
@@ -176,11 +207,12 @@ window.acceptFriendRequest = async function(fromUid) {
 };
 
 window.declineFriendRequest = async function(fromUid) {
-  if (!currentUser) return;
+  const user = currentUser || window.currentUser;
+  if (!user) return;
   const { db, doc, updateDoc, arrayRemove } = getFb();
   if (!db || !doc || !updateDoc) return;
   try {
-    await updateDoc(doc(db, "users", currentUser.uid), {
+    await updateDoc(doc(db, "users", user.uid), {
       friendRequests: arrayRemove(fromUid)
     });
     renderFriendsModal();
@@ -190,19 +222,30 @@ window.declineFriendRequest = async function(fromUid) {
 };
 
 async function renderFriendsModal() {
-  if (!currentUser) return;
+  const user = currentUser || window.currentUser;
+  if (!user) return;
+  currentUser = user;
   const { db, doc, getDoc } = getFb();
   if (!db || !doc || !getDoc) return;
+
+  updateMyPresence();
 
   const reqSec = document.getElementById("friendRequestsSection");
   const reqList = document.getElementById("friendRequestsList");
   const reqCount = document.getElementById("friendReqCount");
   const friendsListEl = document.getElementById("friendsList");
 
-  const requests = playerStats.friendRequests || [];
-  const friends = playerStats.friends || [];
-
   try {
+    // 最新の自分データを直接取得して申請・フレンド一覧を即座に反映
+    const mySnap = await getDoc(doc(db, "users", user.uid));
+    if (mySnap.exists()) {
+      playerStats = mySnap.data();
+      window.playerStats = playerStats;
+    }
+
+    const requests = playerStats.friendRequests || [];
+    const friends = playerStats.friends || [];
+
     if (requests.length > 0) {
       reqSec.classList.remove("hidden");
       reqCount.textContent = requests.length;
@@ -229,7 +272,7 @@ async function renderFriendsModal() {
     }
 
     const memberProfiles = [{
-      uid: currentUser.uid,
+      uid: user.uid,
       isMe: true,
       username: playerStats.username,
       trophies: playerStats.trophies || 0,
