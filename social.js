@@ -1,12 +1,18 @@
 // ============================================================================
-// フェーズ3：フレンド協力マルチプレイシステム（名前重複ゼロ・完全独立版）
+// フェーズ3：フレンド協力マルチプレイシステム（動的Firebase取得＆モーダル表示修正版）
 // ============================================================================
-const coopDb = window._coopDb;
-const coopAuth = window._coopAuth;
-const coopDoc = (...args) => window._coopDoc(...args);
-const coopSetDoc = (...args) => window._coopSetDoc(...args);
-const coopUpdateDoc = (...args) => window._coopUpdateDoc(...args);
-const coopOnSnapshot = (...args) => window._coopOnSnapshot(...args);
+function getCoopFb() {
+  const fb = window.firebaseExports || {};
+  return {
+    db: window._coopDb || fb.db,
+    auth: window._coopAuth || fb.auth,
+    doc: window._coopDoc || fb.doc,
+    setDoc: window._coopSetDoc || fb.setDoc,
+    updateDoc: window._coopUpdateDoc || fb.updateDoc,
+    onSnapshot: window._coopOnSnapshot || fb.onSnapshot
+  };
+}
+
 window.coopState = {
   active: false,
   roomId: null,
@@ -30,7 +36,7 @@ window.handleIncomingCoopInvite = function(userData) {
   if (!banner || !textEl) return;
 
   if (invite && invite.roomId && !window.coopState.active) {
-    if (Date.now() - (invite.createdAt || 0) < 60000) {
+    if (Date.now() - (invite.createdAt || 0) < 180000) {
       textEl.textContent = `${invite.fromName} さんから協力バトルの招待！`;
       banner.dataset.roomId = invite.roomId;
       banner.classList.remove("hidden");
@@ -41,19 +47,21 @@ window.handleIncomingCoopInvite = function(userData) {
 };
 
 window.inviteFriendToCoop = async function(friendUid, friendName) {
-  const user = coopAuth.currentUser;
-  if (!user) {
-    alert("ログイン情報が見つかりません。再読み込みしてください。");
+  const { db, auth, doc, setDoc, updateDoc } = getCoopFb();
+  const user = auth?.currentUser || window.currentUser;
+  if (!user || !db || !doc || !setDoc || !updateDoc) {
+    alert("ログイン情報または通信の準備ができていません。数秒後にお試しください。");
     return;
   }
   try {
     const roomId = `coop_${user.uid}_${Date.now()}`;
-    const myName = (typeof playerStats !== "undefined" && playerStats.username) ? playerStats.username : "プレイヤー";
+    const stats = window.playerStats || (typeof playerStats !== "undefined" ? playerStats : {});
+    const myName = stats.username || "プレイヤー";
     const myCharId = (typeof selectedData !== "undefined" && selectedData.id) ? selectedData.id : "blaze";
     const myCharName = (typeof selectedData !== "undefined" && selectedData.name) ? selectedData.name : "ブレイズ";
     const mode = (typeof selectedGameMode !== "undefined") ? selectedGameMode : "diamond_hunt";
 
-    await coopSetDoc(coopDoc(coopDb, "rooms", roomId), {
+    await setDoc(doc(db, "rooms", roomId), {
       status: "lobby",
       mode: mode,
       host: {
@@ -76,7 +84,7 @@ window.inviteFriendToCoop = async function(friendUid, friendName) {
       updatedAt: Date.now()
     });
 
-    await coopUpdateDoc(coopDoc(coopDb, "users", friendUid), {
+    await updateDoc(doc(db, "users", friendUid), {
       coopInvite: {
         roomId: roomId,
         fromUid: user.uid,
@@ -93,48 +101,86 @@ window.inviteFriendToCoop = async function(friendUid, friendName) {
   }
 };
 
-document.getElementById("acceptCoopInviteBtn")?.addEventListener("click", async () => {
-  const banner = document.getElementById("coopInviteBanner");
-  const roomId = banner?.dataset.roomId;
-  const user = coopAuth.currentUser;
-  if (!roomId || !user) return;
+document.addEventListener("click", async (e) => {
+  // 招待に参加する
+  if (e.target.closest("#acceptCoopInviteBtn")) {
+    const banner = document.getElementById("coopInviteBanner");
+    const roomId = banner?.dataset.roomId;
+    const { db, auth, doc, updateDoc } = getCoopFb();
+    const user = auth?.currentUser || window.currentUser;
+    if (!roomId || !user || !db) return;
 
-  try {
-    banner.classList.add("hidden");
-    await coopUpdateDoc(coopDoc(coopDb, "users", user.uid), { coopInvite: null });
+    try {
+      banner.classList.add("hidden");
+      await updateDoc(doc(db, "users", user.uid), { coopInvite: null });
 
-    const myCharId = (typeof selectedData !== "undefined" && selectedData.id) ? selectedData.id : "saital";
-    const myCharName = (typeof selectedData !== "undefined" && selectedData.name) ? selectedData.name : "ミコト";
+      const myCharId = (typeof selectedData !== "undefined" && selectedData.id) ? selectedData.id : "saital";
+      const myCharName = (typeof selectedData !== "undefined" && selectedData.name) ? selectedData.name : "ミコト";
 
-    await coopUpdateDoc(coopDoc(coopDb, "rooms", roomId), {
-      "guest.joined": true,
-      "guest.ready": false,
-      "guest.charId": myCharId,
-      "guest.charName": myCharName
-    });
+      await updateDoc(doc(db, "rooms", roomId), {
+        "guest.joined": true,
+        "guest.ready": false,
+        "guest.charId": myCharId,
+        "guest.charName": myCharName
+      });
 
-    enterCoopRoom(roomId, "guest");
-  } catch (err) {
-    alert("ルーム参加エラー: " + err.message);
+      enterCoopRoom(roomId, "guest");
+    } catch (err) {
+      alert("ルーム参加エラー: " + err.message);
+    }
+    return;
+  }
+
+  // 招待を拒否する
+  if (e.target.closest("#declineCoopInviteBtn")) {
+    const banner = document.getElementById("coopInviteBanner");
+    if (banner) banner.classList.add("hidden");
+    const { db, auth, doc, updateDoc } = getCoopFb();
+    const user = auth?.currentUser || window.currentUser;
+    if (user && db) {
+      await updateDoc(doc(db, "users", user.uid), { coopInvite: null });
+    }
+    return;
+  }
+
+  // ゲスト準備OK切り替え
+  if (e.target.closest("#coopReadyToggleBtn")) {
+    if (!window.coopState.active || window.coopState.role !== "guest" || !window.coopState.roomData) return;
+    const { db, doc, updateDoc } = getCoopFb();
+    const nextReady = !window.coopState.roomData.guest.ready;
+    await updateDoc(doc(db, "rooms", window.coopState.roomId), { "guest.ready": nextReady });
+    return;
+  }
+
+  // ホストバトル開始
+  if (e.target.closest("#coopStartMatchBtn")) {
+    if (!window.coopState.active || window.coopState.role !== "host" || !window.coopState.roomData) return;
+    if (!window.coopState.roomData.guest.joined || !window.coopState.roomData.guest.ready) return;
+    const { db, doc, updateDoc } = getCoopFb();
+    await updateDoc(doc(db, "rooms", window.coopState.roomId), { status: "playing" });
+    return;
   }
 });
 
-document.getElementById("declineCoopInviteBtn")?.addEventListener("click", async () => {
-  const banner = document.getElementById("coopInviteBanner");
-  if (banner) banner.classList.add("hidden");
-  const user = coopAuth.currentUser;
-  if (user) {
-    await coopUpdateDoc(coopDoc(coopDb, "users", user.uid), { coopInvite: null });
+document.addEventListener("change", async (e) => {
+  if (e.target.id === "coopRoomModeSelect") {
+    if (!window.coopState.active || window.coopState.role !== "host") return;
+    const { db, doc, updateDoc } = getCoopFb();
+    await updateDoc(doc(db, "rooms", window.coopState.roomId), { mode: e.target.value });
   }
 });
 
 function enterCoopRoom(roomId, role) {
+  const { db, doc, onSnapshot } = getCoopFb();
+  if (!db || !doc || !onSnapshot) return;
+
   window.leaveCoopRoom(false);
   window.coopState.active = true;
   window.coopState.roomId = roomId;
   window.coopState.role = role;
 
   const modal = document.getElementById("coopRoomModal");
+  modal?.classList.remove("hidden");
 
   const modeSelect = document.getElementById("coopRoomModeSelect");
   const readyBtn = document.getElementById("coopReadyToggleBtn");
@@ -150,7 +196,7 @@ function enterCoopRoom(roomId, role) {
     readyBtn?.classList.remove("hidden");
   }
 
-  window.coopState.unsubscribeRoom = coopOnSnapshot(coopDoc(coopDb, "rooms", roomId), (snap) => {
+  window.coopState.unsubscribeRoom = onSnapshot(doc(db, "rooms", roomId), (snap) => {
     if (!snap.exists()) {
       alert("ルームが解散されました。");
       window.leaveCoopRoom(false);
@@ -264,23 +310,6 @@ function renderCoopLobbyUI(data) {
   }
 }
 
-document.getElementById("coopRoomModeSelect")?.addEventListener("change", async (e) => {
-  if (!window.coopState.active || window.coopState.role !== "host") return;
-  await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), { mode: e.target.value });
-});
-
-document.getElementById("coopReadyToggleBtn")?.addEventListener("click", async () => {
-  if (!window.coopState.active || window.coopState.role !== "guest" || !window.coopState.roomData) return;
-  const nextReady = !window.coopState.roomData.guest.ready;
-  await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), { "guest.ready": nextReady });
-});
-
-document.getElementById("coopStartMatchBtn")?.addEventListener("click", async () => {
-  if (!window.coopState.active || window.coopState.role !== "host" || !window.coopState.roomData) return;
-  if (!window.coopState.roomData.guest.joined || !window.coopState.roomData.guest.ready) return;
-  await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), { status: "playing" });
-});
-
 window.leaveCoopRoom = async function(notifyFirestore = true) {
   if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
   if (window.coopState.unsubscribeRoom) window.coopState.unsubscribeRoom();
@@ -297,11 +326,13 @@ window.leaveCoopRoom = async function(notifyFirestore = true) {
   document.getElementById("coopRoomModal")?.classList.add("hidden");
 
   if (notifyFirestore && prevRoomId) {
+    const { db, doc, updateDoc } = getCoopFb();
+    if (!db || !doc || !updateDoc) return;
     try {
       if (prevRole === "host") {
-        await coopUpdateDoc(coopDoc(coopDb, "rooms", prevRoomId), { status: "closed" });
+        await updateDoc(doc(db, "rooms", prevRoomId), { status: "closed" });
       } else {
-        await coopUpdateDoc(coopDoc(coopDb, "rooms", prevRoomId), { "guest.joined": false, "guest.ready": false });
+        await updateDoc(doc(db, "rooms", prevRoomId), { "guest.joined": false, "guest.ready": false });
       }
     } catch (e) {}
   }
@@ -310,7 +341,7 @@ window.leaveCoopRoom = async function(notifyFirestore = true) {
 window.coopPendingShots = [];
 window._coopShotSeq = 0;
 
-// 1. 自分が撃った本物の弾データ（色・形状・キャラ種別・角度・特殊フラグすべて）を丸ごとコピーして送信キューへ
+// 1. 自分が撃った本物の弾データを送信キューへ
 (function hookProjectilePush() {
   setInterval(() => {
     if (typeof gameState !== "undefined" && Array.isArray(gameState.projectiles) && !gameState.projectiles._coopHooked) {
@@ -360,6 +391,9 @@ window.startCoopBattleSync = function startCoopBattleSync() {
     if (!window.coopState.active || !window.coopState.roomId || typeof gameState === "undefined" || gameState.status === "ended") return;
     const me = gameState.entities.find((e) => e.isPlayer);
     if (!me) return;
+
+    const { db, doc, updateDoc } = getCoopFb();
+    if (!db || !doc || !updateDoc) return;
 
     const isHost = window.coopState.role === "host";
     const field = isHost ? "hostState" : "guestState";
@@ -417,12 +451,12 @@ window.startCoopBattleSync = function startCoopBattleSync() {
     }
 
     try {
-      await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), payload);
+      await updateDoc(doc(db, "rooms", window.coopState.roomId), payload);
     } catch (e) {}
   }, 65);
 };
 
-// 3. 受信した本物の弾プロパティを復元し、ゲーム本体の projectiles に流し込んでキャラ専用デザインを描画
+// 3. 受信した本物の弾プロパティを復元
 function spawnRemoteShotVisual(shooter, shot) {
   if (typeof gameState === "undefined" || !Array.isArray(gameState.projectiles)) return;
 
@@ -508,7 +542,6 @@ function applyRemoteCoopPacket(data) {
         gameState.dangerZone.redProgress = data.matchScore.redZone;
       }
 
-      // サッカーボールがホスト側に存在する場合はゲスト側にも生成・同期
       if (data.matchScore.ball) {
         const bData = data.matchScore.ball;
         if (!gameState.soccer) {
