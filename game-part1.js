@@ -113,7 +113,8 @@ async function sendFriendRequestByName(targetName) {
 
   try {
     msgEl.textContent = "検索中...";
-    const snap = await db.collection("users").where("username", "==", trimmed).get();
+    const firestoreDb = window.db || firebase.firestore();
+    const snap = await firestoreDb.collection("users").where("username", "==", trimmed).get();
 
     if (snap.empty) {
       msgEl.textContent = `「${trimmed}」というプレイヤーは見つかりませんでした`;
@@ -129,7 +130,7 @@ async function sendFriendRequestByName(targetName) {
       return;
     }
 
-    await db.collection("users").doc(targetUid).update({
+    await firestoreDb.collection("users").doc(targetUid).update({
       friendRequests: firebase.firestore.FieldValue.arrayUnion(currentUser.uid)
     });
 
