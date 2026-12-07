@@ -98,6 +98,12 @@ window.initFriendRealtimeListener = function initFriendRealtimeListener() {
 async function sendFriendRequestByName(targetName) {
   const msgEl = document.getElementById("friendSearchMsg");
   const trimmed = targetName.trim();
+  const { db, doc, updateDoc, collection, query, where, getDocs, arrayUnion } = window.firebaseExports || {};
+
+  if (!db || !collection) {
+    msgEl.textContent = "Firebase初期化中です。数秒後にもう一度お試しください";
+    return;
+  }
   if (!currentUser) {
     msgEl.textContent = "ログインが必要です";
     return;
