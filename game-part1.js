@@ -30,11 +30,12 @@ async function saveMatchResult(isWin, trophyChange) {
   });
 }
 
-// ▼ フレンド機能（フェーズ2：リアルタイム即同期＆招待ボタン改善版） ▼
+// ▼ フレンド機能（フェーズ2：点滅防止・バツボタン即反応・リアルタイム同期版） ▼
 let unsubscribeUserDoc = null;
 let presenceTimer = null;
 let currentPresenceState = "online";
 let listeningUid = null;
+let lastFriendsModalSignature = "";
 
 async function updateMyPresence(status) {
   const user = currentUser || window.currentUser;
@@ -52,7 +53,6 @@ async function updateMyPresence(status) {
 
 function getFriendStatusBadge(userData) {
   const lastSeen = userData.lastSeen || 0;
-  // タブ切り替えやスマホ操作でもオフライン扱いにならないよう3分(180000ms)に設定
   const isFresh = (Date.now() - lastSeen) < 180000;
   if (!isFresh) {
     return { text: "⚫ オフライン", cls: "text-slate-500", online: false };
@@ -82,46 +82,47 @@ window.initFriendRealtimeListener = function initFriendRealtimeListener() {
   if (presenceTimer) clearInterval(presenceTimer);
 
   updateMyPresence("online");
-  presenceTimer = setInterval(() => updateMyPresence(), 15000);
+  presenceTimer = setInterval(() => updateMyPresence(), 25000);
 
   const label = document.getElementById("myFriendIdLabel");
-  if (label) label.textContent = `あなたの名前: ${playerStats.username}`;
+  if (label && playerStats.username) {
+    const nextLabel = `あなたの名前: ${playerStats.username}`;
+    if (label.textContent !== nextLabel) label.textContent = nextLabel;
+  }
 
   unsubscribeUserDoc = onSnapshot(doc(db, "users", user.uid), (snap) => {
     if (!snap.exists()) return;
     playerStats = snap.data();
     window.playerStats = playerStats;
     if (typeof handleIncomingCoopInvite === "function") handleIncomingCoopInvite(playerStats);
+
     const friends = playerStats.friends || [];
     const requests = playerStats.friendRequests || [];
 
     const countBadge = document.getElementById("homeFriendCountBadge");
-    if (countBadge) countBadge.textContent = `${friends.length}人`;
+    if (countBadge) {
+      const nextCount = `${friends.length}人`;
+      if (countBadge.textContent !== nextCount) countBadge.textContent = nextCount;
+    }
 
     const badge = document.getElementById("friendBadge");
     if (badge) {
-      if (requests.length > 0) {
-        badge.textContent = requests.length;
-        badge.classList.remove("hidden");
-      } else {
-        badge.classList.add("hidden");
-      }
+      const nextText = requests.length > 0 ? String(requests.length) : "";
+      if (badge.textContent !== nextText) badge.textContent = nextText;
+      badge.classList.toggle("hidden", requests.length === 0);
     }
 
+    // 申請数やフレンド一覧に変化があったときだけモーダルを再描画（点滅防止）
     const modal = document.getElementById("friendsModal");
     if (modal && !modal.classList.contains("hidden")) {
-      renderFriendsModal();
+      const sig = JSON.stringify({ f: friends, r: requests });
+      if (sig !== lastFriendsModalSignature) {
+        lastFriendsModalSignature = sig;
+        renderFriendsModal();
+      }
     }
   });
 };
-
-// ログイン状態が後からセットされた場合でも確実にリアルタイム監視を開始する安全装置
-setInterval(() => {
-  const user = currentUser || window.currentUser;
-  if (user && (!unsubscribeUserDoc || listeningUid !== user.uid)) {
-    initFriendRealtimeListener();
-  }
-}, 1000);
 
 // タブに戻ってきた瞬間にオンライン状態を即更新
 document.addEventListener("visibilitychange", () => {
@@ -236,7 +237,6 @@ async function renderFriendsModal() {
   const friendsListEl = document.getElementById("friendsList");
 
   try {
-    // 最新の自分データを直接取得して申請・フレンド一覧を即座に反映
     const mySnap = await getDoc(doc(db, "users", user.uid));
     if (mySnap.exists()) {
       playerStats = mySnap.data();
@@ -245,6 +245,7 @@ async function renderFriendsModal() {
 
     const requests = playerStats.friendRequests || [];
     const friends = playerStats.friends || [];
+    lastFriendsModalSignature = JSON.stringify({ f: friends, r: requests });
 
     if (requests.length > 0) {
       reqSec.classList.remove("hidden");
@@ -347,20 +348,39 @@ async function renderFriendsModal() {
   }
 }
 
-document.getElementById("openFriendsBtn")?.addEventListener("click", () => {
-  document.getElementById("friendsModal").classList.remove("hidden");
-  document.getElementById("friendSearchMsg").textContent = "";
-  renderFriendsModal();
-});
-document.getElementById("closeFriendsBtn")?.addEventListener("click", () => {
-  document.getElementById("friendsModal").classList.add("hidden");
-});
-document.getElementById("friendSearchBtn")?.addEventListener("click", () => {
-  const val = document.getElementById("friendSearchInput").value;
-  sendFriendRequestByName(val);
-});
-document.getElementById("refreshFriendsBtn")?.addEventListener("click", () => {
-  renderFriendsModal();
+// モーダルの開閉・検索・更新ボタン（どのタイミングでも確実に反応するイベント委譲方式）
+document.addEventListener("click", (e) => {
+  const closeBtn = e.target.closest("#closeFriendsBtn");
+  if (closeBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const modal = document.getElementById("friendsModal");
+    if (modal) modal.classList.add("hidden");
+    return;
+  }
+
+  const openBtn = e.target.closest("#openFriendsBtn");
+  if (openBtn) {
+    const modal = document.getElementById("friendsModal");
+    if (modal) modal.classList.remove("hidden");
+    const msgEl = document.getElementById("friendSearchMsg");
+    if (msgEl) msgEl.textContent = "";
+    renderFriendsModal();
+    return;
+  }
+
+  const searchBtn = e.target.closest("#friendSearchBtn");
+  if (searchBtn) {
+    const val = document.getElementById("friendSearchInput")?.value || "";
+    sendFriendRequestByName(val);
+    return;
+  }
+
+  const refreshBtn = e.target.closest("#refreshFriendsBtn");
+  if (refreshBtn) {
+    renderFriendsModal();
+    return;
+  }
 });
         // ----------------------------------------------------------------------------
         // 0. 8カテゴリー定義 ＆ キャラクターロスターデータ
