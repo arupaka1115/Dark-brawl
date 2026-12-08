@@ -1,3 +1,112 @@
+function getCoopFb() {
+  const fb = window.firebaseExports || {};
+  return {
+    db: window._coopDb || fb.db,
+    auth: window._coopAuth || fb.auth,
+    doc: window._coopDoc || fb.doc,
+    setDoc: window._coopSetDoc || fb.setDoc,
+    updateDoc: window._coopUpdateDoc || fb.updateDoc,
+    onSnapshot: window._coopOnSnapshot || fb.onSnapshot
+  };
+}
+
+window.coopState = window.coopState || {
+  active: false,
+  roomId: null,
+  role: null,
+  roomData: null,
+  unsubscribeRoom: null,
+  syncTimer: null
+};
+
+window.handleIncomingCoopInvite = function(userData) {
+  const invite = userData?.coopInvite;
+  const banner = document.getElementById("coopInviteBanner");
+  const textEl = document.getElementById("coopInviteText");
+  if (!banner || !textEl) return;
+
+  if (invite && invite.roomId && !window.coopState.active) {
+    if (Date.now() - (invite.createdAt || 0) < 180000) {
+      textEl.textContent = `${invite.fromName} さんから協力バトルの招待！`;
+      banner.dataset.roomId = invite.roomId;
+      banner.classList.remove("hidden");
+      return;
+    }
+  }
+  banner.classList.add("hidden");
+};
+
+function enterCoopRoom(roomId, role) {
+  const { db, doc, onSnapshot } = getCoopFb();
+  if (!db || !doc || !onSnapshot) return;
+
+  if (typeof window.leaveCoopRoom === "function") {
+    window.leaveCoopRoom(false);
+  }
+  window.coopState.active = true;
+  window.coopState.roomId = roomId;
+  window.coopState.role = role;
+
+  window.coopState.unsubscribeRoom = onSnapshot(doc(db, "rooms", roomId), (snap) => {
+    if (!snap.exists()) {
+      alert("ルームが解散されました。");
+      if (typeof window.leaveCoopRoom === "function") window.leaveCoopRoom(false);
+      return;
+    }
+    const data = snap.data();
+    window.coopState.roomData = data;
+
+    if (data.status === "closed") {
+      alert("ホストがルームを解散しました。");
+      if (typeof window.leaveCoopRoom === "function") window.leaveCoopRoom(false);
+      return;
+    }
+
+    if (data.status === "playing" && typeof gameState !== "undefined" && gameState.status !== "intro" && gameState.status !== "playing") {
+      if (typeof selectGameMode === "function") selectGameMode(data.mode, false);
+      if (typeof startGame === "function") {
+        startGame();
+      } else {
+        document.getElementById("homeScreen")?.classList.add("hidden");
+        document.getElementById("hudLayer")?.classList.remove("hidden");
+        if (typeof initMatch === "function") initMatch();
+      }
+      if (typeof window.startCoopBattleSync === "function") window.startCoopBattleSync();
+    }
+
+    if (data.status === "playing" && typeof gameState !== "undefined" && (gameState.status === "intro" || gameState.status === "playing")) {
+      if (typeof applyRemoteCoopPacket === "function") applyRemoteCoopPacket(data);
+    }
+  });
+}
+
+window.leaveCoopRoom = async function(notifyFirestore = true) {
+  if (window.coopState.syncTimer) clearInterval(window.coopState.syncTimer);
+  if (window.coopState.unsubscribeRoom) window.coopState.unsubscribeRoom();
+  const prevRoomId = window.coopState.roomId;
+  const prevRole = window.coopState.role;
+
+  window.coopState.active = false;
+  window.coopState.roomId = null;
+  window.coopState.role = null;
+  window.coopState.roomData = null;
+  window.coopState.syncTimer = null;
+  window.coopState.unsubscribeRoom = null;
+
+  document.getElementById("coopRoomModal")?.classList.add("hidden");
+
+  if (notifyFirestore && prevRoomId) {
+    const { db, doc, updateDoc } = getCoopFb();
+    if (!db || !doc || !updateDoc) return;
+    try {
+      if (prevRole === "host") {
+        await updateDoc(doc(db, "rooms", prevRoomId), { status: "closed" });
+      } else {
+        await updateDoc(doc(db, "rooms", prevRoomId), { "guest.joined": false, "guest.ready": false });
+      }
+    } catch (e) {}
+  }
+};
 function getSelectedBrawlerInfo(fallbackId = "blaze", fallbackName = "ブレイズ") {
   if (typeof window._detectMyCurrentBrawler === "function") {
     const detected = window._detectMyCurrentBrawler(null);
