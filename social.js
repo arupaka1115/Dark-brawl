@@ -1,4 +1,8 @@
 function getSelectedBrawlerInfo(fallbackId = "blaze", fallbackName = "ブレイズ") {
+  if (typeof window._detectMyCurrentBrawler === "function") {
+    const detected = window._detectMyCurrentBrawler(null);
+    if (detected && detected.id) return detected;
+  }
   const data = window.selectedData || (typeof selectedData !== "undefined" ? selectedData : null);
   if (data && data.id) {
     return { id: data.id, name: data.name || data.id };
@@ -19,7 +23,10 @@ window.inviteFriendToCoop = async function(friendUid, friendName) {
     const stats = window.playerStats || (typeof playerStats !== "undefined" ? playerStats : {});
     const myName = stats.username || "プレイヤー";
     const myChar = getSelectedBrawlerInfo("blaze", "ブレイズ");
+    const myTrophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(myChar.id) : 0;
     const mode = window.selectedGameMode || (typeof selectedGameMode !== "undefined" ? selectedGameMode : "diamond_hunt");
+
+    window._hostReadyInitialized = false;
 
     await setDoc(doc(db, "rooms", roomId), {
       status: "lobby",
@@ -29,13 +36,15 @@ window.inviteFriendToCoop = async function(friendUid, friendName) {
         name: myName,
         charId: myChar.id,
         charName: myChar.name,
-        ready: true
+        trophy: myTrophy,
+        ready: false
       },
       guest: {
         uid: friendUid,
         name: friendName,
         charId: "saital",
         charName: "ミコト",
+        trophy: 0,
         joined: false,
         ready: false
       },
@@ -61,25 +70,6 @@ window.inviteFriendToCoop = async function(friendUid, friendName) {
   }
 };
 
-// ロビー待機中にキャラを変更したときもサーバーへ自動同期する
-window.syncCoopSelectedCharacter = async function() {
-  if (!window.coopState?.active || !window.coopState?.roomId) return;
-  const { db, doc, updateDoc } = getCoopFb();
-  if (!db || !doc || !updateDoc) return;
-
-  const isHost = window.coopState.role === "host";
-  const myChar = getSelectedBrawlerInfo(isHost ? "blaze" : "saital", isHost ? "ブレイズ" : "ミコト");
-  const prefix = isHost ? "host" : "guest";
-
-  try {
-    await updateDoc(doc(db, "rooms", window.coopState.roomId), {
-      [`${prefix}.charId`]: myChar.id,
-      [`${prefix}.charName`]: myChar.name,
-      updatedAt: Date.now()
-    });
-  } catch (e) {}
-};
-
 document.addEventListener("click", async (e) => {
   // 招待に参加する
   if (e.target.closest("#acceptCoopInviteBtn")) {
@@ -94,12 +84,14 @@ document.addEventListener("click", async (e) => {
       await updateDoc(doc(db, "users", user.uid), { coopInvite: null });
 
       const myChar = getSelectedBrawlerInfo("saital", "ミコト");
+      const myTrophy = typeof window.getBrawlerTrophy === "function" ? window.getBrawlerTrophy(myChar.id) : 0;
 
       await updateDoc(doc(db, "rooms", roomId), {
         "guest.joined": true,
         "guest.ready": false,
         "guest.charId": myChar.id,
         "guest.charName": myChar.name,
+        "guest.trophy": myTrophy,
         updatedAt: Date.now()
       });
 
@@ -121,58 +113,8 @@ document.addEventListener("click", async (e) => {
     }
     return;
   }
-
-  // ゲスト準備OK切り替え（最新の選択キャラも同時にサーバーへ送信）
-  if (e.target.closest("#coopReadyToggleBtn")) {
-    if (!window.coopState.active || window.coopState.role !== "guest" || !window.coopState.roomData) {
-      alert("ルーム状態が取得できていません。一度入り直してください。");
-      return;
-    }
-    const { db, doc, updateDoc } = getCoopFb();
-    if (!db || !doc || !updateDoc) {
-      alert("通信エラー: Firestoreが初期化されていません。");
-      return;
-    }
-    try {
-      const nextReady = !window.coopState.roomData.guest.ready;
-      const myChar = getSelectedBrawlerInfo("saital", "ミコト");
-      await updateDoc(doc(db, "rooms", window.coopState.roomId), {
-        "guest.ready": nextReady,
-        "guest.charId": myChar.id,
-        "guest.charName": myChar.name,
-        updatedAt: Date.now()
-      });
-    } catch (err) {
-      alert("準備状態更新エラー: " + err.message);
-    }
-    return;
-  }
-
-  // ホストバトル開始
-  if (e.target.closest("#coopStartMatchBtn")) {
-    if (!window.coopState.active || window.coopState.role !== "host" || !window.coopState.roomData) return;
-    if (!window.coopState.roomData.guest.joined || !window.coopState.roomData.guest.ready) return;
-    const { db, doc, updateDoc } = getCoopFb();
-    try {
-      const myChar = getSelectedBrawlerInfo("blaze", "ブレイズ");
-      await updateDoc(doc(db, "rooms", window.coopState.roomId), {
-        "host.charId": myChar.id,
-        "host.charName": myChar.name,
-        status: "playing",
-        updatedAt: Date.now()
-      });
-    } catch (err) {
-      alert("バトル開始エラー: " + err.message);
-    }
-    return;
-  }
 });
 
-    requestAnimationFrame(syncCoopFrame);
-  }
-
-  requestAnimationFrame(syncCoopFrame);
-})();
 // ============================================================================
 // 7. 元の「プレイ」ボタンを「準備完了」に統合＋頭上トロフィー＆リーダー王冠(👑)＆味方タップでプロフ閲覧
 // ============================================================================
@@ -273,7 +215,7 @@ document.addEventListener("click", async (e) => {
     const btns = Array.from(document.querySelectorAll("#homeScreen button, button"));
     return btns.find((b) => {
       const t = (b.textContent || "").trim();
-      return t.includes("プレイ") || t.toUpperCase().includes("PLAY") || t.includes("バトル開始");
+      return t.includes("プレイ") || t.toUpperCase().includes("PLAY") || t.includes("バトル開始") || t.includes("準備完了");
     }) || null;
   }
 
@@ -298,7 +240,8 @@ document.addEventListener("click", async (e) => {
     }
 
     if (!foundId) {
-      if (typeof selectedData !== "undefined" && selectedData && selectedData.id) foundId = selectedData.id;
+      if (window.selectedData && window.selectedData.id) foundId = window.selectedData.id;
+      else if (typeof selectedData !== "undefined" && selectedData && selectedData.id) foundId = selectedData.id;
       else if (typeof selectedBrawler !== "undefined" && selectedBrawler) foundId = typeof selectedBrawler === "string" ? selectedBrawler : selectedBrawler.id;
       else if (typeof currentBrawler !== "undefined" && currentBrawler) foundId = typeof currentBrawler === "string" ? currentBrawler : currentBrawler.id;
       else if (typeof selectedRole !== "undefined" && selectedRole) foundId = selectedRole;
@@ -322,6 +265,7 @@ document.addEventListener("click", async (e) => {
 
     if (!foundId) return null;
     const rosterObj = (typeof BRAWLER_ROSTER !== "undefined") ? BRAWLER_ROSTER.find((b) => b.id === foundId) : null;
+    if (rosterObj) window.selectedData = rosterObj;
     return {
       id: foundId,
       name: (rosterObj && rosterObj.name) || (typeof selectedData !== "undefined" && selectedData && selectedData.name) || foundId
@@ -332,6 +276,9 @@ document.addEventListener("click", async (e) => {
 
   async function pushMyCharToRoom(force, clickedEl) {
     if (!window.coopState || !window.coopState.active || !window.coopState.roomId) return;
+    const { db, doc, updateDoc } = getCoopFb();
+    if (!db || !doc || !updateDoc) return;
+
     const cur = detectMyCurrentBrawler(clickedEl || null);
     if (!cur || !cur.id) return;
     if (!force && cur.id === lastSentCharId) return;
@@ -350,7 +297,7 @@ document.addEventListener("click", async (e) => {
     }
 
     try {
-      await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
+      await updateDoc(doc(db, "rooms", window.coopState.roomId), {
         [isHost ? "host.charId" : "guest.charId"]: cur.id,
         [isHost ? "host.charName" : "guest.charName"]: cur.name,
         [isHost ? "host.trophy" : "guest.trophy"]: myTrophy,
@@ -380,8 +327,9 @@ document.addEventListener("click", async (e) => {
       document.body.appendChild(box);
 
       document.getElementById("coopCleanLeaveBtn").onclick = () => {
-        const btn = document.getElementById("leaveCoopRoomBtn");
-        if (btn) btn.click();
+        if (typeof window.leaveCoopRoom === "function") {
+          window.leaveCoopRoom(true);
+        }
       };
     }
     return box;
@@ -623,12 +571,15 @@ document.addEventListener("click", async (e) => {
 
     const isHost = window.coopState.role === "host";
     const rData = window.coopState.roomData || {};
+    const { db, doc, updateDoc } = getCoopFb();
 
     if (isHost && rData.status === "lobby" && rData.host && rData.host.ready === true && !window._hostReadyInitialized) {
       window._hostReadyInitialized = true;
-      try {
-        await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), { "host.ready": false });
-      } catch (e) {}
+      if (db && doc && updateDoc) {
+        try {
+          await updateDoc(doc(db, "rooms", window.coopState.roomId), { "host.ready": false });
+        } catch (e) {}
+      }
     }
 
     if (!isPlaying) {
@@ -656,6 +607,9 @@ document.addEventListener("click", async (e) => {
               e.preventDefault();
               e.stopImmediatePropagation();
 
+              const fb = getCoopFb();
+              if (!fb.db || !fb.doc || !fb.updateDoc) return;
+
               const h = window.coopState.role === "host";
               const curData = window.coopState.roomData || {};
               const curReady = h ? !!(curData.host && curData.host.ready) : !!(curData.guest && curData.guest.ready);
@@ -666,7 +620,7 @@ document.addEventListener("click", async (e) => {
 
               await pushMyCharToRoom(true, null);
               try {
-                await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
+                await fb.updateDoc(fb.doc(fb.db, "rooms", window.coopState.roomId), {
                   [h ? "host.ready" : "guest.ready"]: nextReady,
                   updatedAt: Date.now()
                 });
@@ -690,13 +644,15 @@ document.addEventListener("click", async (e) => {
       if (isHost && rData.status === "lobby" && guestJoined && hostReady && guestReady && !matchLaunching) {
         matchLaunching = true;
         await pushMyCharToRoom(true, null);
-        try {
-          await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), {
-            status: "playing",
-            startedAt: Date.now()
-          });
-        } catch (e) {
-          matchLaunching = false;
+        if (db && doc && updateDoc) {
+          try {
+            await updateDoc(doc(db, "rooms", window.coopState.roomId), {
+              status: "playing",
+              startedAt: Date.now()
+            });
+          } catch (e) {
+            matchLaunching = false;
+          }
         }
       }
 
@@ -705,9 +661,11 @@ document.addEventListener("click", async (e) => {
       const curMode = (isHost && typeof selectedGameMode !== "undefined") ? selectedGameMode : null;
       if (isHost && curMode && curMode !== lastSentMode) {
         lastSentMode = curMode;
-        try {
-          await coopUpdateDoc(coopDoc(coopDb, "rooms", window.coopState.roomId), { mode: curMode });
-        } catch (e) {}
+        if (db && doc && updateDoc) {
+          try {
+            await updateDoc(doc(db, "rooms", window.coopState.roomId), { mode: curMode });
+          } catch (e) {}
+        }
       }
       return;
     }
