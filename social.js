@@ -382,7 +382,7 @@ function lockEntityToRemote(ent) {
 }
 
 function setEntityPosByCoop(ent, nx, ny) {
-  if (!ent) return;
+  if (!ent || typeof nx !== "number" || typeof ny !== "number") return;
   lockEntityToRemote(ent);
   ent._allowCoopWrite = true;
   ent.x = nx;
@@ -406,8 +406,8 @@ function setEntityPosByCoop(ent, nx, ny) {
 
       const friendEnt = getOrAssignCoopFriendEntity();
 
+      // パートナー（ホスト側からはゲスト、ゲスト側からはホスト）の同期
       if (friendEnt) {
-        lockEntityToRemote(friendEnt);
         friendEnt.aiTimer = 999;
         friendEnt.attackCooldown = 999;
         friendEnt.superCooldown = 999;
@@ -415,6 +415,7 @@ function setEntityPosByCoop(ent, nx, ny) {
         friendEnt.shootTimer = 999;
 
         if (friendEnt.remoteState) {
+          lockEntityToRemote(friendEnt);
           const r = friendEnt.remoteState;
           friendEnt.vx = r.vx || 0;
           friendEnt.vy = r.vy || 0;
@@ -439,21 +440,27 @@ function setEntityPosByCoop(ent, nx, ny) {
         }
       }
 
-      if (isGuest) {
+      // ゲスト側：味方Bot＆敵Botをチーム別（青チーム順・赤チーム順）でホストと1対1同期
+      if (isGuest && Array.isArray(window.coopState.remoteBots) && window.coopState.remoteBots.length > 0) {
         const localBots = gameState.entities.filter((e) => !e.isPlayer && !e.isCoopFriend);
-        for (const ent of localBots) {
-          lockEntityToRemote(ent);
-          ent.aiTimer = 999;
-          ent.attackCooldown = 999;
-          ent.superCooldown = 999;
-          ent.botShootTimer = 999;
-          ent.shootTimer = 999;
-        }
+        const localBlueBots = localBots.filter((e) => e.team === "blue");
+        const localRedBots = localBots.filter((e) => e.team !== "blue");
 
-        if (Array.isArray(window.coopState.remoteBots)) {
-          window.coopState.remoteBots.forEach((rb, idx) => {
-            const botEnt = localBots.find((e) => e.id === rb.id) || localBots[idx];
-            if (!botEnt) return;
+        const remoteBlueBots = window.coopState.remoteBots.filter((b) => b.team === "blue");
+        const remoteRedBots = window.coopState.remoteBots.filter((b) => b.team !== "blue");
+
+        const syncBotGroup = (locals, remotes) => {
+          locals.forEach((botEnt, idx) => {
+            const rb = remotes[idx];
+            if (!rb) return;
+
+            lockEntityToRemote(botEnt);
+            botEnt.aiTimer = 999;
+            botEnt.attackCooldown = 999;
+            botEnt.superCooldown = 999;
+            botEnt.botShootTimer = 999;
+            botEnt.shootTimer = 999;
+
             if (rb.role && botEnt.role !== rb.role) botEnt.role = rb.role;
             botEnt.vx = rb.vx || 0;
             botEnt.vy = rb.vy || 0;
@@ -465,7 +472,7 @@ function setEntityPosByCoop(ent, nx, ny) {
 
             if (typeof rb.x === "number" && typeof rb.y === "number") {
               const dist = Math.hypot(rb.x - botEnt.x, rb.y - botEnt.y);
-              if (dist > 120) {
+              if (dist > 140) {
                 setEntityPosByCoop(botEnt, rb.x, rb.y);
               } else {
                 setEntityPosByCoop(
@@ -476,7 +483,10 @@ function setEntityPosByCoop(ent, nx, ny) {
               }
             }
           });
-        }
+        };
+
+        syncBotGroup(localBlueBots, remoteBlueBots);
+        syncBotGroup(localRedBots, remoteRedBots);
       }
     }
 
