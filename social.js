@@ -358,7 +358,38 @@ function applyRemoteCoopPacket(data) {
   }
 }
 
-// 5. 毎フレームの描画タイミングで味方AIを完全停止し、受信座標・Bot座標で上書き
+// 5. AIによる位置上書きを完全ブロックし、受信座標だけを反映するロック式同期
+function lockEntityToRemote(ent) {
+  if (!ent || ent._coopPosLocked) return;
+  ent._coopPosLocked = true;
+  let lockedX = ent.x;
+  let lockedY = ent.y;
+
+  Object.defineProperty(ent, "x", {
+    configurable: true,
+    get() { return lockedX; },
+    set(val) {
+      if (ent._allowCoopWrite) lockedX = val;
+    }
+  });
+  Object.defineProperty(ent, "y", {
+    configurable: true,
+    get() { return lockedY; },
+    set(val) {
+      if (ent._allowCoopWrite) lockedY = val;
+    }
+  });
+}
+
+function setEntityPosByCoop(ent, nx, ny) {
+  if (!ent) return;
+  lockEntityToRemote(ent);
+  ent._allowCoopWrite = true;
+  ent.x = nx;
+  ent.y = ny;
+  ent._allowCoopWrite = false;
+}
+
 (function installCoopFrameSync() {
   if (window._coopRafInstalled) return;
   window._coopRafInstalled = true;
@@ -368,9 +399,15 @@ function applyRemoteCoopPacket(data) {
     const isGuest = isCoop && window.coopState.role === "guest";
 
     if (isCoop && typeof gameState !== "undefined" && Array.isArray(gameState.entities)) {
+      // 同期タイマーが万が一未起動なら即起動
+      if (window.coopState.roomData?.status === "playing" && !window.coopState.syncTimer && typeof window.startCoopBattleSync === "function") {
+        window.startCoopBattleSync();
+      }
+
       const friendEnt = getOrAssignCoopFriendEntity();
 
       if (friendEnt) {
+        lockEntityToRemote(friendEnt);
         friendEnt.aiTimer = 999;
         friendEnt.attackCooldown = 999;
         friendEnt.superCooldown = 999;
@@ -387,13 +424,17 @@ function applyRemoteCoopPacket(data) {
           friendEnt.dead = !!r.dead;
           friendEnt.gems = r.gems ?? friendEnt.gems;
 
-          const dist = Math.hypot((r.x ?? friendEnt.x) - friendEnt.x, (r.y ?? friendEnt.y) - friendEnt.y);
-          if (dist > 180) {
-            friendEnt.x = r.x;
-            friendEnt.y = r.y;
-          } else {
-            friendEnt.x += (r.x - friendEnt.x) * 0.7;
-            friendEnt.y += (r.y - friendEnt.y) * 0.7;
+          if (typeof r.x === "number" && typeof r.y === "number") {
+            const dist = Math.hypot(r.x - friendEnt.x, r.y - friendEnt.y);
+            if (dist > 180) {
+              setEntityPosByCoop(friendEnt, r.x, r.y);
+            } else {
+              setEntityPosByCoop(
+                friendEnt,
+                friendEnt.x + (r.x - friendEnt.x) * 0.75,
+                friendEnt.y + (r.y - friendEnt.y) * 0.75
+              );
+            }
           }
         }
       }
@@ -401,6 +442,7 @@ function applyRemoteCoopPacket(data) {
       if (isGuest) {
         const localBots = gameState.entities.filter((e) => !e.isPlayer && !e.isCoopFriend);
         for (const ent of localBots) {
+          lockEntityToRemote(ent);
           ent.aiTimer = 999;
           ent.attackCooldown = 999;
           ent.superCooldown = 999;
@@ -421,13 +463,17 @@ function applyRemoteCoopPacket(data) {
             botEnt.dead = !!rb.dead;
             botEnt.gems = rb.gems ?? botEnt.gems;
 
-            const dist = Math.hypot((rb.x ?? botEnt.x) - botEnt.x, (rb.y ?? botEnt.y) - botEnt.y);
-            if (dist > 120) {
-              botEnt.x = rb.x;
-              botEnt.y = rb.y;
-            } else {
-              botEnt.x += (rb.x - botEnt.x) * 0.8;
-              botEnt.y += (rb.y - botEnt.y) * 0.8;
+            if (typeof rb.x === "number" && typeof rb.y === "number") {
+              const dist = Math.hypot(rb.x - botEnt.x, rb.y - botEnt.y);
+              if (dist > 120) {
+                setEntityPosByCoop(botEnt, rb.x, rb.y);
+              } else {
+                setEntityPosByCoop(
+                  botEnt,
+                  botEnt.x + (rb.x - botEnt.x) * 0.85,
+                  botEnt.y + (rb.y - botEnt.y) * 0.85
+                );
+              }
             }
           });
         }
