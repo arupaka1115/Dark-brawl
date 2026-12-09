@@ -107,6 +107,16 @@
                     range: 120,
                     damage: 620
                 },
+                magnarts: {
+                    category: "heavy",
+                    maxHp: 11200,
+                    speed: 110,
+                    radius: 22,
+                    reloadTime: 1.8,
+                    maxAmmo: 1.0,
+                    range: 420,
+                    damage: 450
+                },
                 knight: {
                     category: "heavy",
                     maxHp: 7800,
