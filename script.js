@@ -257,7 +257,7 @@
         function fireBrawlerAttack(shooter, angle, overrideAimDist = null) {
             if (gameState.soccer.active && gameState.soccer.goalResetTimer > 0) return;
             if (gameState.knockout.active && gameState.knockout.roundResetTimer > 0) return;
-            if (shooter.dead || shooter.isPuppet || shooter.rearnUltTimer > 0 || shooter.ammo < 1.0 || shooter.attackCooldown > 0 || shooter.dashTimer > 0) return;
+            if (shooter.dead || shooter.isPuppet || shooter.rearnUltTimer > 0 || shooter.ammo < 0.999 || shooter.attackCooldown > 0 || shooter.dashTimer > 0) return;
 
             // サッカーモードでボール所持中なら通常シュートを放つ
             if (gameState.soccer.active && gameState.soccer.ball.holderId === shooter.id) {
@@ -266,7 +266,45 @@
                 return;
             }
 
-            if (shooter.role === "blaze") {
+                   } else if (shooter.role === "magnarts") {
+                // マグナーツ（ヘビー・1発装填・ダメージ450）
+                shooter.ammo = Math.max(0, shooter.ammo - 1.0);
+                shooter.facingAngle = angle;
+                shooter.attackCooldown = 0.35;
+                shooter.revealedTimer = 1.5;
+                shooter.outOfCombatTimer = 0;
+
+                if (shooter.isPlayer) {
+                    sound.playShoot ? sound.playShoot() : sound.playSniperShoot();
+                }
+
+                const speed = 640;
+                const life = (shooter.range || 420) / speed;
+                const forwardX = Math.cos(angle);
+                const forwardY = Math.sin(angle);
+                const startX = shooter.x + forwardX * 26;
+                const startY = shooter.y + forwardY * 26;
+
+                gameState.projectiles.push({
+                    ownerId: shooter.id,
+                    team: shooter.team,
+                    type: "magnarts_shot",
+                    x: startX,
+                    y: startY,
+                    vx: forwardX * speed,
+                    vy: forwardY * speed,
+                    radius: 13,
+                    damage: 450,
+                    healAmount: 0,
+                    life: life,
+                    maxLife: life,
+                    ultGain: 12,
+                    piercing: false,
+                    wallPiercing: false,
+                    hitEntityIds: new Set()
+                });
+                spawnParticles(startX, startY, "#38bdf8", 8, 140);
+                if (shooter.role === "blaze") {
                 // ブレイズ（アタックディーラー）：横に並んだ3つの玉を発射！（ウルトチャージを14%→9%に調整）
                 shooter.ammo -= 1.0;
                 shooter.attackCooldown = 0.22;
@@ -683,44 +721,6 @@
                     });
                     spawnParticles(startX, startY, isSuperSting ? "#facc15" : "#fde047", isSuperSting ? 12 : 6, 140);
                 }
-                    } else if (shooter.role === "magnarts") {
-                // マグナーツ（ヘビー・1発装填・ダメージ450）
-                shooter.ammo = Math.max(0, shooter.ammo - 1.0);
-                shooter.facingAngle = angle;
-                shooter.attackCooldown = 0.35;
-                shooter.revealedTimer = 1.5;
-                shooter.outOfCombatTimer = 0;
-
-                if (shooter.isPlayer) {
-                    sound.playShoot ? sound.playShoot() : sound.playSniperShoot();
-                }
-
-                const speed = 640;
-                const life = (shooter.range || 420) / speed;
-                const forwardX = Math.cos(angle);
-                const forwardY = Math.sin(angle);
-                const startX = shooter.x + forwardX * 26;
-                const startY = shooter.y + forwardY * 26;
-
-                gameState.projectiles.push({
-                    ownerId: shooter.id,
-                    team: shooter.team,
-                    type: "magnarts_shot",
-                    x: startX,
-                    y: startY,
-                    vx: forwardX * speed,
-                    vy: forwardY * speed,
-                    radius: 13,
-                    damage: 450,
-                    healAmount: 0,
-                    life: life,
-                    maxLife: life,
-                    ultGain: 12,
-                    piercing: false,
-                    wallPiercing: false,
-                    hitEntityIds: new Set()
-                });
-                spawnParticles(startX, startY, "#38bdf8", 8, 140);
             } else if (shooter.role === "knight" || shooter.role === "witch") {
                 // AI専用キャラの通常攻撃処理
                 shooter.ammo -= 1.0;
