@@ -266,7 +266,7 @@
                 return;
             }
 
-                   } else if (shooter.role === "magnarts") {
+                } else if (shooter.role === "magnarts") {
                 // マグナーツ（ヘビー・1発装填・ダメージ450）
                 shooter.ammo = Math.max(0, shooter.ammo - 1.0);
                 shooter.facingAngle = angle;
