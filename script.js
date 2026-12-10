@@ -207,6 +207,9 @@
                 foreverChargedShot: false, // 400弾を当てた後、次弾が1500になるフラグ
                 foreverHuntActive: false, // 目の先の範囲にHP1/3以下の敵がいるか
                 foreverUltTimer: 0, // ウルト発動中の5秒カウント（リロード4＆広角600連撃）
+                magnartsUltTimer: 0, // マグナーツウルト発動中の5秒カウント（リロード3＆1秒リロード＆140px・500ダメ弾）
+                magnartsPullTimer: 0, // ウルト発動後2秒間の味方引き寄せタイマー
+                baseReloadTime: null, // 通常時のリロード時間バックアップ
                 foreverSwingAnim: 0,
                 foreverSwingAngle: 0,
                 stats: { kills: 0, deaths: 0, damageDealt: 0, damageTaken: 0, healAmount: 0 }
