@@ -719,7 +719,6 @@
                     hitEntityIds: new Set()
                 });
                 spawnParticles(startX, startY, "#38bdf8", 8, 140);
-            }
             } else if (shooter.role === "knight" || shooter.role === "witch") {
                 // AI専用キャラの通常攻撃処理
                 shooter.ammo -= 1.0;
