@@ -6469,63 +6469,43 @@
                 ctx.beginPath();
                 ctx.arc(ex, ey, 5.5, 0, Math.PI, true);
                 ctx.fill();
-            } else if (player.role === "magnarts") {
-                const range = player.range || 420;
-                const dist = getAimRayDistance(player.x, player.y, angle, range);
-                const ex = player.x + fwdX * dist;
-                const ey = player.y + fwdY * dist;
+     } else if (player.role === "magnarts") {
                 const isUltBuffed = player.magnartsUltTimer > 0;
 
                 if (isUltBuffed) {
-                    // ウルト強化中：半径70の円形攻撃ガイド（通過帯＋着弾点の半径70円）
+                    // ウルト強化中：自分を中心とした半径70の丸いエイム表示のみ
                     const orbRadius = 70;
 
-                    // 通過する範囲帯（直径140px）
-                    ctx.strokeStyle = "rgba(147, 197, 253, 0.18)";
-                    ctx.lineWidth = orbRadius * 2;
-                    ctx.lineCap = "round";
+                    ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
                     ctx.beginPath();
                     ctx.moveTo(player.x, player.y);
-                    ctx.lineTo(ex, ey);
-                    ctx.stroke();
-
-                    // 中心ライン
-                    ctx.strokeStyle = "rgba(255, 255, 255, 0.7)";
-                    ctx.lineWidth = 2.5;
-                    ctx.setLineDash([8, 6]);
-                    ctx.beginPath();
-                    ctx.moveTo(player.x, player.y);
-                    ctx.lineTo(ex, ey);
-                    ctx.stroke();
-                    ctx.setLineDash([]);
-
-                    // 着弾地点の半径70の円形範囲（赤・青ツートン）
-                    ctx.fillStyle = "rgba(239, 68, 68, 0.2)";
-                    ctx.beginPath();
-                    ctx.moveTo(ex, ey);
-                    ctx.arc(ex, ey, orbRadius, angle - Math.PI / 2, angle + Math.PI / 2);
+                    ctx.arc(player.x, player.y, orbRadius, -Math.PI / 2, Math.PI / 2);
                     ctx.closePath();
                     ctx.fill();
 
-                    ctx.fillStyle = "rgba(59, 130, 246, 0.2)";
+                    ctx.fillStyle = "rgba(59, 130, 246, 0.22)";
                     ctx.beginPath();
-                    ctx.moveTo(ex, ey);
-                    ctx.arc(ex, ey, orbRadius, angle + Math.PI / 2, angle + Math.PI * 1.5);
+                    ctx.moveTo(player.x, player.y);
+                    ctx.arc(player.x, player.y, orbRadius, Math.PI / 2, Math.PI * 1.5);
                     ctx.closePath();
                     ctx.fill();
 
                     ctx.lineWidth = 3.5;
                     ctx.strokeStyle = "#ef4444";
                     ctx.beginPath();
-                    ctx.arc(ex, ey, orbRadius, angle - Math.PI / 2, angle + Math.PI / 2);
+                    ctx.arc(player.x, player.y, orbRadius, -Math.PI / 2, Math.PI / 2);
                     ctx.stroke();
 
                     ctx.strokeStyle = "#3b82f6";
                     ctx.beginPath();
-                    ctx.arc(ex, ey, orbRadius, angle + Math.PI / 2, angle + Math.PI * 1.5);
+                    ctx.arc(player.x, player.y, orbRadius, Math.PI / 2, Math.PI * 1.5);
                     ctx.stroke();
                 } else {
                     // 通常時：真ん中の太い直線＋赤と青の交差する軌道ガイド
+                    const range = player.range || 420;
+                    const dist = getAimRayDistance(player.x, player.y, angle, range);
+                    const ex = player.x + fwdX * dist;
+                    const ey = player.y + fwdY * dist;
                     const spread = 46;
 
                     ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
