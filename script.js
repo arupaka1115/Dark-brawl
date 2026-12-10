@@ -5160,10 +5160,27 @@
                     ctx.beginPath();
                     ctx.arc(0, -6, p.radius * 1.7, 0, Math.PI * 2);
                     ctx.fill();
+                } else if (p.type === "magnarts_shot") {
+                    const grad = ctx.createRadialGradient(0, -6, 1, 0, -6, p.radius * 1.8);
+                    grad.addColorStop(0, "rgba(224, 242, 254, 1)");
+                    grad.addColorStop(0.5, "rgba(56, 189, 248, 0.9)");
+                    grad.addColorStop(1, "rgba(14, 165, 233, 0)");
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(0, -6, p.radius * 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = "#e0f2fe";
+                    ctx.strokeStyle = "#0284c7";
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(0, -6, p.radius * 0.7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
                 } else if (p.type === "rearn_homing") {
                     const grad = ctx.createRadialGradient(0, -6, 2, 0, -6, p.radius * 2.0);
-                    grad.addColorStop(0, "rgba(254, 205, 211, 1)");
-                    grad.addColorStop(0.45, "rgba(225, 29, 72, 0.9)");
+                    grad.addColorStop(0, "rgba(243, 232, 255, 1)");
+                    grad.addColorStop(0.45, "rgba(147, 51, 234, 0.9)");
                     grad.addColorStop(0.8, "rgba(15, 10, 25, 0.7)");
                     grad.addColorStop(1, "rgba(15, 10, 25, 0)");
                     ctx.fillStyle = grad;
@@ -5172,7 +5189,7 @@
                     ctx.fill();
 
                     ctx.fillStyle = "#09080f";
-                    ctx.strokeStyle = "#f43f5e";
+                    ctx.strokeStyle = "#a855f7";
                     ctx.lineWidth = 1.6;
                     ctx.beginPath();
                     ctx.arc(0, -6, p.radius * 0.65, 0, Math.PI * 2);
