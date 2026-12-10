@@ -5286,25 +5286,25 @@
                     ctx.arc(0, -6, p.radius * 0.7, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.stroke();
-              } else if (proj.type === "magnarts_ult_orb") {
+} else if (p.type === "magnarts_ult_orb") {
                 // マグナーツ強化通常攻撃：半径70の円形マグネットフィールド（N極・赤 / S極・青）
                 const spin = performance.now() * 0.008;
                 ctx.save();
-                ctx.translate(proj.x, proj.y);
+                ctx.translate(p.x, p.y);
                 ctx.rotate(spin);
 
                 // 半円ずつ赤と青の円形塗りつぶし
                 ctx.fillStyle = "rgba(239, 68, 68, 0.32)";
                 ctx.beginPath();
                 ctx.moveTo(0, 0);
-                ctx.arc(0, 0, proj.radius, 0, Math.PI);
+                ctx.arc(0, 0, p.radius, 0, Math.PI);
                 ctx.closePath();
                 ctx.fill();
 
                 ctx.fillStyle = "rgba(59, 130, 246, 0.32)";
                 ctx.beginPath();
                 ctx.moveTo(0, 0);
-                ctx.arc(0, 0, proj.radius, Math.PI, Math.PI * 2);
+                ctx.arc(0, 0, p.radius, Math.PI, Math.PI * 2);
                 ctx.closePath();
                 ctx.fill();
 
@@ -5312,12 +5312,12 @@
                 ctx.lineWidth = 4;
                 ctx.strokeStyle = "#ef4444";
                 ctx.beginPath();
-                ctx.arc(0, 0, proj.radius, 0, Math.PI);
+                ctx.arc(0, 0, p.radius, 0, Math.PI);
                 ctx.stroke();
 
                 ctx.strokeStyle = "#3b82f6";
                 ctx.beginPath();
-                ctx.arc(0, 0, proj.radius, Math.PI, Math.PI * 2);
+                ctx.arc(0, 0, p.radius, Math.PI, Math.PI * 2);
                 ctx.stroke();
 
                 // 中心コア
@@ -5326,24 +5326,6 @@
                 ctx.arc(0, 0, 12, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
-                } else if (p.type === "rearn_homing") {
-                    const grad = ctx.createRadialGradient(0, -6, 2, 0, -6, p.radius * 2.0);
-                    grad.addColorStop(0, "rgba(243, 232, 255, 1)");
-                    grad.addColorStop(0.45, "rgba(147, 51, 234, 0.9)");
-                    grad.addColorStop(0.8, "rgba(15, 10, 25, 0.7)");
-                    grad.addColorStop(1, "rgba(15, 10, 25, 0)");
-                    ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.arc(0, -6, p.radius * 2.0, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = "#09080f";
-                    ctx.strokeStyle = "#a855f7";
-                    ctx.lineWidth = 1.6;
-                    ctx.beginPath();
-                    ctx.arc(0, -6, p.radius * 0.65, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
                 } else if (p.type === "forever_sting" || p.type === "forever_super_sting") {
                     const angle = Math.atan2(p.vy, p.vx);
                     const isSuper = p.type === "forever_super_sting";
