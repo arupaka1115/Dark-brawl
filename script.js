@@ -710,22 +710,23 @@
                 gameState.projectiles.push({
                     ownerId: shooter.id,
                     team: shooter.team,
-                    type: "magnarts_shot",
+                    type: isUltBuffed ? "magnarts_ult_orb" : "magnarts_shot",
                     x: startX,
                     y: startY,
                     vx: forwardX * speed,
                     vy: forwardY * speed,
-                    radius: isUltBuffed ? 140 : 14, // ウルト中はウルト範囲(420)の1/3 = 140px
+                    radius: isUltBuffed ? 70 : 14, // ウルト中は半径70の円形攻撃
                     damage: isUltBuffed ? 500 : 280,
                     healAmount: 0,
                     life: life,
                     maxLife: life,
                     ultGain: isUltBuffed ? 0 : 12,
-                    piercing: isUltBuffed, // 140pxの巨大弾なので複数ヒット可能
+                    piercing: isUltBuffed, // 半径70の円形範囲で複数ヒット
                     wallPiercing: false,
                     hitEntityIds: new Set()
                 });
-                spawnParticles(startX, startY, "#38bdf8", isUltBuffed ? 16 : 8, 160);
+                spawnParticles(startX, startY, "#ef4444", isUltBuffed ? 10 : 4, 150);
+                spawnParticles(startX, startY, "#3b82f6", isUltBuffed ? 10 : 4, 150);
             } else if (shooter.role === "knight" || shooter.role === "witch") {
                 // AI専用キャラの通常攻撃処理
                 shooter.ammo -= 1.0;
