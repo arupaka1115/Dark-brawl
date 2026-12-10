@@ -687,7 +687,6 @@
                     spawnParticles(startX, startY, isSuperSting ? "#facc15" : "#fde047", isSuperSting ? 12 : 6, 140);
                 }
             } else if (shooter.role === "magnarts") {
-  } else if (shooter.role === "magnarts") {
                 shooter.ammo -= 1.0;
                 shooter.facingAngle = angle;
                 shooter.revealedTimer = 1.5;
