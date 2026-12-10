@@ -2187,6 +2187,77 @@
                     }
                 }
 
+                // フォーエバー専用：ウルト5秒間タイマー＆リロード4管理
+                if (ent.role === "forever" && ent.foreverUltTimer > 0) {
+                    ent.foreverUltTimer -= dt;
+                    if (ent.foreverUltTimer <= 0) {
+                        ent.foreverUltTimer = 0;
+                        ent.maxAmmo = 1.0;
+                        ent.ammo = Math.min(1.0, ent.ammo);
+                        if (ent.isPlayer) showToast("ホーネット・ラッシュ終了！");
+                    }
+                }
+
+                // マグナーツ専用：2秒間の味方全員引き寄せ＆5秒間のリロード3・1秒チャージ管理
+                if (ent.role === "magnarts") {
+                    if (ent.magnartsPullTimer > 0) {
+                        ent.magnartsPullTimer = Math.max(0, ent.magnartsPullTimer - dt);
+                        const pullRadius = 420; // ウルト範囲（2倍）
+                        const pullSpeed = 360;  // 引き寄せ速度（px/秒）
+
+                        for (const ally of gameState.entities) {
+                            if (ally.dead || ally.id === ent.id || ally.team !== ent.team) continue;
+                            const dx = ent.x - ally.x;
+                            const dy = ent.y - ally.y;
+                            const dist = Math.hypot(dx, dy);
+
+                            // 半径420px以内の味方をマグナーツのそば（42px手前）まで引き寄せる
+                            if (dist > 42 && dist <= pullRadius) {
+                                const step = Math.min(dist - 42, pullSpeed * dt);
+                                const nx = ally.x + (dx / dist) * step;
+                                const ny = ally.y + (dy / dist) * step;
+
+                                // 壁にめり込まないか確認して移動
+                                const col = Math.floor(nx / TILE_SIZE);
+                                const row = Math.floor(ny / TILE_SIZE);
+                                if (row >= 0 && row < MAP_ROWS && col >= 0 && col < MAP_COLS) {
+                                    const tile = gameState.map[row][col];
+                                    if (tile !== 1 && tile !== 5) {
+                                        ally.x = nx;
+                                        ally.y = ny;
+                                    }
+                                }
+                            }
+                        }
+
+                        // 引き寄せ中の磁力エフェクト
+                        if (Math.random() < 0.45) {
+                            const rAng = Math.random() * Math.PI * 2;
+                            const rDist = 60 + Math.random() * 340;
+                            spawnParticles(
+                                ent.x + Math.cos(rAng) * rDist,
+                                ent.y + Math.sin(rAng) * rDist,
+                                Math.random() < 0.5 ? "#ef4444" : "#3b82f6",
+                                1,
+                                90
+                            );
+                        }
+                    }
+
+                    if (ent.magnartsUltTimer > 0) {
+                        ent.magnartsUltTimer -= dt;
+                        if (ent.magnartsUltTimer <= 0) {
+                            ent.magnartsUltTimer = 0;
+                            ent.maxAmmo = 1.0;
+                            ent.ammo = Math.min(1.0, ent.ammo);
+                            if (ent.baseReloadTime !== null) {
+                                ent.reloadTime = ent.baseReloadTime;
+                            }
+                            if (ent.isPlayer) showToast("マグネティック・オーバードライブ終了！");
+                        }
+                    }
+                }
+
                 if (ent.ammo < ent.maxAmmo) {
                     const activeReloadTime = (ent.role === "forever" && ent.foreverUltTimer > 0) ? 0.6 : ent.reloadTime;
                     ent.ammo = Math.min(ent.maxAmmo, ent.ammo + dt / activeReloadTime);
