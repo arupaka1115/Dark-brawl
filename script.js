@@ -6233,13 +6233,29 @@
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
-            } else if (player.role === "magnarts") {
-                // マグナーツ通常攻撃：赤と青の交差する軌道ガイド
+       } else if (player.role === "magnarts") {
+                // マグナーツ通常攻撃：真ん中の太い直線＋赤と青の交差する軌道ガイド
                 const range = player.range || 420;
                 const dist = getAimRayDistance(player.x, player.y, angle, range);
                 const ex = player.x + fwdX * dist;
                 const ey = player.y + fwdY * dist;
                 const spread = 46;
+
+                // 真ん中の太い直線ガイド（外枠オーラ＋芯線）
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+                ctx.lineWidth = 18;
+                ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.moveTo(player.x, player.y);
+                ctx.lineTo(ex, ey);
+                ctx.stroke();
+
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(player.x, player.y);
+                ctx.lineTo(ex, ey);
+                ctx.stroke();
 
                 // 赤の曲線（右から左へ交差）
                 const redCtrlX = player.x + fwdX * (dist * 0.5) + perpX * spread;
@@ -6277,6 +6293,16 @@
                 ctx.quadraticCurveTo(blueCtrlX, blueCtrlY, ex, ey);
                 ctx.stroke();
                 ctx.setLineDash([]);
+
+                // 着弾点の赤×青クロスマーカー
+                ctx.fillStyle = "#ef4444";
+                ctx.beginPath();
+                ctx.arc(ex, ey, 5.5, 0, Math.PI, false);
+                ctx.fill();
+                ctx.fillStyle = "#3b82f6";
+                ctx.beginPath();
+                ctx.arc(ex, ey, 5.5, 0, Math.PI, true);
+                ctx.fill();
 
                 // 着弾点の赤×青クロスマーカー
                 ctx.fillStyle = "#ef4444";
