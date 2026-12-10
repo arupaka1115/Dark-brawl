@@ -686,7 +686,7 @@
                     });
                     spawnParticles(startX, startY, isSuperSting ? "#facc15" : "#fde047", isSuperSting ? 12 : 6, 140);
                 }
-            } else if (shooter.role === "magnarts") {
+} else if (shooter.role === "magnarts") {
                 shooter.ammo -= 1.0;
                 shooter.facingAngle = angle;
                 shooter.revealedTimer = 1.5;
@@ -700,33 +700,57 @@
                     else sound.playShoot();
                 }
 
-                const speed = isUltBuffed ? 760 : 680;
-                const life = (shooter.range || 420) / speed;
-                const forwardX = Math.cos(angle);
-                const forwardY = Math.sin(angle);
-                const startX = shooter.x + forwardX * 26;
-                const startY = shooter.y + forwardY * 26;
+                if (isUltBuffed) {
+                    // ウルト強化中：自分を中心とした半径70の円形磁力パルス（500ダメージ）
+                    gameState.projectiles.push({
+                        ownerId: shooter.id,
+                        team: shooter.team,
+                        type: "magnarts_ult_orb",
+                        x: shooter.x,
+                        y: shooter.y,
+                        vx: 0,
+                        vy: 0,
+                        radius: 70,
+                        damage: 500,
+                        healAmount: 0,
+                        life: 0.22,
+                        maxLife: 0.22,
+                        ultGain: 0,
+                        piercing: true,
+                        wallPiercing: true,
+                        hitEntityIds: new Set()
+                    });
+                    spawnParticles(shooter.x, shooter.y, "#ef4444", 12, 180);
+                    spawnParticles(shooter.x, shooter.y, "#3b82f6", 12, 180);
+                } else {
+                    // 通常時：前方にマグネット弾を発射
+                    const speed = 680;
+                    const life = (shooter.range || 420) / speed;
+                    const forwardX = Math.cos(angle);
+                    const forwardY = Math.sin(angle);
+                    const startX = shooter.x + forwardX * 26;
+                    const startY = shooter.y + forwardY * 26;
 
-                gameState.projectiles.push({
-                    ownerId: shooter.id,
-                    team: shooter.team,
-                    type: isUltBuffed ? "magnarts_ult_orb" : "magnarts_shot",
-                    x: startX,
-                    y: startY,
-                    vx: forwardX * speed,
-                    vy: forwardY * speed,
-                    radius: isUltBuffed ? 70 : 14, // ウルト中は半径70の円形攻撃
-                    damage: isUltBuffed ? 500 : 280,
-                    healAmount: 0,
-                    life: life,
-                    maxLife: life,
-                    ultGain: isUltBuffed ? 0 : 12,
-                    piercing: isUltBuffed, // 半径70の円形範囲で複数ヒット
-                    wallPiercing: false,
-                    hitEntityIds: new Set()
-                });
-                spawnParticles(startX, startY, "#ef4444", isUltBuffed ? 10 : 4, 150);
-                spawnParticles(startX, startY, "#3b82f6", isUltBuffed ? 10 : 4, 150);
+                    gameState.projectiles.push({
+                        ownerId: shooter.id,
+                        team: shooter.team,
+                        type: "magnarts_shot",
+                        x: startX,
+                        y: startY,
+                        vx: forwardX * speed,
+                        vy: forwardY * speed,
+                        radius: 14,
+                        damage: 280,
+                        healAmount: 0,
+                        life: life,
+                        maxLife: life,
+                        ultGain: 12,
+                        piercing: false,
+                        wallPiercing: false,
+                        hitEntityIds: new Set()
+                    });
+                    spawnParticles(startX, startY, "#38bdf8", 8, 160);
+                }
             } else if (shooter.role === "knight" || shooter.role === "witch") {
                 // AI専用キャラの通常攻撃処理
                 shooter.ammo -= 1.0;
