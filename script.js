@@ -703,7 +703,7 @@
                 gameState.projectiles.push({
                     ownerId: shooter.id,
                     team: shooter.team,
-                    type: "forever_sting",
+                    type: "magnarts_shot",
                     x: startX,
                     y: startY,
                     vx: forwardX * speed,
@@ -2607,6 +2607,8 @@
                     if (Math.random() < 0.55) spawnParticles(p.x, p.y, "#fde047", 1, 30);
                 } else if (p.type === "forever_super_sting") {
                     spawnParticles(p.x, p.y, "#facc15", 2, 55);
+                } else if (p.type === "magnarts_shot") {
+                    if (Math.random() < 0.65) spawnParticles(p.x, p.y, "#38bdf8", 1, 35);
                 } else if (p.type === "rearn_homing") {
                     // レアーンの弧を描きながら敵をホーミングする壁貫通弾
                     const elapsedRatio = 1 - (p.life / p.maxLife);
@@ -2643,7 +2645,7 @@
                     p.vy = Math.sin(curAngle) * p.speed;
 
                     if (Math.random() < 0.55) {
-                        spawnParticles(p.x, p.y, "#f43f5e", 1, 28);
+                        spawnParticles(p.x, p.y, "#a855f7", 1, 28);
                     }
                 }
 
@@ -2665,6 +2667,8 @@
                                 ? "#c084fc"
                                 : p.type.startsWith("saital")
                                 ? "#34d399"
+                                : p.type === "magnarts_shot"
+                                ? "#38bdf8"
                                 : "#fbbf24";
                             spawnParticles(p.x, p.y, wallHitColor, 8, 110);
                             gameState.projectiles.splice(i, 1);
