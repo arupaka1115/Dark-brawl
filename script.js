@@ -6042,7 +6042,7 @@
                     ctx.fill();
                 } else if (player.role === "magnarts") {
                     // マグナーツウルト：自分を中心とした磁石のような円形範囲（N極・赤 / S極・青）
-                    const magRadius = 210;
+                    const magRadius = 420;
 
                     // 半円ずつ赤（N極）と青（S極）の磁力フィールド
                     ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
