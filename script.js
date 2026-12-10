@@ -1092,7 +1092,7 @@
                 // 2秒間半径420px内の味方全員を引き寄せ＋5秒間リロード3発・1.0秒リロード・半径140pxの500ダメ通常攻撃
                 shooter.ultCharge = 0;
                 shooter.facingAngle = angle;
-                shooter.magnartsPullTimer = 2.0;
+                shooter.magnartsPullTimer = 1.0;
                 shooter.magnartsUltTimer = 5.0;
                 if (shooter.baseReloadTime === null) {
                     shooter.baseReloadTime = shooter.reloadTime;
