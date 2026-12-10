@@ -5906,6 +5906,74 @@
                     ctx.lineTo(ex, ey);
                     ctx.stroke();
                     ctx.setLineDash([]);
+                } else if (player.role === "eric") {
+                    // エリックウルト：長い距離の突進ライン（壁は貫通しない）
+                    const maxUltDist = 420;
+                    const dashLen = getAimRayDistance(player.x, player.y, angle, maxUltDist);
+                    const ex = player.x + fwdX * dashLen;
+                    const ey = player.y + fwdY * dashLen;
+
+                    ctx.strokeStyle = "rgba(250, 204, 21, 0.34)";
+                    ctx.lineWidth = 34;
+                    ctx.lineCap = "butt";
+                    ctx.beginPath();
+                    ctx.moveTo(player.x, player.y);
+                    ctx.lineTo(ex, ey);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = "#fde047";
+                    ctx.lineWidth = 3.5;
+                    ctx.setLineDash([12, 6]);
+                    ctx.beginPath();
+                    ctx.moveTo(player.x, player.y);
+                    ctx.lineTo(ex, ey);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // 到達地点のマーカー
+                    ctx.fillStyle = "#facc15";
+                    ctx.beginPath();
+                    ctx.arc(ex, ey, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (player.role === "magnarts") {
+                    // マグナーツウルト：自分を中心とした磁石のような円形範囲（N極・赤 / S極・青）
+                    const magRadius = 210;
+
+                    // 半円ずつ赤（N極）と青（S極）の磁力フィールド
+                    ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+                    ctx.beginPath();
+                    ctx.moveTo(player.x, player.y);
+                    ctx.arc(player.x, player.y, magRadius, angle - Math.PI / 2, angle + Math.PI / 2);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = "rgba(59, 130, 246, 0.16)";
+                    ctx.beginPath();
+                    ctx.moveTo(player.x, player.y);
+                    ctx.arc(player.x, player.y, magRadius, angle + Math.PI / 2, angle + Math.PI * 1.5);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // 外周リング（赤・青のツートン）
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = "#ef4444";
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, magRadius, angle - Math.PI / 2, angle + Math.PI / 2);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = "#3b82f6";
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, magRadius, angle + Math.PI / 2, angle + Math.PI * 1.5);
+                    ctx.stroke();
+
+                    // 内側の磁力波紋リング
+                    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+                    ctx.lineWidth = 1.8;
+                    ctx.setLineDash([8, 8]);
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, magRadius * 0.58, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
                 } else {
                     const len = player.role === "eric" ? 400 : 220;
                     const ex = player.x + fwdX * len;
@@ -6110,15 +6178,15 @@
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
-            } else if (player.role === "rearn") {
-                // レアーン通常攻撃：左右に弧を描く2本の壁貫通ホーミングカーブガイド
+        } else if (player.role === "rearn") {
+                // レアーン通常攻撃：左右に弧を描く2本の壁貫通ホーミングカーブガイド（紫カラー）
                 const ex = player.x + fwdX * player.range;
                 const ey = player.y + fwdY * player.range;
                 [-1, 1].forEach((side) => {
                     const ctrlX = player.x + fwdX * (player.range * 0.45) + perpX * (side * 120);
                     const ctrlY = player.y + fwdY * (player.range * 0.45) + perpY * (side * 120);
 
-                    ctx.strokeStyle = "rgba(244, 63, 94, 0.26)";
+                    ctx.strokeStyle = "rgba(168, 85, 247, 0.28)";
                     ctx.lineWidth = 12;
                     ctx.lineCap = "round";
                     ctx.beginPath();
@@ -6126,7 +6194,7 @@
                     ctx.quadraticCurveTo(ctrlX, ctrlY, ex, ey);
                     ctx.stroke();
 
-                    ctx.strokeStyle = "rgba(254, 205, 211, 0.9)";
+                    ctx.strokeStyle = "rgba(243, 232, 255, 0.9)";
                     ctx.lineWidth = 2.2;
                     ctx.setLineDash([9, 6]);
                     ctx.beginPath();
@@ -6135,9 +6203,89 @@
                     ctx.stroke();
                     ctx.setLineDash([]);
                 });
-                ctx.fillStyle = "#f43f5e";
+                ctx.fillStyle = "#a855f7";
                 ctx.beginPath();
                 ctx.arc(ex, ey, 6, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (player.role === "eric") {
+                // エリック通常攻撃：短めの距離の四角形（壁は貫通しない）
+                const maxDist = Math.min(player.range || 165, 165);
+                const dist = getAimRayDistance(player.x, player.y, angle, maxDist);
+                const halfWidth = 34;
+
+                const p1x = player.x + perpX * halfWidth;
+                const p1y = player.y + perpY * halfWidth;
+                const p2x = player.x - perpX * halfWidth;
+                const p2y = player.y - perpY * halfWidth;
+                const p3x = p2x + fwdX * dist;
+                const p3y = p2y + fwdY * dist;
+                const p4x = p1x + fwdX * dist;
+                const p4y = p1y + fwdY * dist;
+
+                ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+                ctx.strokeStyle = "rgba(253, 224, 71, 0.9)";
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(p1x, p1y);
+                ctx.lineTo(p2x, p2y);
+                ctx.lineTo(p3x, p3y);
+                ctx.lineTo(p4x, p4y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else if (player.role === "magnarts") {
+                // マグナーツ通常攻撃：赤と青の交差する軌道ガイド
+                const range = player.range || 420;
+                const dist = getAimRayDistance(player.x, player.y, angle, range);
+                const ex = player.x + fwdX * dist;
+                const ey = player.y + fwdY * dist;
+                const spread = 46;
+
+                // 赤の曲線（右から左へ交差）
+                const redCtrlX = player.x + fwdX * (dist * 0.5) + perpX * spread;
+                const redCtrlY = player.y + fwdY * (dist * 0.5) + perpY * spread;
+                ctx.strokeStyle = "rgba(239, 68, 68, 0.32)";
+                ctx.lineWidth = 10;
+                ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.moveTo(player.x - perpX * 12, player.y - perpY * 12);
+                ctx.quadraticCurveTo(redCtrlX, redCtrlY, ex, ey);
+                ctx.stroke();
+
+                ctx.strokeStyle = "rgba(254, 202, 202, 0.92)";
+                ctx.lineWidth = 2;
+                ctx.setLineDash([8, 6]);
+                ctx.beginPath();
+                ctx.moveTo(player.x - perpX * 12, player.y - perpY * 12);
+                ctx.quadraticCurveTo(redCtrlX, redCtrlY, ex, ey);
+                ctx.stroke();
+
+                // 青の曲線（左から右へ交差）
+                const blueCtrlX = player.x + fwdX * (dist * 0.5) - perpX * spread;
+                const blueCtrlY = player.y + fwdY * (dist * 0.5) - perpY * spread;
+                ctx.strokeStyle = "rgba(59, 130, 246, 0.32)";
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.moveTo(player.x + perpX * 12, player.y + perpY * 12);
+                ctx.quadraticCurveTo(blueCtrlX, blueCtrlY, ex, ey);
+                ctx.stroke();
+
+                ctx.strokeStyle = "rgba(191, 219, 254, 0.92)";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(player.x + perpX * 12, player.y + perpY * 12);
+                ctx.quadraticCurveTo(blueCtrlX, blueCtrlY, ex, ey);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 着弾点の赤×青クロスマーカー
+                ctx.fillStyle = "#ef4444";
+                ctx.beginPath();
+                ctx.arc(ex, ey, 5.5, 0, Math.PI, false);
+                ctx.fill();
+                ctx.fillStyle = "#3b82f6";
+                ctx.beginPath();
+                ctx.arc(ex, ey, 5.5, 0, Math.PI, true);
                 ctx.fill();
             } else if (player.role === "forever") {
                 if (player.foreverUltTimer > 0) {
