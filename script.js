@@ -687,16 +687,21 @@
                     spawnParticles(startX, startY, isSuperSting ? "#facc15" : "#fde047", isSuperSting ? 12 : 6, 140);
                 }
             } else if (shooter.role === "magnarts") {
-                // マグナーツ（ヘビー・1発装填・ダメージ450）
-                shooter.ammo = Math.max(0, shooter.ammo - 1.0);
+  } else if (shooter.role === "magnarts") {
+                shooter.ammo -= 1.0;
                 shooter.facingAngle = angle;
-                shooter.attackCooldown = 0.35;
                 shooter.revealedTimer = 1.5;
                 shooter.outOfCombatTimer = 0;
 
-                if (shooter.isPlayer) sound.playShoot();
+                const isUltBuffed = shooter.magnartsUltTimer > 0;
+                shooter.attackCooldown = isUltBuffed ? 0.25 : 0.35;
 
-                const speed = 640;
+                if (shooter.isPlayer) {
+                    if (isUltBuffed) sound.playPiercingUlt();
+                    else sound.playShoot();
+                }
+
+                const speed = isUltBuffed ? 760 : 680;
                 const life = (shooter.range || 420) / speed;
                 const forwardX = Math.cos(angle);
                 const forwardY = Math.sin(angle);
@@ -711,17 +716,17 @@
                     y: startY,
                     vx: forwardX * speed,
                     vy: forwardY * speed,
-                    radius: 13,
-                    damage: 450,
+                    radius: isUltBuffed ? 140 : 14, // ウルト中はウルト範囲(420)の1/3 = 140px
+                    damage: isUltBuffed ? 500 : 280,
                     healAmount: 0,
                     life: life,
                     maxLife: life,
-                    ultGain: 12,
-                    piercing: false,
+                    ultGain: isUltBuffed ? 0 : 12,
+                    piercing: isUltBuffed, // 140pxの巨大弾なので複数ヒット可能
                     wallPiercing: false,
                     hitEntityIds: new Set()
                 });
-                spawnParticles(startX, startY, "#38bdf8", 8, 140);
+                spawnParticles(startX, startY, "#38bdf8", isUltBuffed ? 16 : 8, 160);
             } else if (shooter.role === "knight" || shooter.role === "witch") {
                 // AI専用キャラの通常攻撃処理
                 shooter.ammo -= 1.0;
