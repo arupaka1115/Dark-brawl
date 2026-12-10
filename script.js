@@ -2201,12 +2201,12 @@
                     }
                 }
 
-                // マグナーツ専用：2秒間の味方全員引き寄せ＆5秒間のリロード3・1秒チャージ管理
+         // マグナーツ専用：1.0秒で味方全員を自分の位置まで完全引き寄せ＆5秒間バフ管理
                 if (ent.role === "magnarts") {
                     if (ent.magnartsPullTimer > 0) {
+                        const prevTimer = ent.magnartsPullTimer;
                         ent.magnartsPullTimer = Math.max(0, ent.magnartsPullTimer - dt);
-                        const pullRadius = 280; // ウルト範囲（2倍）
-                        const pullSpeed = 360;  // 引き寄せ速度（px/秒）
+                        const pullRadius = 420; // ウルト範囲
 
                         for (const ally of gameState.entities) {
                             if (ally.dead || ally.id === ent.id || ally.team !== ent.team) continue;
@@ -2214,9 +2214,10 @@
                             const dy = ent.y - ally.y;
                             const dist = Math.hypot(dx, dy);
 
-                            // 半径420px以内の味方をマグナーツのそば（42px手前）まで引き寄せる
-                            if (dist > 42 && dist <= pullRadius) {
-                                const step = Math.min(dist - 42, pullSpeed * dt);
+                            if (dist > 4 && dist <= pullRadius) {
+                                // 残り1.0秒のうちに自分の位置まで確実に到達する割合で移動
+                                const ratio = prevTimer <= dt ? 1.0 : Math.min(1.0, dt / prevTimer);
+                                const step = dist * ratio;
                                 const nx = ally.x + (dx / dist) * step;
                                 const ny = ally.y + (dy / dist) * step;
 
@@ -2234,9 +2235,9 @@
                         }
 
                         // 引き寄せ中の磁力エフェクト
-                        if (Math.random() < 0.45) {
+                        if (Math.random() < 0.5) {
                             const rAng = Math.random() * Math.PI * 2;
-                            const rDist = 60 + Math.random() * 340;
+                            const rDist = 40 + Math.random() * 360;
                             spawnParticles(
                                 ent.x + Math.cos(rAng) * rDist,
                                 ent.y + Math.sin(rAng) * rDist,
