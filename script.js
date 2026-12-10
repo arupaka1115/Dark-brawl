@@ -1113,8 +1113,6 @@
                 spawnParticles(shooter.x, shooter.y, "#3b82f6", 18, 240);
             }
         }
-            }
-        }
 
         function applyDamage(attacker, target, amount) {
             if (target.dead) return;
