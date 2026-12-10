@@ -2204,7 +2204,7 @@
                 if (ent.role === "magnarts") {
                     if (ent.magnartsPullTimer > 0) {
                         ent.magnartsPullTimer = Math.max(0, ent.magnartsPullTimer - dt);
-                        const pullRadius = 420; // ウルト範囲（2倍）
+                        const pullRadius = 280; // ウルト範囲（2倍）
                         const pullSpeed = 360;  // 引き寄せ速度（px/秒）
 
                         for (const ally of gameState.entities) {
