@@ -2712,6 +2712,12 @@
                     spawnParticles(p.x, p.y, "#facc15", 2, 55);
                 } else if (p.type === "magnarts_shot") {
                     if (Math.random() < 0.65) spawnParticles(p.x, p.y, "#38bdf8", 1, 35);
+                } else if (p.type === "magnarts_shot") {
+                    if (Math.random() < 0.65) spawnParticles(p.x, p.y, "#38bdf8", 1, 35);
+                } else if (p.type === "magnarts_ult_orb") {
+                    if (Math.random() < 0.8) {
+                        spawnParticles(p.x, p.y, Math.random() < 0.5 ? "#ef4444" : "#3b82f6", 2, 55);
+                    }
                 } else if (p.type === "rearn_homing") {
                     // レアーンの弧を描きながら敵をホーミングする壁貫通弾
                     const elapsedRatio = 1 - (p.life / p.maxLife);
