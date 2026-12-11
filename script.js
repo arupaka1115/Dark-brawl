@@ -5306,23 +5306,41 @@
                     ctx.beginPath();
                     ctx.arc(0, -6, p.radius * 1.7, 0, Math.PI * 2);
                     ctx.fill();
-                } else if (p.type === "magnarts_shot") {
-                    const grad = ctx.createRadialGradient(0, -6, 1, 0, -6, p.radius * 1.8);
-                    grad.addColorStop(0, "rgba(224, 242, 254, 1)");
-                    grad.addColorStop(0.5, "rgba(56, 189, 248, 0.9)");
-                    grad.addColorStop(1, "rgba(14, 165, 233, 0)");
-                    ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.arc(0, -6, p.radius * 1.8, 0, Math.PI * 2);
-                    ctx.fill();
+           // マグナーツ通常弾ヒット時：カウント加算＆進化通知＆15発以上で目の前引き寄せ
+                    if (p.type === "magnarts_shot") {
+                        const owner = gameState.entities.find(e => e.id === p.ownerId);
+                        if (owner && !owner.dead) {
+                            const prevHits = owner.magnartsHitCount || 0;
+                            owner.magnartsHitCount = prevHits + 1;
 
-                    ctx.fillStyle = "#e0f2fe";
-                    ctx.strokeStyle = "#0284c7";
-                    ctx.lineWidth = 1.6;
-                    ctx.beginPath();
-                    ctx.arc(0, -6, p.radius * 0.7, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
+                            if (owner.isPlayer) {
+                                if (owner.magnartsHitCount === 5) {
+                                    showToast("【磁力進化 Lv.1】通常攻撃の火力が2倍になった！");
+                                } else if (owner.magnartsHitCount === 15) {
+                                    showToast("【磁力進化 Lv.2】通常命中時に敵を目の前へ引き寄せる！");
+                                } else if (owner.magnartsHitCount === 20) {
+                                    showToast("【磁力進化 MAX】3方向分裂＆火力4倍解放！");
+                                }
+                            }
+
+                            // 15発以上：当てたあと自分の目の前（48px先）まで敵を持ってくる
+                            if (owner.magnartsHitCount >= 15 && !target.dead) {
+                                const pullAng = Math.atan2(target.y - owner.y, target.x - owner.x);
+                                const destX = owner.x + Math.cos(pullAng) * 48;
+                                const destY = owner.y + Math.sin(pullAng) * 48;
+                                const col = Math.floor(destX / TILE_SIZE);
+                                const row = Math.floor(destY / TILE_SIZE);
+                                if (row >= 0 && row < MAP_ROWS && col >= 0 && col < MAP_COLS) {
+                                    const tile = gameState.map[row][col];
+                                    if (tile !== 1 && tile !== 5) {
+                                        target.x = destX;
+                                        target.y = destY;
+                                        spawnParticles(destX, destY, "#a855f7", 10, 140);
+                                    }
+                                }
+                            }
+                        }
+                    }
 } else if (p.type === "magnarts_ult_orb") {
                 // マグナーツ強化通常攻撃：半径70の円形マグネットフィールド（N極・赤 / S極・青）
                 const spin = performance.now() * 0.008;
