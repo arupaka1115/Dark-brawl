@@ -2869,11 +2869,45 @@
                         const attacker = gameState.entities.find((e) => e.id === p.ownerId);
                         applyDamage(attacker, target, p.damage);
 
-                        // フォーエバー：400ダメージの弾を当てると、次の1発が1500ダメージに強化される！
+                     // フォーエバー：400ダメージの弾を当てると、次の1発が1500ダメージに強化される！
                         if (p.type === "forever_sting" && attacker && !attacker.dead) {
                             attacker.foreverChargedShot = true;
                             spawnFloatingText(attacker.x, attacker.y - 44, "次弾 1500 DMG!", "#facc15");
                             spawnParticles(attacker.x, attacker.y - 16, "#facc15", 10, 120);
+                        }
+
+                        // マグナーツ：通常弾ヒット時にカウント加算＆進化通知＆15発以上で目の前引き寄せ
+                        if (p.type === "magnarts_shot" && attacker && !attacker.dead) {
+                            attacker.magnartsHitCount = (attacker.magnartsHitCount || 0) + 1;
+                            const hits = attacker.magnartsHitCount;
+
+                            if (hits === 5) {
+                                spawnFloatingText(attacker.x, attacker.y - 44, "磁力進化 Lv.1 (火力2倍!)", "#3b82f6");
+                                if (attacker.isPlayer) showToast("【磁力進化 Lv.1】通常攻撃の火力が2倍になった！");
+                            } else if (hits === 15) {
+                                spawnFloatingText(attacker.x, attacker.y - 44, "磁力進化 Lv.2 (引き寄せ解放!)", "#d946ef");
+                                if (attacker.isPlayer) showToast("【磁力進化 Lv.2】通常命中時に敵を目の前へ引き寄せる！");
+                            } else if (hits === 20) {
+                                spawnFloatingText(attacker.x, attacker.y - 44, "磁力進化 MAX (3方向＆4倍!)", "#f59e0b");
+                                if (attacker.isPlayer) showToast("【磁力進化 MAX】3方向分裂＆火力4倍解放！");
+                            }
+
+                            // 15発以上：当てたあと自分の目の前（48px先）まで敵を持ってくる
+                            if (hits >= 15 && !target.dead) {
+                                const pullAng = Math.atan2(target.y - attacker.y, target.x - attacker.x);
+                                const destX = attacker.x + Math.cos(pullAng) * 48;
+                                const destY = attacker.y + Math.sin(pullAng) * 48;
+                                const col = Math.floor(destX / TILE_SIZE);
+                                const row = Math.floor(destY / TILE_SIZE);
+                                if (row >= 0 && row < MAP_ROWS && col >= 0 && col < MAP_COLS) {
+                                    const tile = gameState.map[row][col];
+                                    if (tile !== 1 && tile !== 5) {
+                                        target.x = destX;
+                                        target.y = destY;
+                                        spawnParticles(destX, destY, "#a855f7", 10, 140);
+                                    }
+                                }
+                            }
                         }
 
                         if (attacker && !attacker.dead && p.ultGain > 0) {
