@@ -761,7 +761,6 @@
                     const muzzleX = shooter.x + Math.cos(angle) * 26;
                     const muzzleY = shooter.y + Math.sin(angle) * 26;
                     spawnParticles(muzzleX, muzzleY, hits >= 20 ? "#f59e0b" : "#38bdf8", 8, 160);
-                }rtY, "#38bdf8", 8, 160);
                 }
             } else if (shooter.role === "knight" || shooter.role === "witch") {
                 // AI専用キャラの通常攻撃処理
