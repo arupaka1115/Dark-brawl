@@ -209,6 +209,7 @@
                 foreverUltTimer: 0, // ウルト発動中の5秒カウント（リロード4＆広角600連撃）
                 magnartsUltTimer: 0, // マグナーツウルト発動中の5秒カウント（リロード3＆1秒リロード＆140px・500ダメ弾）
                 magnartsPullTimer: 0, // ウルト発動後2秒間の味方引き寄せタイマー
+                magnartsHitCount: 0,
                 baseReloadTime: null, // 通常時のリロード時間バックアップ
                 foreverSwingAnim: 0,
                 foreverSwingAngle: 0,
