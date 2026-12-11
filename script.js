@@ -1195,6 +1195,11 @@
             victim.dead = true;
             victim.stats.deaths += 1;
 
+            // マグナーツ専用：死亡時に進化ゲージ（ヒット数）が半減する
+            if (victim.role === "magnarts") {
+                victim.magnartsHitCount = Math.floor((victim.magnartsHitCount || 0) / 2);
+            }
+
             // 人形化されていた場合は元のチームへ戻して解除
             if (victim.isPuppet) {
                 victim.isPuppet = false;
