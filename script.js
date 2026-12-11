@@ -6450,40 +6450,53 @@
                     ctx.beginPath();
                     ctx.arc(player.x, player.y, orbRadius, Math.PI / 2, Math.PI * 1.5);
                     ctx.stroke();
-                } else {
-                    // 通常時：真ん中の太い直線＋赤と青の交差する軌道ガイド
+          } else {
+                    // 通常時：20発以上で3方向ガイドを表示
                     const range = player.range || 420;
+                    const hits = player.magnartsHitCount || 0;
+                    const spreadAngles = hits >= 20 ? [-0.24, 0, 0.24] : [0];
+
+                    for (const offset of spreadAngles) {
+                        const rayAng = angle + offset;
+                        const rFwdX = Math.cos(rayAng);
+                        const rFwdY = Math.sin(rayAng);
+                        const dist = getAimRayDistance(player.x, player.y, rayAng, range);
+                        const ex = player.x + rFwdX * dist;
+                        const ey = player.y + rFwdY * dist;
+
+                        ctx.strokeStyle = offset === 0 ? "rgba(255, 255, 255, 0.25)" : "rgba(245, 158, 11, 0.22)";
+                        ctx.lineWidth = offset === 0 ? 18 : 12;
+                        ctx.lineCap = "round";
+                        ctx.beginPath();
+                        ctx.moveTo(player.x, player.y);
+                        ctx.lineTo(ex, ey);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = offset === 0 ? "rgba(255, 255, 255, 0.85)" : "rgba(253, 224, 71, 0.85)";
+                        ctx.lineWidth = offset === 0 ? 4 : 2.5;
+                        ctx.beginPath();
+                        ctx.moveTo(player.x, player.y);
+                        ctx.lineTo(ex, ey);
+                        ctx.stroke();
+
+                        ctx.fillStyle = "#ef4444";
+                        ctx.beginPath();
+                        ctx.arc(ex, ey, 5, 0, Math.PI, false);
+                        ctx.fill();
+                        ctx.fillStyle = "#3b82f6";
+                        ctx.beginPath();
+                        ctx.arc(ex, ey, 5, 0, Math.PI, true);
+                        ctx.fill();
+                    }
+
+                    // 中央ラインの赤と青の交差曲線
                     const dist = getAimRayDistance(player.x, player.y, angle, range);
                     const ex = player.x + fwdX * dist;
                     const ey = player.y + fwdY * dist;
                     const spread = 46;
 
-                    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-                    ctx.lineWidth = 18;
-                    ctx.lineCap = "round";
-                    ctx.beginPath();
-                    ctx.moveTo(player.x, player.y);
-                    ctx.lineTo(ex, ey);
-                    ctx.stroke();
-
-                    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-                    ctx.lineWidth = 4;
-                    ctx.beginPath();
-                    ctx.moveTo(player.x, player.y);
-                    ctx.lineTo(ex, ey);
-                    ctx.stroke();
-
-                    // 赤の曲線
                     const redCtrlX = player.x + fwdX * (dist * 0.5) + perpX * spread;
                     const redCtrlY = player.y + fwdY * (dist * 0.5) + perpY * spread;
-                    ctx.strokeStyle = "rgba(239, 68, 68, 0.32)";
-                    ctx.lineWidth = 10;
-                    ctx.lineCap = "round";
-                    ctx.beginPath();
-                    ctx.moveTo(player.x - perpX * 12, player.y - perpY * 12);
-                    ctx.quadraticCurveTo(redCtrlX, redCtrlY, ex, ey);
-                    ctx.stroke();
-
                     ctx.strokeStyle = "rgba(254, 202, 202, 0.92)";
                     ctx.lineWidth = 2;
                     ctx.setLineDash([8, 6]);
@@ -6492,16 +6505,8 @@
                     ctx.quadraticCurveTo(redCtrlX, redCtrlY, ex, ey);
                     ctx.stroke();
 
-                    // 青の曲線
                     const blueCtrlX = player.x + fwdX * (dist * 0.5) - perpX * spread;
                     const blueCtrlY = player.y + fwdY * (dist * 0.5) - perpY * spread;
-                    ctx.strokeStyle = "rgba(59, 130, 246, 0.32)";
-                    ctx.lineWidth = 10;
-                    ctx.beginPath();
-                    ctx.moveTo(player.x + perpX * 12, player.y + perpY * 12);
-                    ctx.quadraticCurveTo(blueCtrlX, blueCtrlY, ex, ey);
-                    ctx.stroke();
-
                     ctx.strokeStyle = "rgba(191, 219, 254, 0.92)";
                     ctx.lineWidth = 2;
                     ctx.beginPath();
@@ -6509,16 +6514,6 @@
                     ctx.quadraticCurveTo(blueCtrlX, blueCtrlY, ex, ey);
                     ctx.stroke();
                     ctx.setLineDash([]);
-
-                    // 着弾点の赤×青クロスマーカー
-                    ctx.fillStyle = "#ef4444";
-                    ctx.beginPath();
-                    ctx.arc(ex, ey, 5.5, 0, Math.PI, false);
-                    ctx.fill();
-                    ctx.fillStyle = "#3b82f6";
-                    ctx.beginPath();
-                    ctx.arc(ex, ey, 5.5, 0, Math.PI, true);
-                    ctx.fill();
                 }
             } else if (player.role === "forever") {
                 if (player.foreverUltTimer > 0) {
