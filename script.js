@@ -5093,6 +5093,50 @@
 
             ctx.fillStyle = ent.team === "blue" ? "#38bdf8" : "#f43f5e";
             ctx.fillRect(ent.x - barW / 2, barY, barW * hpRatio, barH);
+            // マグナーツ専用：体力ゲージの右に丸い進化ゲージを描画（敵・味方全員に表示）
+            if (ent.role === "magnarts") {
+                const hits = ent.magnartsHitCount || 0;
+                const maxHits = 20;
+                const ratio = Math.min(1, hits / maxHits);
+                const gaugeR = 10;
+                const gaugeX = ent.x + barW / 2 + gaugeR + 6;
+                const gaugeY = barY + barH / 2 + 2;
+
+                // 背景の丸
+                ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
+                ctx.beginPath();
+                ctx.arc(gaugeX, gaugeY, gaugeR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 段階に応じたリング色（0-4:水色 / 5-14:青 / 15-19:紫 / 20+:黄金）
+                let ringColor = "#38bdf8";
+                if (hits >= 20) ringColor = "#f59e0b";
+                else if (hits >= 15) ringColor = "#d946ef";
+                else if (hits >= 5) ringColor = "#3b82f6";
+
+                // 進捗リング（12時方向から時計回り）
+                if (ratio > 0) {
+                    ctx.strokeStyle = ringColor;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(gaugeX, gaugeY, gaugeR - 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+                    ctx.stroke();
+                }
+
+                // 外枠
+                ctx.strokeStyle = hits >= 20 ? "#fde047" : "rgba(255, 255, 255, 0.45)";
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.arc(gaugeX, gaugeY, gaugeR, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 中央に現在のヒット数（20到達時はMAX）
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 8px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(hits >= 20 ? "MAX" : String(hits), gaugeX, gaugeY + 0.5);
+            }
 
             // プレイヤー用 弾薬ゲージ（キャラのmaxAmmoに対応：通常3発 / ケンタウロス2発）
             if (ent.isPlayer) {
