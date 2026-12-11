@@ -686,14 +686,14 @@
                         hitEntityIds: new Set()
                     });
                     spawnParticles(startX, startY, isSuperSting ? "#facc15" : "#fde047", isSuperSting ? 12 : 6, 140);
-                }
-} else if (shooter.role === "magnarts") {
+                }} else if (shooter.role === "magnarts") {
                 shooter.ammo -= 1.0;
                 shooter.facingAngle = angle;
                 shooter.revealedTimer = 1.5;
                 shooter.outOfCombatTimer = 0;
 
                 const isUltBuffed = shooter.magnartsUltTimer > 0;
+                const hits = shooter.magnartsHitCount || 0;
                 shooter.attackCooldown = isUltBuffed ? 0.25 : 0.35;
 
                 if (shooter.isPlayer) {
@@ -724,33 +724,44 @@
                     spawnParticles(shooter.x, shooter.y, "#ef4444", 12, 180);
                     spawnParticles(shooter.x, shooter.y, "#3b82f6", 12, 180);
                 } else {
-                    // 通常時：前方にマグネット弾を発射
+                    // 通常時：ヒット数に応じて進化（5発で2倍、20発で4倍＆3方向）
+                    const dmgMult = hits >= 20 ? 4 : (hits >= 5 ? 2 : 1);
+                    const shotDamage = 280 * dmgMult;
+                    const spreadAngles = hits >= 20 ? [-0.24, 0, 0.24] : [0]; // 20発以上で3方向（約±14度）
                     const speed = 680;
                     const life = (shooter.range || 420) / speed;
-                    const forwardX = Math.cos(angle);
-                    const forwardY = Math.sin(angle);
-                    const startX = shooter.x + forwardX * 26;
-                    const startY = shooter.y + forwardY * 26;
 
-                    gameState.projectiles.push({
-                        ownerId: shooter.id,
-                        team: shooter.team,
-                        type: "magnarts_shot",
-                        x: startX,
-                        y: startY,
-                        vx: forwardX * speed,
-                        vy: forwardY * speed,
-                        radius: 14,
-                        damage: 280,
-                        healAmount: 0,
-                        life: life,
-                        maxLife: life,
-                        ultGain: 12,
-                        piercing: false,
-                        wallPiercing: false,
-                        hitEntityIds: new Set()
-                    });
-                    spawnParticles(startX, startY, "#38bdf8", 8, 160);
+                    for (const offset of spreadAngles) {
+                        const shotAng = angle + offset;
+                        const forwardX = Math.cos(shotAng);
+                        const forwardY = Math.sin(shotAng);
+                        const startX = shooter.x + forwardX * 26;
+                        const startY = shooter.y + forwardY * 26;
+
+                        gameState.projectiles.push({
+                            ownerId: shooter.id,
+                            team: shooter.team,
+                            type: "magnarts_shot",
+                            x: startX,
+                            y: startY,
+                            vx: forwardX * speed,
+                            vy: forwardY * speed,
+                            radius: hits >= 20 ? 16 : 14,
+                            damage: shotDamage,
+                            healAmount: 0,
+                            life: life,
+                            maxLife: life,
+                            ultGain: 12,
+                            piercing: false,
+                            wallPiercing: false,
+                            hitEntityIds: new Set()
+                        });
+                    }
+
+                    const muzzleX = shooter.x + Math.cos(angle) * 26;
+                    const muzzleY = shooter.y + Math.sin(angle) * 26;
+                    spawnParticles(muzzleX, muzzleY, hits >= 20 ? "#f59e0b" : "#38bdf8", 8, 160);
+                }rtY, "#38bdf8", 8, 160);
                 }
             } else if (shooter.role === "knight" || shooter.role === "witch") {
                 // AI専用キャラの通常攻撃処理
