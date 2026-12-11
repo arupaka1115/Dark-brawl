@@ -686,7 +686,7 @@
                         hitEntityIds: new Set()
                     });
                     spawnParticles(startX, startY, isSuperSting ? "#facc15" : "#fde047", isSuperSting ? 12 : 6, 140);
-                }} else if (shooter.role === "magnarts") {
+  } else if (shooter.role === "magnarts") {
                 shooter.ammo -= 1.0;
                 shooter.facingAngle = angle;
                 shooter.revealedTimer = 1.5;
@@ -694,6 +694,7 @@
 
                 const isUltBuffed = shooter.magnartsUltTimer > 0;
                 const hits = shooter.magnartsHitCount || 0;
+                const dmgMult = hits >= 20 ? 4 : (hits >= 5 ? 2 : 1);
                 shooter.attackCooldown = isUltBuffed ? 0.25 : 0.35;
 
                 if (shooter.isPlayer) {
@@ -702,32 +703,48 @@
                 }
 
                 if (isUltBuffed) {
-                    // ウルト強化中：自分を中心とした半径70の円形磁力パルス（500ダメージ）
-                    gameState.projectiles.push({
-                        ownerId: shooter.id,
-                        team: shooter.team,
-                        type: "magnarts_ult_orb",
-                        x: shooter.x,
-                        y: shooter.y,
-                        vx: 0,
-                        vy: 0,
-                        radius: 70,
-                        damage: 500,
-                        healAmount: 0,
-                        life: 0.22,
-                        maxLife: 0.22,
-                        ultGain: 0,
-                        piercing: true,
-                        wallPiercing: true,
-                        hitEntityIds: new Set()
-                    });
-                    spawnParticles(shooter.x, shooter.y, "#ef4444", 12, 180);
+                    // ウルト強化中：進化段階に応じて火力アップ（500 → 1000 → 2000）
+                    const ultOrbDamage = 500 * dmgMult;
+                    // 20発以上（最終形態）は自分中心(1箇所)＋周囲8方向(8箇所)＝合計9箇所に出現！
+                    const orbPositions = [{ x: shooter.x, y: shooter.y }];
+                    if (hits >= 20) {
+                        const ringDist = 78;
+                        for (let i = 0; i < 8; i++) {
+                            const ringAng = angle + (Math.PI * 2 * i) / 8;
+                            orbPositions.push({
+                                x: shooter.x + Math.cos(ringAng) * ringDist,
+                                y: shooter.y + Math.sin(ringAng) * ringDist
+                            });
+                        }
+                    }
+
+                    for (const pos of orbPositions) {
+                        gameState.projectiles.push({
+                            ownerId: shooter.id,
+                            team: shooter.team,
+                            type: "magnarts_ult_orb",
+                            x: pos.x,
+                            y: pos.y,
+                            vx: 0,
+                            vy: 0,
+                            radius: hits >= 20 ? 58 : 70,
+                            damage: ultOrbDamage,
+                            healAmount: 0,
+                            life: 0.22,
+                            maxLife: 0.22,
+                            ultGain: 0,
+                            piercing: true,
+                            wallPiercing: true,
+                            hitEntityIds: new Set()
+                        });
+                    }
+
+                    spawnParticles(shooter.x, shooter.y, hits >= 20 ? "#f59e0b" : "#ef4444", hits >= 20 ? 20 : 12, 200);
                     spawnParticles(shooter.x, shooter.y, "#3b82f6", 12, 180);
                 } else {
                     // 通常時：ヒット数に応じて進化（5発で2倍、20発で4倍＆3方向）
-                    const dmgMult = hits >= 20 ? 4 : (hits >= 5 ? 2 : 1);
                     const shotDamage = 280 * dmgMult;
-                    const spreadAngles = hits >= 20 ? [-0.24, 0, 0.24] : [0]; // 20発以上で3方向（約±14度）
+                    const spreadAngles = hits >= 20 ? [-0.24, 0, 0.24] : [0];
                     const speed = 680;
                     const life = (shooter.range || 420) / speed;
 
