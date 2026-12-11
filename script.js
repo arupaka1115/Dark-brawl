@@ -1111,9 +1111,9 @@
 
                 spawnParticles(shooter.x, shooter.y, "#facc15", 20, 240);
                 spawnParticles(shooter.x, shooter.y, "#0f172a", 12, 180);
-            } else if (shooter.role === "magnarts") {
+      } else if (shooter.role === "magnarts") {
                 // マグナーツのウルト（マグネティック・オーバードライブ）：
-                // 2秒間半径420px内の味方全員を引き寄せ＋5秒間リロード3発・1.0秒リロード・半径140pxの500ダメ通常攻撃
+                // 1.0秒かけて範囲420px内の敵全員を足元まで引き寄せ＋5秒間リロード3発・1.0秒リロード・半径70pxの500ダメ強化通常攻撃
                 shooter.ultCharge = 0;
                 shooter.facingAngle = angle;
                 shooter.magnartsPullTimer = 1.0;
@@ -1130,7 +1130,7 @@
                 if (shooter.isPlayer) {
                     sound.playPiercingUlt();
                     gameState.camera.shake = 8;
-                    showToast("ウルト発動！味方引き寄せ＆5秒間リロード3・1秒チャージ・500ダメ強化！");
+                    showToast("ウルト発動！敵引き寄せ＆5秒間リロード3・1秒チャージ・500ダメ強化！");
                 }
 
                 spawnParticles(shooter.x, shooter.y, "#ef4444", 18, 240);
