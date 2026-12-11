@@ -2225,25 +2225,25 @@
                     }
                 }
 
-         // マグナーツ専用：1.0秒で味方全員を自分の位置まで完全引き寄せ＆5秒間バフ管理
+ // マグナーツ専用：1.0秒かけて徐々に範囲内（420px）の敵全員を自分の足元まで引き寄せる
                 if (ent.role === "magnarts") {
                     if (ent.magnartsPullTimer > 0) {
                         const prevTimer = ent.magnartsPullTimer;
                         ent.magnartsPullTimer = Math.max(0, ent.magnartsPullTimer - dt);
                         const pullRadius = 420; // ウルト範囲
 
-                        for (const ally of gameState.entities) {
-                            if (ally.dead || ally.id === ent.id || ally.team !== ent.team) continue;
-                            const dx = ent.x - ally.x;
-                            const dy = ent.y - ally.y;
+                        for (const enemy of gameState.entities) {
+                            // 生存している敵チーム全員が対象
+                            if (enemy.dead || enemy.id === ent.id || enemy.team === ent.team) continue;
+                            const dx = ent.x - enemy.x;
+                            const dy = ent.y - enemy.y;
                             const dist = Math.hypot(dx, dy);
 
-                            if (dist > 4 && dist <= pullRadius) {
-                                // 残り1.0秒のうちに自分の位置まで確実に到達する割合で移動
-                                const ratio = prevTimer <= dt ? 1.0 : Math.min(1.0, dt / prevTimer);
-                                const step = dist * ratio;
-                                const nx = ally.x + (dx / dist) * step;
-                                const ny = ally.y + (dy / dist) * step;
+                            if (dist > 0 && dist <= pullRadius) {
+                                // 残り時間(prevTimer)に対して経過時間(dt)の割合ずつ進むことで、1.0秒かけて徐々に足元へ到達
+                                const stepRatio = prevTimer <= dt ? 1.0 : Math.min(1.0, dt / prevTimer);
+                                const nx = enemy.x + dx * stepRatio;
+                                const ny = enemy.y + dy * stepRatio;
 
                                 // 壁にめり込まないか確認して移動
                                 const col = Math.floor(nx / TILE_SIZE);
@@ -2251,8 +2251,8 @@
                                 if (row >= 0 && row < MAP_ROWS && col >= 0 && col < MAP_COLS) {
                                     const tile = gameState.map[row][col];
                                     if (tile !== 1 && tile !== 5) {
-                                        ally.x = nx;
-                                        ally.y = ny;
+                                        enemy.x = nx;
+                                        enemy.y = ny;
                                     }
                                 }
                             }
