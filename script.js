@@ -5185,7 +5185,7 @@
                 ctx.font = "bold 8px sans-serif";
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.fillText(hits >= 20 ? "MAX" : String(hits), gaugeX, gaugeY + 0.5);
+                ctx.fillText(String(hits), gaugeX, gaugeY + 0.5);
             }
 
             // プレイヤー用 弾薬ゲージ（キャラのmaxAmmoに対応：通常3発 / ケンタウロス2発）
