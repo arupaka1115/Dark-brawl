@@ -95,3 +95,125 @@
   font-size: 14px;
   min-height: 20px;
 }
+/* =========================================
+   オープニング演出 ＆ ログイン画面
+   ========================================= */
+.opening-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #020617;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 1枚目の画像（背景全体） */
+.opening-bg-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transform: scale(1.06);
+    transition: opacity 0.9s ease, transform 3.2s ease-out;
+    pointer-events: none;
+}
+
+.opening-screen.is-started .opening-bg-img {
+    opacity: 0.85;
+    transform: scale(1.0);
+}
+
+.opening-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(2, 6, 23, 0.25) 0%, rgba(2, 6, 23, 0.88) 100%);
+    pointer-events: none;
+}
+
+/* 2枚目の画像（最初は画面中央、3秒後に左側へスライド） */
+.opening-hero-wrap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+    opacity: 0;
+    transition:
+        left 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.7s ease;
+    z-index: 2;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.opening-screen.is-started .opening-hero-wrap {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.0);
+}
+
+/* 3秒経過後：左側に移動 */
+.opening-screen.is-login-ready .opening-hero-wrap {
+    left: 27%;
+    transform: translate(-50%, -50%) scale(0.95);
+}
+
+.opening-main-img {
+    max-width: min(44vw, 440px);
+    max-height: 76vh;
+    object-fit: contain;
+    filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.85));
+}
+
+/* ログインボックス（3秒後に右側からフェードイン） */
+.opening-login-panel {
+    position: absolute;
+    right: 8%;
+    top: 50%;
+    transform: translate(30px, -50%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 3;
+    transition: opacity 0.75s ease 0.2s, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+}
+
+.opening-screen.is-login-ready .opening-login-panel {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(0, -50%);
+}
+
+/* スマホ縦画面など狭い画面向けの調整 */
+@media (max-width: 720px) {
+    .opening-screen.is-login-ready .opening-hero-wrap {
+        left: 22%;
+        transform: translate(-50%, -50%) scale(0.75);
+    }
+    .opening-login-panel {
+        right: 4%;
+        width: min(56vw, 320px);
+    }
+}
+
+.opening-tap-hint {
+    position: absolute;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: rgba(248, 250, 252, 0.65);
+    z-index: 4;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+}
+
+.opening-screen.sound-played .opening-tap-hint,
+.opening-screen.is-login-ready .opening-tap-hint {
+    opacity: 0;
+}
