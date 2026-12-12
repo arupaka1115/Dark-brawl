@@ -22,6 +22,11 @@ window.onerror = function(msg, url, line) {
 <body class="bg-slate-950 text-slate-100">
     <!-- オープニング＆ログイン統合画面 -->
     <div id="authScreen" class="opening-screen">
+        <!-- ご自身の効果音 -->
+        <audio id="openingAudio" src="seazon1_startup.wav" preload="auto"></audio>
+
+        <!-- 1枚目：背景・メインビジュアル画像（全画面表示） -->
+        <img id="openingBgImg" src="magnarts.home.png" alt="Background" class="opening-bg-img">
         <!-- 1枚目：背景・メインビジュアル画像（全画面表示） -->
         <img id="openingBgImg" src="magnarts.home.png" alt="Background" class="opening-bg-img">
         <div class="opening-vignette"></div>
