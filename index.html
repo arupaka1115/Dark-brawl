@@ -581,15 +581,16 @@ document.getElementById("loginBtn").onclick = async () => {
     }
   });
 
-  // オープニング演出（タップで効果音再生 → 3秒後に左スライド＆ログイン出現）
+  // オープニング演出（タップで効果音 → 3秒後に左スライド＆ログイン出現＆BGMループ再生）
   (function initOpeningSequence() {
     const screen = document.getElementById("authScreen");
     const audio = document.getElementById("openingAudio");
+    const bgm = document.getElementById("lobbyBgm");
     if (!screen) return;
 
     let startedSequence = false;
 
-    // ページを開いたらまず背景と中央ロゴを表示してタップ待ち
+    // ページを開いたら背景と中央ロゴを表示してタップ待ち
     requestAnimationFrame(() => {
       screen.classList.add("is-started");
     });
@@ -601,16 +602,22 @@ document.getElementById("loginBtn").onclick = async () => {
       // 案内文字を消す
       screen.classList.add("sound-played");
 
-      // 効果音を再生
+      // 1. 効果音（seazon1_startup.wav）を再生
       if (audio) {
         audio.volume = 1.0;
         audio.currentTime = 0;
         audio.play().catch(() => {});
       }
 
-      // タップしてから3秒後にロゴを左へスライドさせ、ログイン画面を表示
+      // 2. タップしてから3秒後にロゴを左へスライド・ログイン表示・BGM（seazon1_music.mp3）ループ開始
       setTimeout(() => {
         screen.classList.add("is-login-ready");
+
+        if (bgm) {
+          bgm.volume = 0.5; // 音量（0.0 〜 1.0 で調整可能）
+          bgm.currentTime = 0;
+          bgm.play().catch(() => {});
+        }
       }, 3000);
     }
 
