@@ -20,13 +20,13 @@ window.onerror = function(msg, url, line) {
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;800;900&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
 </head>
 <body class="bg-slate-950 text-slate-100">
-    <!-- オープニング＆ログイン統合画面 -->
+   <!-- オープニング＆ログイン統合画面 -->
     <div id="authScreen" class="opening-screen">
-        <!-- ご自身の効果音 -->
+        <!-- タップ時の効果音 -->
         <audio id="openingAudio" src="seazon1_startup.wav" preload="auto"></audio>
+        <!-- 3秒後にループ再生するBGM -->
+        <audio id="lobbyBgm" src="seazon1_music.mp3" preload="auto" loop></audio>
 
-        <!-- 1枚目：背景・メインビジュアル画像（全画面表示） -->
-        <img id="openingBgImg" src="magnarts.home.png" alt="Background" class="opening-bg-img">
         <!-- 1枚目：背景・メインビジュアル画像（全画面表示） -->
         <img id="openingBgImg" src="magnarts.home.png" alt="Background" class="opening-bg-img">
         <div class="opening-vignette"></div>
