@@ -202,18 +202,27 @@
 
 .opening-tap-hint {
     position: absolute;
-    bottom: 22px;
+    bottom: 32px;
     left: 50%;
     transform: translateX(-50%);
-    font-size: 11px;
-    letter-spacing: 0.18em;
-    color: rgba(248, 250, 252, 0.65);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.25em;
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
     z-index: 4;
     pointer-events: none;
-    transition: opacity 0.4s ease;
+    animation: tapPulse 1.6s ease-in-out infinite;
+    transition: opacity 0.35s ease;
+}
+
+@keyframes tapPulse {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
 }
 
 .opening-screen.sound-played .opening-tap-hint,
 .opening-screen.is-login-ready .opening-tap-hint {
     opacity: 0;
+    animation: none;
 }
