@@ -123,7 +123,7 @@
 }
 
 .opening-screen.is-started .opening-bg-img {
-    opacity: 0.85;
+    opacity: 1;
     transform: scale(1.0);
 }
 
