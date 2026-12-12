@@ -49,7 +49,7 @@ window.onerror = function(msg, url, line) {
         </div>
 
         <!-- 音声再生ガイド（自動再生ブロック時用・タップで即再生） -->
-        <div id="openingTapHint" class="opening-tap-hint">TAP TO PLAY SOUND</div>
+        <div id="openingTapHint" class="opening-tap-hint">TAP TO START</div>
     </div>
 
     <!-- ==========================================================================
@@ -581,44 +581,41 @@ document.getElementById("loginBtn").onclick = async () => {
     }
   });
 
-  // オープニング演出（画像2枚＋seazon1_startup.wav＋3秒後に左スライド＆ログイン出現）
+  // オープニング演出（タップで効果音再生 → 3秒後に左スライド＆ログイン出現）
   (function initOpeningSequence() {
     const screen = document.getElementById("authScreen");
     const audio = document.getElementById("openingAudio");
     if (!screen) return;
 
-    let soundStarted = false;
+    let startedSequence = false;
 
-    function playCustomOpeningAudio() {
-      if (soundStarted || !audio) return;
-      audio.volume = 1.0;
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise.then(() => {
-          soundStarted = true;
-          screen.classList.add("sound-played");
-        }).catch(() => {
-          // 自動再生ブロック時はタップ時に再生
-        });
-      }
-    }
-
+    // ページを開いたらまず背景と中央ロゴを表示してタップ待ち
     requestAnimationFrame(() => {
       screen.classList.add("is-started");
-      playCustomOpeningAudio();
     });
 
-    // iPad/Chrome対策：画面をどこか1回タップしたら即再生
-    const onFirstTouch = () => {
-      playCustomOpeningAudio();
-    };
-    window.addEventListener("pointerdown", onFirstTouch, { once: true });
-    window.addEventListener("touchstart", onFirstTouch, { once: true });
+    function handleStartTap() {
+      if (startedSequence) return;
+      startedSequence = true;
 
-    // 3秒後にロゴを左へスライドさせ、ログイン画面を表示
-    setTimeout(() => {
-      screen.classList.add("is-login-ready");
-    }, 3000);
+      // 案内文字を消す
+      screen.classList.add("sound-played");
+
+      // 効果音を再生
+      if (audio) {
+        audio.volume = 1.0;
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+      }
+
+      // タップしてから3秒後にロゴを左へスライドさせ、ログイン画面を表示
+      setTimeout(() => {
+        screen.classList.add("is-login-ready");
+      }, 3000);
+    }
+
+    screen.addEventListener("pointerdown", handleStartTap, { once: true });
+    screen.addEventListener("touchstart", handleStartTap, { once: true });
   })();
 </script>
 </body>
