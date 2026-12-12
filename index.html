@@ -581,58 +581,41 @@ document.getElementById("loginBtn").onclick = async () => {
     }
   });
 
-  // オープニング演出（画像2枚＋3秒音楽＋左スライド＋ログイン出現）
+  // オープニング演出（画像2枚＋seazon1_startup.wav＋3秒後に左スライド＆ログイン出現）
   (function initOpeningSequence() {
     const screen = document.getElementById("authScreen");
+    const audio = document.getElementById("openingAudio");
     if (!screen) return;
 
     let soundStarted = false;
 
-    async function playOpeningMusic3Sec() {
-      if (soundStarted) return;
-      try {
-        if (typeof Tone !== "undefined") {
-          await Tone.start();
-          if (Tone.context.state !== "running") return;
-
+    function playCustomOpeningAudio() {
+      if (soundStarted || !audio) return;
+      audio.volume = 1.0;
+      const playPromise = audio.play();
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
           soundStarted = true;
           screen.classList.add("sound-played");
-
-          const now = Tone.now();
-          const synth = new Tone.PolySynth(Tone.Synth, {
-            oscillator: { type: "sawtooth" },
-            envelope: { attack: 0.08, decay: 0.4, sustain: 0.5, release: 0.9 }
-          }).toDestination();
-          synth.volume.value = -10;
-
-          const filter = new Tone.Filter(1400, "lowpass").toDestination();
-          synth.connect(filter);
-
-          synth.triggerAttackRelease(["D2", "A2", "D3"], 0.9, now);
-          synth.triggerAttackRelease(["F2", "C3", "F3", "A3"], 0.9, now + 0.95);
-          synth.triggerAttackRelease(["A2", "E3", "A3", "C#4", "E4"], 1.15, now + 1.9);
-
-          setTimeout(() => {
-            synth.dispose();
-            filter.dispose();
-          }, 3500);
-        }
-      } catch (e) {}
+        }).catch(() => {
+          // 自動再生ブロック時はタップ時に再生
+        });
+      }
     }
 
     requestAnimationFrame(() => {
       screen.classList.add("is-started");
-      playOpeningMusic3Sec();
+      playCustomOpeningAudio();
     });
 
+    // iPad/Chrome対策：画面をどこか1回タップしたら即再生
     const onFirstTouch = () => {
-      if (!screen.classList.contains("is-login-ready")) {
-        playOpeningMusic3Sec();
-      }
-      window.removeEventListener("pointerdown", onFirstTouch);
+      playCustomOpeningAudio();
     };
     window.addEventListener("pointerdown", onFirstTouch, { once: true });
+    window.addEventListener("touchstart", onFirstTouch, { once: true });
 
+    // 3秒後にロゴを左へスライドさせ、ログイン画面を表示
     setTimeout(() => {
       screen.classList.add("is-login-ready");
     }, 3000);
