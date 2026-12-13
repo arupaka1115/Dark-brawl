@@ -2392,18 +2392,19 @@ document.addEventListener("click", async (e) => {
     const friendsModal = document.getElementById("friendsModal");
     if (!friendsModal || friendsModal.classList.contains("hidden")) return;
 
+    // 1. まずはボタン（招待・削除・承認・拒否など、あらゆる引数パターン）からUIDを検出して追加
     const allBtns = friendsModal.querySelectorAll("button");
     for (const btn of allBtns) {
       if (btn.dataset.profileInjected || btn.classList.contains("friend-prof-open-btn")) continue;
       const onclickStr = btn.getAttribute("onclick") || "";
-      const match = onclickStr.match(/(?:inviteFriendToCoop|removeFriend|acceptFriendRequest)\s*\(\s*['"]([^'"]+)['"](?:\s*,\s*['"]([^'"]*)['"])?/);
+      const match = onclickStr.match(/(?:inviteFriendToCoop|removeFriend|deleteFriend|acceptFriendRequest|rejectFriendRequest|declineFriendRequest|openPlayerProfileModal)\s*\(\s*['"]([^'"]+)['"](?:\s*,\s*['"]([^'"]*)['"])?/);
       if (match && match[1]) {
         btn.dataset.profileInjected = "1";
         const fUid = match[1];
-        const rowEl = btn.closest("div.flex, li, [data-uid]") || btn.parentElement;
+        const rowEl = btn.closest("div.flex, li, [data-uid], [data-friend-uid]") || btn.parentElement;
         if (rowEl && rowEl.querySelector(".friend-prof-open-btn")) continue;
 
-        const nameGuess = match[2] || (rowEl ? (rowEl.textContent || "").replace(/招待|削除|承認|拒否|オンライン|オフライン/g, "").trim().split(/\s+/)[0] : "フレンド");
+        const nameGuess = match[2] || (rowEl ? (rowEl.textContent || "").replace(/👤\s*プロフ|招待|削除|解除|承認|拒否|オンライン|オフライン/g, "").trim().split(/\s+/)[0] : "フレンド");
 
         const infoBtn = document.createElement("button");
         infoBtn.type = "button";
@@ -2418,6 +2419,47 @@ document.addEventListener("click", async (e) => {
         btn.parentElement.insertBefore(infoBtn, btn);
       }
     }
+
+    // 2. オフライン等でボタン自体が存在しない行にも、フレンド一覧データ（playerStats.friends）から補完して追加
+    const friendsListData = Array.isArray(window.playerStats?.friends) ? window.playerStats.friends : [];
+    const rows = friendsModal.querySelectorAll("[data-uid], [data-friend-uid], #friendsList > div, #friendsList > li, .friend-item, .friend-row");
+    for (const row of rows) {
+      if (row.querySelector(".friend-prof-open-btn")) continue;
+
+      let fUid = row.dataset.uid || row.dataset.friendUid || "";
+      let fName = row.dataset.username || row.dataset.name || "";
+
+      // data属性がない場合は、行内のテキストに含まれるフレンド名から playerStats.friends の UID を照合
+      if (!fUid && friendsListData.length > 0) {
+        const rowText = (row.textContent || "").trim();
+        const found = friendsListData.find((f) => {
+          if (!f) return false;
+          if (typeof f === "string") return rowText.includes(f);
+          const uName = f.username || f.name || "";
+          return (uName && rowText.includes(uName)) || (f.uid && rowText.includes(f.uid));
+        });
+        if (found) {
+          fUid = typeof found === "string" ? found : (found.uid || found.id || "");
+          fName = typeof found === "string" ? "フレンド" : (found.username || found.name || "フレンド");
+        }
+      }
+
+      if (fUid) {
+        const infoBtn = document.createElement("button");
+        infoBtn.type = "button";
+        infoBtn.className = "friend-prof-open-btn";
+        infoBtn.textContent = "👤 プロフ";
+        infoBtn.style.cssText = "background:rgba(56,189,248,0.22); border:1.5px solid #38bdf8; color:#7dd3fc; font-weight:900; font-size:11px; padding:4px 9px; border-radius:8px; margin-left:auto; margin-right:6px; cursor:pointer; white-space:nowrap;";
+        infoBtn.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.openPlayerProfileModal(fUid, fName || "フレンド");
+        };
+        const btnContainer = row.querySelector("div:last-child") || row;
+        btnContainer.appendChild(infoBtn);
+      }
+    }
+  }
 
     const uidRows = friendsModal.querySelectorAll("[data-uid], [data-friend-uid]");
     for (const row of uidRows) {
