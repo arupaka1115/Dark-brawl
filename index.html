@@ -581,8 +581,14 @@ window.onAuthSuccess = async function(user, stats, shouldReload = false) {
 
   applyServerDataToLocal(user.uid, stats);
 
-  // ログイン・新規登録ボタンを押した直後は1回リロードして全JSに本物データを読み込ませる
+  // ログイン・新規登録ボタンを押した直後はBGMの再生位置を保存して1回リロード
   if (shouldReload) {
+    try {
+      const bgm = document.getElementById("lobbyBgm");
+      if (bgm && !isNaN(bgm.currentTime)) {
+        sessionStorage.setItem("darkbrawl_bgm_time", String(bgm.currentTime));
+      }
+    } catch (e) {}
     sessionStorage.setItem("darkbrawl_just_logged_in", "1");
     location.reload();
     return;
@@ -596,8 +602,27 @@ window.onAuthSuccess = async function(user, stats, shouldReload = false) {
   }
 
   const authScreen = document.getElementById("authScreen");
-  if (authScreen) authScreen.style.display = "none";
+  // リロード直後、またはオープニングの3秒演出が終わっている場合のみ画面を閉じる
+  // （2回目起動でまだタップ待ち・3秒演出中のときは演出完了時に自動で閉じる）
+  if (authScreen && (sessionStorage.getItem("darkbrawl_just_logged_in") === "1" || window._openingCompleted)) {
+    authScreen.style.display = "none";
+  }
 };
+
+// リロード後＆2回目以降起動時の自動ログイン復帰処理
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    sessionStorage.setItem("darkbrawl_active_uid", user.uid);
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      const stats = snap.exists() ? snap.data() : createInitialStats(user.email.split("@")[0]);
+      await window.onAuthSuccess(user, stats, false);
+      sessionStorage.removeItem("darkbrawl_just_logged_in");
+    } catch (e) {
+      console.error("自動復帰エラー:", e);
+    }
+  }
+});
 
 // リロード後の自動ログイン復帰処理
 onAuthStateChanged(auth, async (user) => {
