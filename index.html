@@ -560,10 +560,10 @@ function createInitialStats(username) {
 }
 
 window.onAuthSuccess = async function(user, stats) {
+  window._activeAccountUid = user.uid; // ★この1行を追加（これ以降すべてのlocalStorageがこのアカウント専用になる）
   window.currentUser = user;
   window.playerStats = stats;
 
-  // サーバー同期モジュールから最新の完全データを読み込み・UI反映
   if (typeof window.loadAccountFromServer === "function") {
     await window.loadAccountFromServer(user, stats?.username);
   }
@@ -623,6 +623,81 @@ document.getElementById("loginBtn").onclick = async () => {
     msg.textContent = "エラー: " + e.message;
   }
 };
+</script>
+<script>
+// ============================================================================
+// アカウント別 localStorage 完全隔離システム（全JSファイル共通）
+// ============================================================================
+(function installAccountIsolatedStorage() {
+  if (window._accountStorageIsolated) return;
+  window._accountStorageIsolated = true;
+
+  const rawGetItem = Storage.prototype.getItem;
+  const rawSetItem = Storage.prototype.setItem;
+  const rawRemoveItem = Storage.prototype.removeItem;
+
+  // Firebase Auth が使う内部キーだけはそのまま通す
+  function isSystemKey(key) {
+    if (!key) return true;
+    return key.startsWith("firebase:") || key.startsWith("firebaseLocalStorage");
+  }
+
+  // 現在のアカウントUIDを取得（未ログイン時は "__guest__"）
+  function getCurrentAccountPrefix() {
+    const uid = (window.currentUser && window.currentUser.uid)
+      || (window._coopAuth && window._coopAuth.currentUser && window._coopAuth.currentUser.uid)
+      || window._activeAccountUid
+      || "__guest__";
+    return `darkbrawl_uid_${uid}__`;
+  }
+
+  // 旧バージョンの共通キー（uidなしデータ）を初回起動時に掃除
+  try {
+    const keysToDelete = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && !isSystemKey(k) && !k.startsWith("darkbrawl_uid_")) {
+        keysToDelete.push(k);
+      }
+    }
+    keysToDelete.forEach((k) => rawRemoveItem.call(localStorage, k));
+  } catch (e) {}
+
+  Storage.prototype.getItem = function(key) {
+    if (this === window.localStorage && !isSystemKey(key) && !String(key).startsWith("darkbrawl_uid_")) {
+      return rawGetItem.call(this, getCurrentAccountPrefix() + key);
+    }
+    return rawGetItem.call(this, key);
+  };
+
+  Storage.prototype.setItem = function(key, value) {
+    if (this === window.localStorage && !isSystemKey(key) && !String(key).startsWith("darkbrawl_uid_")) {
+      return rawSetItem.call(this, getCurrentAccountPrefix() + key, value);
+    }
+    return rawSetItem.call(this, key, value);
+  };
+
+  Storage.prototype.removeItem = function(key) {
+    if (this === window.localStorage && !isSystemKey(key) && !String(key).startsWith("darkbrawl_uid_")) {
+      return rawRemoveItem.call(this, getCurrentAccountPrefix() + key);
+    }
+    return rawRemoveItem.call(this, key);
+  };
+
+  // ゲスト領域（ログイン前の仮状態）をリセットするヘルパー
+  window.clearGuestStorage = function() {
+    try {
+      const keysToDelete = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith("darkbrawl_uid___guest____")) {
+          keysToDelete.push(k);
+        }
+      }
+      keysToDelete.forEach((k) => rawRemoveItem.call(localStorage, k));
+    } catch (e) {}
+  };
+})();
 </script>
 <script src="./game-part1.js?v=1"></script>
 <script src="./script.js?v=23"></script>
