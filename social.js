@@ -1,124 +1,5 @@
 function getCoopFb() {
-// ============================================================================
-// フェーズ5：アカウント別 localStorage クラウド完全同期（別スマホ＆再ログイン対応）
-// ============================================================================
-(function installCloudStorageSync() {
-  if (window._cloudStorageSyncInstalled) return;
-  window._cloudStorageSyncInstalled = true;
-
-  let cloudSyncedUid = null;
-  let lastSnapshotJson = "";
-
-  // 現在のログインアカウント専用の localStorage キーと値をすべて収集
-  function collectCurrentUserStorageMap(uid) {
-    const prefix = `darkbrawl_uid_${uid}__`;
-    const map = {};
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const rawKey = localStorage.key(i);
-        if (rawKey && rawKey.startsWith(prefix)) {
-          const shortKey = rawKey.slice(prefix.length);
-          map[shortKey] = localStorage.getItem(shortKey);
-        }
-      }
-    } catch (e) {}
-    return map;
-  }
-
-  // サーバーから取得した保存データを現在のアカウントの localStorage に展開
-  window.restoreCloudStorageMap = function(uid, cloudMap) {
-    if (!uid || !cloudMap || typeof cloudMap !== "object") return;
-    window._activeAccountUid = uid;
-    try {
-      Object.entries(cloudMap).forEach(([shortKey, val]) => {
-        if (val !== null && val !== undefined) {
-          localStorage.setItem(shortKey, String(val));
-        }
-      });
-    } catch (e) {}
-    cloudSyncedUid = uid;
-    lastSnapshotJson = JSON.stringify(collectCurrentUserStorageMap(uid));
-  };
-
-  // サーバー（users/{uid}）の cloudStorage と同期する
-  window.syncUserCloudStorage = async function(user) {
-    if (!user || !user.uid) return;
-    const { db, doc, getDoc, setDoc } = getCoopFb();
-    if (!db || !doc || !getDoc || !setDoc) return;
-
-    window._activeAccountUid = user.uid;
-
-    try {
-      const snap = await getDoc(doc(db, "users", user.uid));
-      const data = snap.exists() ? snap.data() : {};
-      const cloudMap = data.cloudStorage || null;
-
-      if (cloudMap && Object.keys(cloudMap).length > 0) {
-        // サーバーにデータがある場合は、ローカルへ完全復元（別スマホ・再ログイン対応）
-        window.restoreCloudStorageMap(user.uid, cloudMap);
-      } else {
-        // サーバーにまだ cloudStorage がない場合は、現在のローカルデータ（新規なら空）を登録
-        const localMap = collectCurrentUserStorageMap(user.uid);
-        cloudSyncedUid = user.uid;
-        lastSnapshotJson = JSON.stringify(localMap);
-        if (Object.keys(localMap).length > 0) {
-          await setDoc(doc(db, "users", user.uid), { cloudStorage: localMap }, { merge: true });
-        }
-      }
-    } catch (e) {
-      console.error("クラウドストレージ同期エラー:", e);
-    }
-  };
-
-  // 復元された localStorage の値をゲームのUI・変数へ反映
-  window.applyRestoredStorageToGame = function() {
-    try {
-      // 選択キャラの復元
-      const savedBrawler = localStorage.getItem("selectedBrawlerId") || (window.playerStats && window.playerStats.selectedBrawler);
-      if (savedBrawler) {
-        window.selectedBrawlerId = savedBrawler;
-        if (typeof selectBrawler === "function") {
-          try { selectBrawler(savedBrawler, false); } catch (e) {}
-        }
-      }
-      // 各画面の更新関数があれば呼び出す
-      if (typeof window.refreshAccountUI === "function") window.refreshAccountUI(window.playerStats);
-      if (typeof window.renderBrawlerSelect === "function") window.renderBrawlerSelect();
-      if (typeof window.renderHomeScreen === "function") window.renderHomeScreen();
-      if (typeof window.updateLobbyUI === "function") window.updateLobbyUI();
-    } catch (e) {}
-  };
-
-  // loadAccountFromServer にクラウド同期を連結
-  const prevLoadAccount = window.loadAccountFromServer;
-  window.loadAccountFromServer = async function(user, fallbackName) {
-    if (typeof prevLoadAccount === "function") {
-      await prevLoadAccount(user, fallbackName);
-    }
-    await window.syncUserCloudStorage(user);
-    window.applyRestoredStorageToGame();
-  };
-
-  // プレイ中の変化（トロ増減・バックパック獲得・称号変更・キャラ変更）を3秒ごとに自動クラウド保存
-  setInterval(async () => {
-    const user = window.currentUser || getCoopFb().auth?.currentUser;
-    if (!user || cloudSyncedUid !== user.uid) return;
-    const { db, doc, setDoc } = getCoopFb();
-    if (!db || !doc || !setDoc) return;
-
-    const currentMap = collectCurrentUserStorageMap(user.uid);
-    const currentJson = JSON.stringify(currentMap);
-    if (currentJson !== lastSnapshotJson && Object.keys(currentMap).length > 0) {
-      lastSnapshotJson = currentJson;
-      try {
-        await setDoc(doc(db, "users", user.uid), {
-          cloudStorage: currentMap,
-          updatedAt: Date.now()
-        }, { merge: true });
-      } catch (e) {}
-    }
-  }, 3000);
-})();  const fb = window.firebaseExports || {};
+const fb = window.firebaseExports || {};
   return {
     db: window._coopDb || fb.db,
     auth: window._coopAuth || fb.auth,
@@ -5527,4 +5408,86 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
       window.saveAccountProfileToServer({ selectedBrawler: curSelId });
     }
   }, 4000);
+})();
+// ============================================================================
+// フェーズ5：アカウント別 localStorage クラウド完全同期（安全ロック付き）
+// ============================================================================
+(function installCloudStorageSync() {
+  if (window._cloudStorageSyncInstalled) return;
+  window._cloudStorageSyncInstalled = true;
+
+  let cloudSyncedUid = null;
+  let lastSnapshotJson = "";
+
+  function collectCurrentUserStorageMap(uid) {
+    if (!uid || uid === "__guest__") return {};
+    const prefix = `darkbrawl_uid_${uid}__`;
+    const map = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const rawKey = localStorage.key(i);
+        if (rawKey && rawKey.startsWith(prefix)) {
+          const shortKey = rawKey.slice(prefix.length);
+          map[shortKey] = localStorage.getItem(shortKey);
+        }
+      }
+    } catch (e) {}
+    return map;
+  }
+
+  window.syncUserCloudStorage = async function(user) {
+    if (!user || !user.uid) return;
+    const { db, doc, getDoc } = getCoopFb();
+    if (!db || !doc || !getDoc) return;
+
+    window._activeAccountUid = user.uid;
+
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      const data = snap.exists() ? snap.data() : {};
+      const cloudMap = data.cloudStorage || {};
+
+      if (Object.keys(cloudMap).length > 0) {
+        Object.entries(cloudMap).forEach(([shortKey, val]) => {
+          if (val !== null && val !== undefined) {
+            try { localStorage.setItem(shortKey, String(val)); } catch (e) {}
+          }
+        });
+      }
+      cloudSyncedUid = user.uid;
+      lastSnapshotJson = JSON.stringify(collectCurrentUserStorageMap(user.uid));
+    } catch (e) {
+      console.error("クラウド同期エラー:", e);
+    }
+  };
+
+  const prevLoadAccount = window.loadAccountFromServer;
+  window.loadAccountFromServer = async function(user, fallbackName) {
+    if (typeof prevLoadAccount === "function") {
+      await prevLoadAccount(user, fallbackName);
+    }
+    await window.syncUserCloudStorage(user);
+  };
+
+  // プレイ中の変化を3秒ごとにクラウドへ保存（同期完了後のみ実行）
+  setInterval(async () => {
+    const user = window.currentUser || getCoopFb().auth?.currentUser;
+    if (!user || !user.uid || cloudSyncedUid !== user.uid) return;
+    if (sessionStorage.getItem("darkbrawl_just_logged_in") === "1") return;
+
+    const { db, doc, setDoc } = getCoopFb();
+    if (!db || !doc || !setDoc) return;
+
+    const currentMap = collectCurrentUserStorageMap(user.uid);
+    const currentJson = JSON.stringify(currentMap);
+    if (currentJson !== lastSnapshotJson && Object.keys(currentMap).length > 0) {
+      lastSnapshotJson = currentJson;
+      try {
+        await setDoc(doc(db, "users", user.uid), {
+          cloudStorage: currentMap,
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (e) {}
+    }
+  }, 3000);
 })();
