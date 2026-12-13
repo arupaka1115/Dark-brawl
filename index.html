@@ -496,7 +496,7 @@ window.onerror = function(msg, url, line) {
 </div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, updateDoc, increment, collection, query, where, getDocs, arrayUnion, arrayRemove, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -519,25 +519,13 @@ window._coopDoc = doc;
 window._coopSetDoc = setDoc;
 window._coopUpdateDoc = updateDoc;
 window._coopOnSnapshot = onSnapshot;
-window.firebaseExports = { db, auth, doc, setDoc, getDoc, updateDoc, increment, collection, query, where, getDocs, arrayUnion, arrayRemove, onSnapshot };
+window.firebaseExports = { db, auth, doc, setDoc, getDoc, updateDoc, increment, collection, query, where, getDocs, arrayUnion, arrayRemove, onSnapshot, signOut };
 
 window.currentUser = null;
 window.playerStats = { username: "", trophies: 0, wins: 0, matches: 0 };
 
 const toEmail = (name) => `${name.trim()}@darkbrawl.local`;
 
-// 端末内に残っている前アカウントのローカル保存データを全消去する関数
-function clearAllOldAccountCache() {
-  try {
-    localStorage.clear();
-    sessionStorage.clear();
-  } catch (e) {}
-  window.brawlerTrophies = {};
-  window.ownedIcons = ["blaze"];
-  window.selectedIcon = "blaze";
-}
-
-// 初期アカウントデータのひな形（新規登録時は必ずこれを使う）
 function createInitialStats(username) {
   return {
     username: username.trim(),
@@ -555,16 +543,51 @@ function createInitialStats(username) {
     gems: 0,
     friends: [],
     friendRequests: [],
+    cloudStorage: {},
     createdAt: Date.now()
   };
 }
 
-window.onAuthSuccess = async function(user, stats) {
+// サーバーのデータをローカルへ展開する
+function applyServerDataToLocal(uid, serverData) {
+  window._activeAccountUid = uid;
+  try {
+    sessionStorage.setItem("darkbrawl_active_uid", uid);
+  } catch (e) {}
+
+  // サーバーに保存されている全ローカルストレージデータを展開
+  if (serverData && serverData.cloudStorage && typeof serverData.cloudStorage === "object") {
+    Object.entries(serverData.cloudStorage).forEach(([k, v]) => {
+      if (v !== null && v !== undefined) {
+        try { localStorage.setItem(k, String(v)); } catch (e) {}
+      }
+    });
+  }
+  // 選択キャラやキャラ別トロも個別に同期
+  if (serverData && serverData.selectedBrawler) {
+    try { localStorage.setItem("selectedBrawlerId", serverData.selectedBrawler); } catch (e) {}
+  }
+  if (serverData && serverData.brawlerTrophies) {
+    Object.entries(serverData.brawlerTrophies).forEach(([bId, tr]) => {
+      try { localStorage.setItem(`brawlerTrophies_${bId}`, String(tr)); } catch (e) {}
+    });
+  }
+}
+
+window.onAuthSuccess = async function(user, stats, shouldReload = false) {
   window._activeAccountUid = user.uid;
   window.currentUser = user;
   window.playerStats = stats;
 
-  // 1. サーバーからアカウントデータ＆クラウド保存されたlocalStorage一式を復元
+  applyServerDataToLocal(user.uid, stats);
+
+  // ログイン・新規登録ボタンを押した直後は1回リロードして全JSに本物データを読み込ませる
+  if (shouldReload) {
+    sessionStorage.setItem("darkbrawl_just_logged_in", "1");
+    location.reload();
+    return;
+  }
+
   if (typeof window.loadAccountFromServer === "function") {
     await window.loadAccountFromServer(user, stats?.username);
   }
@@ -572,12 +595,36 @@ window.onAuthSuccess = async function(user, stats) {
     window.syncAuthState(user, window.playerStats);
   }
 
-  // 2. 復元されたlocalStorage値を各画面・UIに即反映させる
-  if (typeof window.applyRestoredStorageToGame === "function") {
-    window.applyRestoredStorageToGame();
-  }
+  const authScreen = document.getElementById("authScreen");
+  if (authScreen) authScreen.style.display = "none";
+};
 
-  document.getElementById("authScreen").style.display = "none";
+// リロード後の自動ログイン復帰処理
+onAuthStateChanged(auth, async (user) => {
+  const justLoggedIn = sessionStorage.getItem("darkbrawl_just_logged_in") === "1";
+  const savedUid = sessionStorage.getItem("darkbrawl_active_uid");
+
+  if (user && (justLoggedIn || savedUid === user.uid)) {
+    sessionStorage.removeItem("darkbrawl_just_logged_in");
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      const stats = snap.exists() ? snap.data() : createInitialStats(user.email.split("@")[0]);
+      await window.onAuthSuccess(user, stats, false);
+    } catch (e) {
+      console.error("自動復帰エラー:", e);
+    }
+  }
+});
+
+// ログアウト処理（全ファイルから呼べるように公開）
+window.logoutAccount = async function() {
+  try {
+    sessionStorage.removeItem("darkbrawl_active_uid");
+    sessionStorage.removeItem("darkbrawl_just_logged_in");
+    window._activeAccountUid = null;
+    await signOut(auth);
+  } catch (e) {}
+  location.reload();
 };
 
 document.getElementById("registerBtn").onclick = async () => {
@@ -590,18 +637,10 @@ document.getElementById("registerBtn").onclick = async () => {
   }
   try {
     msg.textContent = "登録中...";
-    // 1. 登録実行前に古いアカウントの端末データを完全消去
-    clearAllOldAccountCache();
-
-    // 2. 新規アカウント作成
     const cred = await createUserWithEmailAndPassword(auth, toEmail(name), pass);
-
-    // 3. 全項目が初期値のデータをサーバーへ保存（上書きなし）
     const stats = createInitialStats(name);
     await setDoc(doc(db, "users", cred.user.uid), stats);
-
-    // 4. 画面へ反映
-    await window.onAuthSuccess(cred.user, stats);
+    await window.onAuthSuccess(cred.user, stats, true);
   } catch (e) {
     msg.textContent = "エラー: " + e.message;
   }
@@ -613,81 +652,18 @@ document.getElementById("loginBtn").onclick = async () => {
   const msg = document.getElementById("authMessage");
   try {
     msg.textContent = "ログイン中...";
-    // 1. ログイン実行前に端末内の古いデータを消去（別スマホでのデータ混入・上書き防止）
-    clearAllOldAccountCache();
-
-    // 2. ログイン実行
     const cred = await signInWithEmailAndPassword(auth, toEmail(name), pass);
-
-    // 3. サーバーからデータ取得
     const snap = await getDoc(doc(db, "users", cred.user.uid));
     const stats = snap.exists() ? snap.data() : createInitialStats(name);
-
-    // 4. サーバーデータを正として反映
-    await window.onAuthSuccess(cred.user, stats);
+    await window.onAuthSuccess(cred.user, stats, true);
   } catch (e) {
     msg.textContent = "エラー: " + e.message;
   }
 };
 </script>
-<script>
-// ============================================================================
-// アカウント別 localStorage 完全隔離 ＋ リロード復元システム
-// ============================================================================
-(function installAccountIsolatedStorage() {
-  if (window._accountStorageIsolated) return;
-  window._accountStorageIsolated = true;
-
-  // リロード前にログインしていたアカウントUIDを最速で復元
-  try {
-    const savedUid = sessionStorage.getItem("darkbrawl_active_uid");
-    if (savedUid) {
-      window._activeAccountUid = savedUid;
-    }
-  } catch (e) {}
-
-  const rawGetItem = Storage.prototype.getItem;
-  const rawSetItem = Storage.prototype.setItem;
-  const rawRemoveItem = Storage.prototype.removeItem;
-
-  function isSystemKey(key) {
-    if (!key) return true;
-    return key.startsWith("firebase:") || key.startsWith("firebaseLocalStorage");
-  }
-
-  function getCurrentAccountPrefix() {
-    const uid = window._activeAccountUid
-      || (window.currentUser && window.currentUser.uid)
-      || (window._coopAuth && window._coopAuth.currentUser && window._coopAuth.currentUser.uid)
-      || "__guest__";
-    return `darkbrawl_uid_${uid}__`;
-  }
-
-  Storage.prototype.getItem = function(key) {
-    if (this === window.localStorage && !isSystemKey(key) && !String(key).startsWith("darkbrawl_uid_")) {
-      return rawGetItem.call(this, getCurrentAccountPrefix() + key);
-    }
-    return rawGetItem.call(this, key);
-  };
-
-  Storage.prototype.setItem = function(key, value) {
-    if (this === window.localStorage && !isSystemKey(key) && !String(key).startsWith("darkbrawl_uid_")) {
-      return rawSetItem.call(this, getCurrentAccountPrefix() + key, value);
-    }
-    return rawSetItem.call(this, key, value);
-  };
-
-  Storage.prototype.removeItem = function(key) {
-    if (this === window.localStorage && !isSystemKey(key) && !String(key).startsWith("darkbrawl_uid_")) {
-      return rawRemoveItem.call(this, getCurrentAccountPrefix() + key);
-    }
-    return rawRemoveItem.call(this, key);
-  };
-})();
-</script>
 <script src="./game-part1.js?v=1"></script>
 <script src="./script.js?v=23"></script>
-<script src="./social.js?v=3"></script>
+<script src="./social.js?v=4"></script>
 <script src="./magnarts.js?v=2"></script>
 <script>
   window.addEventListener("load", () => {
