@@ -5149,16 +5149,31 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
   window._serverAccountSyncInstalled = true;
 
   let loadedUid = null;
+  let isServerLoaded = false; // ★サーバー読み込み完了フラグ（falseの間は保存を絶対禁止）
   let saveTimer = null;
 
-  // アカウント固有のローカル保存キーを生成（別アカウントへのデータ混入を完全防止）
+  // アカウント固有のローカル保存キーを生成
   function getUidStorageKey(uid, baseKey) {
     return uid ? `sb_${uid}_${baseKey}` : `sb_guest_${baseKey}`;
   }
 
+  // 端末内に残っている古い汎用ローカル保存データを掃除（前アカウントのデータ混入防止）
+  function purgeLegacyLocalStorage() {
+    try {
+      const legacyKeys = [
+        "playerStats", "brawlerTrophies", "ownedIcons", "selectedIcon",
+        "unlockedBrawlers", "selectedBrawler", "shadowBrawlSave", "sb_profile"
+      ];
+      legacyKeys.forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
+  }
+
   // 別アカウントへ切り替えた瞬間、メモリと画面を新しいアカウント用に完全リセット
   function resetLocalAccountState(uid) {
-    window.playerStats = {
+    isServerLoaded = false;
+    purgeLegacyLocalStorage();
+
+    const freshStats = {
       uid: uid,
       username: "",
       trophies: 0,
@@ -5174,8 +5189,12 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
       coins: 0,
       gems: 0
     };
+
+    window.playerStats = Object.assign({}, freshStats);
     if (typeof playerStats !== "undefined") {
-      Object.assign(playerStats, window.playerStats);
+      // 古いキーが残らないよう一度削除してから再代入
+      Object.keys(playerStats).forEach((k) => delete playerStats[k]);
+      Object.assign(playerStats, freshStats);
     }
     window.brawlerTrophies = {};
     window.ownedIcons = ["blaze"];
@@ -5192,7 +5211,7 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
   window.addBrawlerTrophy = async function(brawlerId, delta, isWin) {
     const { db, auth, doc, updateDoc } = getCoopFb();
     const user = auth?.currentUser || window.currentUser;
-    if (!user || !db || !doc || !updateDoc) return;
+    if (!user || !db || !doc || !updateDoc || !isServerLoaded) return;
 
     const stats = window.playerStats || {};
     const bMap = Object.assign({}, stats.brawlerTrophies || {});
@@ -5200,7 +5219,6 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
     const nextBTrophy = Math.max(0, curBTrophy + Number(delta || 0));
     bMap[brawlerId] = nextBTrophy;
 
-    // 総トロフィーを全キャラの合計から再計算（ズレ防止）
     const totalTrophies = Object.values(bMap).reduce((sum, v) => sum + (Number(v) || 0), 0);
     const nextWins = (Number(stats.wins) || 0) + (isWin ? 1 : 0);
     const nextMatches = (Number(stats.matches) || 0) + 1;
@@ -5212,7 +5230,6 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
     window.playerStats = stats;
     window.brawlerTrophies = bMap;
 
-    // キャラランクに応じたアイコン自動解放
     const ownedIcons = new Set(stats.ownedIcons || ["blaze"]);
     ownedIcons.add(brawlerId);
     if (totalTrophies >= 100) ownedIcons.add("trophy_100");
@@ -5238,12 +5255,12 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
   window.saveAccountProfileToServer = async function(partialData = {}) {
     const { db, auth, doc, setDoc } = getCoopFb();
     const user = auth?.currentUser || window.currentUser;
-    if (!user || !db || !doc || !setDoc) return;
+    // ★サーバーデータ読み込み完了前の保存をブロック（別スマホ上書き防止）
+    if (!user || !db || !doc || !setDoc || !isServerLoaded || loadedUid !== user.uid) return;
 
     const stats = Object.assign({}, window.playerStats || {}, partialData);
     window.playerStats = stats;
 
-    // uid付きローカルキャッシュにも保存（別アカウントとは絶対に混ざらない）
     try {
       localStorage.setItem(getUidStorageKey(user.uid, "profile"), JSON.stringify(stats));
     } catch (e) {}
@@ -5271,11 +5288,11 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
   };
 
   // ログインアカウント（uid）が切り替わったときにサーバーから完全復元
-  window.loadAccountFromServer = async function(user) {
+  window.loadAccountFromServer = async function(user, fallbackName = "") {
     if (!user || !user.uid) return;
     const { db, doc, getDoc, setDoc } = getCoopFb();
     if (!db || !doc || !getDoc) {
-      setTimeout(() => window.loadAccountFromServer(user), 250);
+      setTimeout(() => window.loadAccountFromServer(user, fallbackName), 250);
       return;
     }
 
@@ -5289,8 +5306,8 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
       let serverData = snap.exists() ? snap.data() : null;
 
       if (!serverData) {
-        // 新規アカウント作成時は完全に初期値（0トロ・0勝）でサーバー作成（前のアカウントのデータは一切引き継がない）
-        const defaultName = user.displayName || (user.email ? user.email.split("@")[0] : "プレイヤー");
+        // 新規アカウント作成時は完全に初期値（0トロ・0勝）で作成
+        const defaultName = fallbackName || user.displayName || (user.email ? user.email.split("@")[0] : "プレイヤー");
         serverData = {
           username: defaultName,
           bio: "よろしくお願いします！",
@@ -5307,13 +5324,15 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
           gems: 0,
           createdAt: Date.now()
         };
-        await setDoc(doc(db, "users", user.uid), serverData, { merge: true });
+        await setDoc(doc(db, "users", user.uid), serverData);
       }
 
-      // サーバーデータを正としてメモリ・UIへ反映
-      window.playerStats = Object.assign({}, window.playerStats, serverData, { uid: user.uid });
+      // サーバーデータを正としてメモリ・UIへ完全上書き反映
+      const merged = Object.assign({}, serverData, { uid: user.uid });
+      window.playerStats = merged;
       if (typeof playerStats !== "undefined") {
-        Object.assign(playerStats, window.playerStats);
+        Object.keys(playerStats).forEach((k) => delete playerStats[k]);
+        Object.assign(playerStats, merged);
       }
       window.brawlerTrophies = serverData.brawlerTrophies || {};
       window.ownedIcons = serverData.ownedIcons || ["blaze"];
@@ -5330,7 +5349,13 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
         }
       }
 
-      // 画面上のプロフィール・トロフィー・アイコンUIを即時更新
+      // ★ここで初めて読み込み完了フラグをONにする（これ以降のみ保存を許可）
+      isServerLoaded = true;
+
+      try {
+        localStorage.setItem(getUidStorageKey(user.uid, "profile"), JSON.stringify(merged));
+      } catch (e) {}
+
       if (typeof window.refreshAccountUI === "function") {
         window.refreshAccountUI(window.playerStats);
       }
@@ -5339,7 +5364,7 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
     }
   };
 
-  // 既存の syncAuthState を拡張してアカウント切り替え時に必ずサーバーから読み直す
+  // 既存の syncAuthState と onAuthSuccess の両方をフックして切り替え時に必ずサーバー復元
   const origSyncAuthState = window.syncAuthState;
   window.syncAuthState = function(user, stats) {
     if (user && user.uid && loadedUid !== user.uid) {
@@ -5349,21 +5374,35 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
       origSyncAuthState(user, stats);
     }
     if (user && user.uid) {
-      window.loadAccountFromServer(user);
+      window.loadAccountFromServer(user, stats?.username);
+    }
+  };
+
+  const origOnAuthSuccess = window.onAuthSuccess;
+  window.onAuthSuccess = function(user, stats) {
+    if (user && user.uid && loadedUid !== user.uid) {
+      resetLocalAccountState(user.uid);
+    }
+    if (typeof origOnAuthSuccess === "function") {
+      origOnAuthSuccess(user, stats);
+    }
+    if (user && user.uid) {
+      window.loadAccountFromServer(user, stats?.username);
     }
   };
 
   // ログアウト時にメモリ上の前アカウントデータを完全にクリア
   window.clearAccountOnLogout = function() {
     loadedUid = null;
+    isServerLoaded = false;
     resetLocalAccountState(null);
   };
 
-  // 定期オートセーブ（選択キャラ・アイコン・戦績の取りこぼし防止）
+  // 定期オートセーブ（★サーバー読み込み完了後のみ動作）
   if (saveTimer) clearInterval(saveTimer);
   saveTimer = setInterval(() => {
     const user = window.currentUser || getCoopFb().auth?.currentUser;
-    if (!user || loadedUid !== user.uid || !window.playerStats) return;
+    if (!user || !isServerLoaded || loadedUid !== user.uid || !window.playerStats) return;
     const curSelId = (window.selectedData && window.selectedData.id) || window.playerStats.selectedBrawler;
     if (curSelId && curSelId !== window.playerStats.selectedBrawler) {
       window.saveAccountProfileToServer({ selectedBrawler: curSelId });
