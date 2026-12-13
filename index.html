@@ -526,14 +526,53 @@ window.playerStats = { username: "", trophies: 0, wins: 0, matches: 0 };
 
 const toEmail = (name) => `${name.trim()}@darkbrawl.local`;
 
-function onAuthSuccess(user, stats) {
+// 端末内に残っている前アカウントのローカル保存データを全消去する関数
+function clearAllOldAccountCache() {
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch (e) {}
+  window.brawlerTrophies = {};
+  window.ownedIcons = ["blaze"];
+  window.selectedIcon = "blaze";
+}
+
+// 初期アカウントデータのひな形（新規登録時は必ずこれを使う）
+function createInitialStats(username) {
+  return {
+    username: username.trim(),
+    bio: "よろしくお願いします！",
+    trophies: 0,
+    wins: 0,
+    matches: 0,
+    bestStreak: 0,
+    brawlerTrophies: {},
+    unlockedBrawlers: ["blaze"],
+    selectedBrawler: "blaze",
+    ownedIcons: ["blaze"],
+    selectedIcon: "blaze",
+    coins: 0,
+    gems: 0,
+    friends: [],
+    friendRequests: [],
+    createdAt: Date.now()
+  };
+}
+
+window.onAuthSuccess = async function(user, stats) {
   window.currentUser = user;
   window.playerStats = stats;
-  document.getElementById("authScreen").style.display = "none";
-  if (typeof window.syncAuthState === "function") {
-    window.syncAuthState(user, stats);
+
+  // サーバー同期モジュールから最新の完全データを読み込み・UI反映
+  if (typeof window.loadAccountFromServer === "function") {
+    await window.loadAccountFromServer(user, stats?.username);
   }
-}
+  if (typeof window.syncAuthState === "function") {
+    window.syncAuthState(user, window.playerStats);
+  }
+
+  document.getElementById("authScreen").style.display = "none";
+};
 
 document.getElementById("registerBtn").onclick = async () => {
   const name = document.getElementById("usernameInput").value;
@@ -545,10 +584,18 @@ document.getElementById("registerBtn").onclick = async () => {
   }
   try {
     msg.textContent = "登録中...";
+    // 1. 登録実行前に古いアカウントの端末データを完全消去
+    clearAllOldAccountCache();
+
+    // 2. 新規アカウント作成
     const cred = await createUserWithEmailAndPassword(auth, toEmail(name), pass);
-    const stats = { username: name.trim(), trophies: 0, wins: 0, matches: 0, friends: [], friendRequests: [] };
+
+    // 3. 全項目が初期値のデータをサーバーへ保存（上書きなし）
+    const stats = createInitialStats(name);
     await setDoc(doc(db, "users", cred.user.uid), stats);
-    onAuthSuccess(cred.user, stats);
+
+    // 4. 画面へ反映
+    await window.onAuthSuccess(cred.user, stats);
   } catch (e) {
     msg.textContent = "エラー: " + e.message;
   }
@@ -560,19 +607,26 @@ document.getElementById("loginBtn").onclick = async () => {
   const msg = document.getElementById("authMessage");
   try {
     msg.textContent = "ログイン中...";
+    // 1. ログイン実行前に端末内の古いデータを消去（別スマホでのデータ混入・上書き防止）
+    clearAllOldAccountCache();
+
+    // 2. ログイン実行
     const cred = await signInWithEmailAndPassword(auth, toEmail(name), pass);
+
+    // 3. サーバーからデータ取得
     const snap = await getDoc(doc(db, "users", cred.user.uid));
-    const stats = snap.exists() ? snap.data() : { username: name.trim(), trophies: 0, wins: 0, matches: 0 };
-    onAuthSuccess(cred.user, stats);
+    const stats = snap.exists() ? snap.data() : createInitialStats(name);
+
+    // 4. サーバーデータを正として反映
+    await window.onAuthSuccess(cred.user, stats);
   } catch (e) {
     msg.textContent = "エラー: " + e.message;
   }
 };
-
 </script>
 <script src="./game-part1.js?v=1"></script>
 <script src="./script.js?v=23"></script>
-<script src="./social.js?v=1"></script>
+<script src="./social.js?v=2"></script>
 <script src="./magnarts.js?v=2"></script>
 <script>
   window.addEventListener("load", () => {
