@@ -2388,11 +2388,11 @@ document.addEventListener("click", async (e) => {
     }
   };
 
-  function injectFriendProfileButtons() {
+function injectFriendProfileButtons() {
     const friendsModal = document.getElementById("friendsModal");
     if (!friendsModal || friendsModal.classList.contains("hidden")) return;
 
-    // 1. まずはボタン（招待・削除・承認・拒否など、あらゆる引数パターン）からUIDを検出して追加
+    // 1. ボタン（招待・削除・承認・拒否など）からUIDを検出して追加
     const allBtns = friendsModal.querySelectorAll("button");
     for (const btn of allBtns) {
       if (btn.dataset.profileInjected || btn.classList.contains("friend-prof-open-btn")) continue;
@@ -2429,7 +2429,6 @@ document.addEventListener("click", async (e) => {
       let fUid = row.dataset.uid || row.dataset.friendUid || "";
       let fName = row.dataset.username || row.dataset.name || "";
 
-      // data属性がない場合は、行内のテキストに含まれるフレンド名から playerStats.friends の UID を照合
       if (!fUid && friendsListData.length > 0) {
         const rowText = (row.textContent || "").trim();
         const found = friendsListData.find((f) => {
@@ -2458,26 +2457,6 @@ document.addEventListener("click", async (e) => {
         const btnContainer = row.querySelector("div:last-child") || row;
         btnContainer.appendChild(infoBtn);
       }
-    }
-  }
-
-    const uidRows = friendsModal.querySelectorAll("[data-uid], [data-friend-uid]");
-    for (const row of uidRows) {
-      if (row.querySelector(".friend-prof-open-btn")) continue;
-      const fUid = row.getAttribute("data-uid") || row.getAttribute("data-friend-uid");
-      if (!fUid) continue;
-      const nameText = (row.textContent || "").trim().split(/\s+/)[0] || "フレンド";
-      const infoBtn = document.createElement("button");
-      infoBtn.type = "button";
-      infoBtn.className = "friend-prof-open-btn";
-      infoBtn.textContent = "👤 プロフ";
-      infoBtn.style.cssText = "background:rgba(56,189,248,0.22); border:1.5px solid #38bdf8; color:#7dd3fc; font-weight:900; font-size:11px; padding:4px 9px; border-radius:8px; margin-left:6px; cursor:pointer;";
-      infoBtn.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        window.openPlayerProfileModal(fUid, nameText);
-      };
-      row.appendChild(infoBtn);
     }
   }
 
