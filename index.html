@@ -665,56 +665,52 @@ document.getElementById("loginBtn").onclick = async () => {
 <script src="./script.js?v=23"></script>
 <script src="./social.js?v=4"></script>
 <script src="./magnarts.js?v=2"></script>
-<script>
-  window.addEventListener("load", () => {
-    if (window.currentUser && typeof onAuthSuccess === "function") {
-      onAuthSuccess(window.currentUser, window.playerStats);
-    }
-  });
+window.onAuthSuccess = async function(user, stats, shouldReload = false) {
+  window._activeAccountUid = user.uid;
+  window.currentUser = user;
+  window.playerStats = stats;
 
-  // オープニング演出（タップで効果音 → 3秒後に左スライド＆ログイン出現＆BGMループ再生）
-  (function initOpeningSequence() {
-    const screen = document.getElementById("authScreen");
-    const audio = document.getElementById("openingAudio");
-    const bgm = document.getElementById("lobbyBgm");
-    if (!screen) return;
+  applyServerDataToLocal(user.uid, stats);
 
-    let startedSequence = false;
-
-    // ページを開いたら背景と中央ロゴを表示してタップ待ち
-    requestAnimationFrame(() => {
-      screen.classList.add("is-started");
-    });
-
-    function handleStartTap() {
-      if (startedSequence) return;
-      startedSequence = true;
-
-      // 案内文字を消す
-      screen.classList.add("sound-played");
-
-      // 1. 効果音（seazon1_startup.wav）を再生
-      if (audio) {
-        audio.volume = 1.0;
-        audio.currentTime = 0;
-        audio.play().catch(() => {});
+  // ログイン・新規登録ボタンを押した直後はBGMの再生位置を保存して1回リロード
+  if (shouldReload) {
+    try {
+      const bgm = document.getElementById("lobbyBgm");
+      if (bgm && !isNaN(bgm.currentTime)) {
+        sessionStorage.setItem("darkbrawl_bgm_time", String(bgm.currentTime));
       }
+    } catch (e) {}
+    sessionStorage.setItem("darkbrawl_just_logged_in", "1");
+    location.reload();
+    return;
+  }
 
-      // 2. タップしてから3秒後にロゴを左へスライド・ログイン表示・BGM（seazon1_music.mp3）ループ開始
-      setTimeout(() => {
-        screen.classList.add("is-login-ready");
+  if (typeof window.loadAccountFromServer === "function") {
+    await window.loadAccountFromServer(user, stats?.username);
+  }
+  if (typeof window.syncAuthState === "function") {
+    window.syncAuthState(user, window.playerStats);
+  }
 
-        if (bgm) {
-          bgm.volume = 0.5; // 音量（0.0 〜 1.0 で調整可能）
-          bgm.currentTime = 0;
-          bgm.play().catch(() => {});
-        }
-      }, 3000);
+  const authScreen = document.getElementById("authScreen");
+  // リロード直後、またはオープニングの3秒演出が終わっている場合のみ画面を閉じる
+  // （2回目起動でまだタップ待ち・3秒演出中のときは演出完了時に自動で閉じる）
+  if (authScreen && (sessionStorage.getItem("darkbrawl_just_logged_in") === "1" || window._openingCompleted)) {
+    authScreen.style.display = "none";
+  }
+};
+
+// リロード後＆2回目以降起動時の自動ログイン復帰処理
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    sessionStorage.setItem("darkbrawl_active_uid", user.uid);
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      const stats = snap.exists() ? snap.data() : createInitialStats(user.email.split("@")[0]);
+      await window.onAuthSuccess(user, stats, false);
+      sessionStorage.removeItem("darkbrawl_just_logged_in");
+    } catch (e) {
+      console.error("自動復帰エラー:", e);
     }
-
-    screen.addEventListener("pointerdown", handleStartTap, { once: true });
-    screen.addEventListener("touchstart", handleStartTap, { once: true });
-  })();
-</script>
-</body>
-</html>
+  }
+});
