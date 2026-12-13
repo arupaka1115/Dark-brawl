@@ -2287,28 +2287,171 @@ document.addEventListener("click", async (e) => {
     }
   }
 
+  // トロフィー数に応じたランクスタイル（木・銅・銀・金・紫）を返す
+  function getTrophyRankStyle(trophies) {
+    const tr = Number(trophies) || 0;
+    if (tr >= 500) {
+      // 500以上：紫
+      return {
+        bg: "linear-gradient(145deg, rgba(88,28,135,0.92), rgba(59,7,100,0.96))",
+        border: "#c084fc",
+        glow: "0 0 10px rgba(192,132,252,0.55)",
+        textColor: "#f3e8ff"
+      };
+    } else if (tr >= 300) {
+      // 300〜499：金
+      return {
+        bg: "linear-gradient(145deg, rgba(161,98,7,0.92), rgba(113,63,18,0.96))",
+        border: "#facc15",
+        glow: "0 0 9px rgba(250,204,21,0.5)",
+        textColor: "#fef9c3"
+      };
+    } else if (tr >= 200) {
+      // 200〜299：銀
+      return {
+        bg: "linear-gradient(145deg, rgba(71,85,105,0.92), rgba(30,41,59,0.96))",
+        border: "#e2e8f0",
+        glow: "0 0 8px rgba(226,232,240,0.4)",
+        textColor: "#f8fafc"
+      };
+    } else if (tr >= 100) {
+      // 100〜199：銅
+      return {
+        bg: "linear-gradient(145deg, rgba(154,52,18,0.92), rgba(124,45,18,0.96))",
+        border: "#fb923c",
+        glow: "0 0 7px rgba(251,146,60,0.35)",
+        textColor: "#ffedd5"
+      };
+    } else {
+      // 0〜99：木
+      return {
+        bg: "linear-gradient(145deg, rgba(92,64,51,0.92), rgba(62,39,35,0.96))",
+        border: "#a1887f",
+        glow: "none",
+        textColor: "#efebe9"
+      };
+    }
+  }
+
+  function ensureProfileGridStyles() {
+    if (document.getElementById("profileBrawlerGridCustomStyle")) return;
+    const st = document.createElement("style");
+    st.id = "profileBrawlerGridCustomStyle";
+    st.textContent = `
+      #ppmBrawlerGrid.prof-brawler-grid-6col {
+        display: grid !important;
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        padding-top: 28px !important;
+        overflow-y: auto !important;
+        align-content: start !important;
+      }
+      .prof-brawler-card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        border-radius: 10px;
+        padding: 4px 2px 5px;
+        cursor: pointer;
+        user-select: none;
+        transition: transform 0.12s ease, box-shadow 0.12s ease;
+      }
+      .prof-brawler-card:active {
+        transform: scale(0.94);
+      }
+      .prof-brawler-speech {
+        position: absolute;
+        bottom: calc(100% + 6px);
+        left: 50%;
+        transform: translateX(-50%) translateY(4px);
+        background: #0f172a;
+        color: #f8fafc;
+        border: 1.5px solid #38bdf8;
+        border-radius: 8px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 900;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 60;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.65);
+        transition: opacity 0.15s ease, transform 0.15s ease;
+      }
+      .prof-brawler-speech::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        border-width: 5px;
+        border-style: solid;
+        border-color: #38bdf8 transparent transparent transparent;
+      }
+      .prof-brawler-card.show-speech .prof-brawler-speech {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
   function renderProfileBrawlerGrid(trophyDict) {
+    ensureProfileGridStyles();
+
     const grid = document.getElementById("ppmBrawlerGrid");
     const bestBadge = document.getElementById("ppmBestCharBadge");
     if (!grid) return;
+
+    grid.classList.add("prof-brawler-grid-6col");
+    grid.innerHTML = "";
 
     const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
     let bestName = "";
     let bestVal = -1;
 
-    grid.innerHTML = roster.map((b) => {
+    roster.forEach((b) => {
       const val = Number(trophyDict && trophyDict[b.id]) || 0;
       if (val > bestVal) {
         bestVal = val;
         bestName = b.name;
       }
-      return `
-        <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(15,23,42,0.8); border:1px solid rgba(148,163,184,0.25); border-radius:10px; padding:7px 10px;">
-          <span style="font-size:12px; font-weight:800; color:#f1f5f9;">${b.name}</span>
-          <span style="font-size:12px; font-weight:900; color:#fbbf24;">🏆 ${val}</span>
+
+      const rank = getTrophyRankStyle(val);
+      const iconSrc = b.icon || b.img || b.image || `./${b.id}.png`;
+
+      const card = document.createElement("div");
+      card.className = "prof-brawler-card";
+      card.style.background = rank.bg;
+      card.style.border = `2px solid ${rank.border}`;
+      card.style.boxShadow = rank.glow;
+
+      card.innerHTML = `
+        <div class="prof-brawler-speech">${b.name}</div>
+        <div style="width:36px; height:36px; border-radius:8px; overflow:hidden; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; margin-bottom:3px;">
+          <img src="${iconSrc}" alt="${b.name}" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display='none'; this.parentElement.textContent='👤';" />
+        </div>
+        <div style="font-size:10px; font-weight:900; color:${rank.textColor}; line-height:1; letter-spacing:-0.3px;">
+          🏆${val}
         </div>
       `;
-    }).join("");
+
+      // タップ・クリックで上にキャラ名の吹き出しを表示
+      card.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const wasShown = card.classList.contains("show-speech");
+        grid.querySelectorAll(".prof-brawler-card.show-speech").forEach((el) => {
+          el.classList.remove("show-speech");
+        });
+        if (!wasShown) {
+          card.classList.add("show-speech");
+        }
+      });
+
+      grid.appendChild(card);
+    });
 
     if (bestBadge) {
       bestBadge.textContent = bestVal > 0 ? `最多: ${bestName} (🏆${bestVal})` : "";
