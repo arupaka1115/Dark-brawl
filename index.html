@@ -560,15 +560,21 @@ function createInitialStats(username) {
 }
 
 window.onAuthSuccess = async function(user, stats) {
-  window._activeAccountUid = user.uid; // ★この1行を追加（これ以降すべてのlocalStorageがこのアカウント専用になる）
+  window._activeAccountUid = user.uid;
   window.currentUser = user;
   window.playerStats = stats;
 
+  // 1. サーバーからアカウントデータ＆クラウド保存されたlocalStorage一式を復元
   if (typeof window.loadAccountFromServer === "function") {
     await window.loadAccountFromServer(user, stats?.username);
   }
   if (typeof window.syncAuthState === "function") {
     window.syncAuthState(user, window.playerStats);
+  }
+
+  // 2. 復元されたlocalStorage値を各画面・UIに即反映させる
+  if (typeof window.applyRestoredStorageToGame === "function") {
+    window.applyRestoredStorageToGame();
   }
 
   document.getElementById("authScreen").style.display = "none";
@@ -651,16 +657,19 @@ document.getElementById("loginBtn").onclick = async () => {
     return `darkbrawl_uid_${uid}__`;
   }
 
-  // 旧バージョンの共通キー（uidなしデータ）を初回起動時に掃除
+ // 旧バージョンの共通キー（uidなしデータ）は初回1回だけ掃除
   try {
-    const keysToDelete = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && !isSystemKey(k) && !k.startsWith("darkbrawl_uid_")) {
-        keysToDelete.push(k);
+    if (!rawGetItem.call(localStorage, "darkbrawl_uid___migrated_v1")) {
+      const keysToDelete = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && !isSystemKey(k) && !k.startsWith("darkbrawl_uid_")) {
+          keysToDelete.push(k);
+        }
       }
+      keysToDelete.forEach((k) => rawRemoveItem.call(localStorage, k));
+      rawSetItem.call(localStorage, "darkbrawl_uid___migrated_v1", "1");
     }
-    keysToDelete.forEach((k) => rawRemoveItem.call(localStorage, k));
   } catch (e) {}
 
   Storage.prototype.getItem = function(key) {
