@@ -78,7 +78,11 @@
     } catch (e) {}
     return { pendingAwards: 0, peakMilestones: {}, unlockedIconIds: [], equippedIconId: "" };
   }
-
+window.addEmeraldBalance = function(delta) {
+    const cur = getEmeraldBalance();
+    setEmeraldBalance(cur + (Number(delta) || 0));
+    return getEmeraldBalance();
+  };
   function saveAwardStateData(data) {
     try {
       localStorage.setItem(getAwardStateKey(), JSON.stringify(data));
