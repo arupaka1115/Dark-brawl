@@ -1,0 +1,396 @@
+// ============================================================================
+// settings.js - ホーム画面限定「⚙️ 設定」システム（音量3種・現在日時設定・旧音ボタン非表示）
+// ============================================================================
+(function installGameSettingsSystem() {
+  if (window._gameSettingsSystemInstalled) return;
+  window._gameSettingsSystemInstalled = true;
+
+  const SETTINGS_STORAGE_KEY = "shadowBrawl_gameSettings_v1";
+
+  const defaultSettings = {
+    bgmVolume: 80,
+    seVolume: 85,
+    voiceVolume: 90,
+    useCustomTime: false,
+    customTimeOffsetMs: 0
+  };
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return { ...defaultSettings, ...parsed };
+        }
+      }
+    } catch (e) {}
+    return { ...defaultSettings };
+  }
+
+  let currentSettings = loadSettings();
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(currentSettings));
+    } catch (e) {}
+    applyAudioVolumesToGame();
+  }
+
+  // ゲーム全体のBGM・SE・ボイス音量を即座に反映
+  function applyAudioVolumesToGame() {
+    const bgmRatio = Math.max(0, Math.min(1, (Number(currentSettings.bgmVolume) || 0) / 100));
+    const seRatio = Math.max(0, Math.min(1, (Number(currentSettings.seVolume) || 0) / 100));
+    const voiceRatio = Math.max(0, Math.min(1, (Number(currentSettings.voiceVolume) || 0) / 100));
+
+    window.bgmVolume = bgmRatio;
+    window.seVolume = seRatio;
+    window.voiceVolume = voiceRatio;
+    window.isMuted = (bgmRatio === 0 && seRatio === 0 && voiceRatio === 0);
+
+    // ページ内の <audio> 要素（BGM等）に音量反映
+    document.querySelectorAll("audio").forEach((aud) => {
+      try {
+        aud.volume = bgmRatio;
+        aud.muted = (bgmRatio === 0);
+      } catch (e) {}
+    });
+
+    // 既存のゲーム内音量設定関数があれば呼び出す
+    if (typeof window.setBgmVolume === "function") {
+      try { window.setBgmVolume(bgmRatio); } catch (e) {}
+    }
+    if (typeof window.setSeVolume === "function") {
+      try { window.setSeVolume(seRatio); } catch (e) {}
+    }
+    if (typeof window.updateAudioVolume === "function") {
+      try { window.updateAudioVolume(bgmRatio, seRatio, voiceRatio); } catch (e) {}
+    }
+  }
+
+  // ゲーム全体から参照できる「現在の日付・時間」取得関数
+  window.getGameCurrentDate = function() {
+    const nowMs = Date.now() + (currentSettings.useCustomTime ? (Number(currentSettings.customTimeOffsetMs) || 0) : 0);
+    return new Date(nowMs);
+  };
+
+  function formatDateTimeJP(d) {
+    const days = ["日", "月", "火", "水", "木", "金", "土"];
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const w = days[d.getDay()];
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    return `${yyyy}年${mm}月${dd}日(${w}) ${hh}:${mi}:${ss}`;
+  }
+
+  function toDatetimeLocalValue(d) {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mi = String(d.getMinutes()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
+  }
+
+  // 右上に隠れている古い音ボタンを徹底的に探して非表示にする
+  function hideLegacyTopRightSoundButton() {
+    const knownIds = ["soundToggleBtn", "muteBtn", "bgmToggleBtn", "audioBtn", "topSoundBtn", "btnSound"];
+    knownIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
+
+    document.querySelectorAll("button, div, span").forEach((el) => {
+      if (!el || el.closest("#bsGameSettingsModal") || el.id === "bsHomeSettingsSideBtn") return;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+
+      // 右上エリア（上端110px以内、右端160px以内）にある音アイコンやミュートボタンを非表示
+      const isTopRight = r.top >= 0 && r.top <= 110 && r.right >= window.innerWidth - 160 && r.width <= 70 && r.height <= 70;
+      if (!isTopRight) return;
+
+      const txt = (el.textContent || "").trim();
+      const idClass = `${el.id || ""} ${el.className || ""}`.toLowerCase();
+      if (
+        txt === "🔊" || txt === "🔇" || txt === "🔈" || txt === "🔉" || txt === "🎵" ||
+        idClass.includes("sound") || idClass.includes("mute") || idClass.includes("audio") || idClass.includes("bgm")
+      ) {
+        el.style.display = "none";
+      }
+    });
+  }
+
+  // ホーム画面表示中か判定
+  function isHomeLobbyVisible() {
+    const lobby = document.getElementById("lobbyScreen") || document.getElementById("mainLobby") || document.getElementById("homeScreen");
+    if (lobby) {
+      const st = window.getComputedStyle(lobby);
+      if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") {
+        return false;
+      }
+    }
+    const gameScreen = document.getElementById("gameScreen") || document.getElementById("battleScreen");
+    if (gameScreen) {
+      const gst = window.getComputedStyle(gameScreen);
+      if (gst.display !== "none" && gst.visibility !== "hidden") {
+        return false;
+      }
+    }
+    if (window.gameState && window.gameState.isPlaying) {
+      return false;
+    }
+    return true;
+  }
+
+  // ホーム画面右側に「⚙️ 設定」ボタンを配置（ショップボタンの真下に自動整列）
+  function ensureSettingsSideButton() {
+    let btn = document.getElementById("bsHomeSettingsSideBtn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "bsHomeSettingsSideBtn";
+      btn.type = "button";
+      btn.style.cssText = `
+        position: fixed;
+        right: 16px;
+        top: 485px;
+        z-index: 9500;
+        width: 76px;
+        height: 76px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #334155 0%, #1e293b 55%, #0f172a 100%);
+        border: 2px solid #475569;
+        box-shadow: 0 4px 0 #090d16, 0 8px 18px rgba(0, 0, 0, 0.65);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        color: #f1f5f9;
+        cursor: pointer;
+        transition: transform 0.1s ease;
+      `;
+      btn.innerHTML = `
+        <span style="font-size:25px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7));">⚙️</span>
+        <span style="font-size:11px; font-weight:900; color:#e2e8f0; letter-spacing:0.03em; text-shadow:0 1.5px 0 #090d16;">設定</span>
+      `;
+      btn.addEventListener("pointerdown", () => { btn.style.transform = "scale(0.93)"; });
+      btn.addEventListener("pointerup", () => { btn.style.transform = "scale(1)"; });
+      btn.addEventListener("pointerleave", () => { btn.style.transform = "scale(1)"; });
+      btn.addEventListener("click", () => {
+        window.openGameSettingsModal();
+      });
+      document.body.appendChild(btn);
+    }
+
+    // ショップボタンが見つかればその真下、無ければバックパックの真下に整列
+    const anchorBtn =
+      document.getElementById("bsHomeShopSideBtn") ||
+      document.getElementById("darkAwardBackpackBtn") ||
+      document.getElementById("bsBackpackBtn");
+
+    if (anchorBtn) {
+      const rect = anchorBtn.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 && rect.top > 0) {
+        const sizeW = Math.max(74, Math.round(rect.width));
+        const sizeH = Math.max(74, Math.round(rect.height));
+        btn.style.top = `${Math.round(rect.bottom + 12)}px`;
+        btn.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`;
+        btn.style.width = `${sizeW}px`;
+        btn.style.height = `${sizeH}px`;
+      }
+    }
+
+    return btn;
+  }
+
+  function syncSettingsVisibility() {
+    hideLegacyTopRightSoundButton();
+    const visible = isHomeLobbyVisible();
+    const btn = ensureSettingsSideButton();
+    btn.style.display = visible ? "flex" : "none";
+  }
+
+  let clockIntervalId = null;
+
+  // 設定モーダルを開く
+  window.openGameSettingsModal = function() {
+    let modal = document.getElementById("bsGameSettingsModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "bsGameSettingsModal";
+      document.body.appendChild(modal);
+    }
+
+    modal.style.cssText = `
+      position: fixed;
+      inset: 0;
+      z-index: 10098;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #090d16 65%, #020617 100%);
+      color: #ffffff;
+      font-family: inherit;
+    `;
+
+    const curDate = window.getGameCurrentDate();
+
+    modal.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:rgba(2,6,23,0.88); border-bottom:2px solid rgba(148,163,184,0.35); flex-shrink:0;">
+        <button id="bsSettingsCloseBtn" type="button" style="background:linear-gradient(180deg,#475569,#1e293b); border:2px solid #090d16; box-shadow:0 3px 0 #090d16; color:#ffffff; font-weight:900; font-size:14px; padding:6px 14px; border-radius:10px; cursor:pointer;">
+          ◀
+        </button>
+        <div style="font-size:19px; font-weight:900; color:#ffffff; letter-spacing:0.06em; text-shadow:0 3px 0 #090d16;">
+          ⚙️ SETTINGS
+        </div>
+        <div style="width:44px;"></div>
+      </div>
+
+      <div style="flex:1; overflow-y:auto; padding:16px; max-width:640px; width:100%; margin:0 auto; box-sizing:border-box; display:flex; flex-direction:column; gap:16px;">
+
+        <!-- サウンド設定セクション -->
+        <div style="background:rgba(15,23,42,0.92); border:2px solid #334155; border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:16px; box-shadow:0 6px 16px rgba(0,0,0,0.5);">
+          <div style="font-size:14px; font-weight:900; color:#38bdf8; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:8px;">
+            🎧 サウンド設定
+          </div>
+
+          <!-- BGM音量 -->
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🎵 BGM音量</span>
+              <span id="bsBgmValLabel" style="font-size:13px; font-weight:900; color:#38bdf8;">${currentSettings.bgmVolume}%</span>
+            </div>
+            <input id="bsBgmSlider" type="range" min="0" max="100" value="${currentSettings.bgmVolume}"
+              style="width:100%; accent-color:#38bdf8; cursor:pointer; height:8px;">
+          </div>
+
+          <!-- 効果音音量 -->
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🔊 効果音（SE）音量</span>
+              <span id="bsSeValLabel" style="font-size:13px; font-weight:900; color:#4ade80;">${currentSettings.seVolume}%</span>
+            </div>
+            <input id="bsSeSlider" type="range" min="0" max="100" value="${currentSettings.seVolume}"
+              style="width:100%; accent-color:#4ade80; cursor:pointer; height:8px;">
+          </div>
+
+          <!-- ボイス音量（今後実装） -->
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🗣️ ボイス音量</span>
+                <span style="font-size:9px; font-weight:900; background:#7e22ce; color:#f3e8ff; padding:2px 6px; border-radius:6px;">今後実装予定</span>
+              </div>
+              <span id="bsVoiceValLabel" style="font-size:13px; font-weight:900; color:#c084fc;">${currentSettings.voiceVolume}%</span>
+            </div>
+            <input id="bsVoiceSlider" type="range" min="0" max="100" value="${currentSettings.voiceVolume}"
+              style="width:100%; accent-color:#c084fc; cursor:pointer; height:8px;">
+          </div>
+        </div>
+
+        <!-- 日付・時間設定セクション -->
+        <div style="background:rgba(15,23,42,0.92); border:2px solid #334155; border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:14px; box-shadow:0 6px 16px rgba(0,0,0,0.5);">
+          <div style="font-size:14px; font-weight:900; color:#facc15; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:8px;">
+            🕒 現在の日付・時間設定
+          </div>
+
+          <div style="background:#090d16; border:1.5px solid #475569; border-radius:12px; padding:12px; text-align:center;">
+            <div style="font-size:11px; font-weight:800; color:#94a3b8; margin-bottom:4px;">
+              ${currentSettings.useCustomTime ? "カスタム日時モード適用中" : "リアルタイム現在時刻"}
+            </div>
+            <div id="bsLiveClockText" style="font-size:18px; font-weight:900; color:#fde047; letter-spacing:0.04em;">
+              ${formatDateTimeJP(curDate)}
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label style="font-size:12px; font-weight:900; color:#cbd5e1;">日時を変更して設定：</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input id="bsCustomDateTimeInput" type="datetime-local" value="${toDatetimeLocalValue(curDate)}"
+                style="flex:1; min-width:190px; background:#0f172a; border:1.5px solid #64748b; border-radius:10px; padding:8px 10px; color:#ffffff; font-weight:800; font-size:13px;">
+              <button id="bsApplyCustomTimeBtn" type="button"
+                style="background:linear-gradient(180deg,#0284c7,#0369a1); border:2px solid #090d16; box-shadow:0 3px 0 #090d16; color:#ffffff; font-weight:900; font-size:12px; padding:8px 14px; border-radius:10px; cursor:pointer;">
+                日時を適用
+              </button>
+              <button id="bsResetRealTimeBtn" type="button"
+                style="background:linear-gradient(180deg,#475569,#334155); border:2px solid #090d16; box-shadow:0 3px 0 #090d16; color:#ffffff; font-weight:900; font-size:12px; padding:8px 14px; border-radius:10px; cursor:pointer;">
+                現在時刻に戻す
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    `;
+
+    // スライダーのリアルタイム反映＆保存
+    const bgmSlider = document.getElementById("bsBgmSlider");
+    const seSlider = document.getElementById("bsSeSlider");
+    const voiceSlider = document.getElementById("bsVoiceSlider");
+
+    bgmSlider.addEventListener("input", () => {
+      currentSettings.bgmVolume = parseInt(bgmSlider.value, 10);
+      document.getElementById("bsBgmValLabel").textContent = `${currentSettings.bgmVolume}%`;
+      saveSettings();
+    });
+
+    seSlider.addEventListener("input", () => {
+      currentSettings.seVolume = parseInt(seSlider.value, 10);
+      document.getElementById("bsSeValLabel").textContent = `${currentSettings.seVolume}%`;
+      saveSettings();
+    });
+
+    voiceSlider.addEventListener("input", () => {
+      currentSettings.voiceVolume = parseInt(voiceSlider.value, 10);
+      document.getElementById("bsVoiceValLabel").textContent = `${currentSettings.voiceVolume}%`;
+      saveSettings();
+    });
+
+    // 日時適用ボタン
+    document.getElementById("bsApplyCustomTimeBtn").addEventListener("click", () => {
+      const val = document.getElementById("bsCustomDateTimeInput").value;
+      if (!val) return;
+      const targetTime = new Date(val).getTime();
+      if (!Number.isFinite(targetTime)) return;
+      currentSettings.useCustomTime = true;
+      currentSettings.customTimeOffsetMs = targetTime - Date.now();
+      saveSettings();
+      window.openGameSettingsModal();
+    });
+
+    // 現在時刻に戻すボタン
+    document.getElementById("bsResetRealTimeBtn").addEventListener("click", () => {
+      currentSettings.useCustomTime = false;
+      currentSettings.customTimeOffsetMs = 0;
+      saveSettings();
+      window.openGameSettingsModal();
+    });
+
+    // 時計の毎秒更新
+    if (clockIntervalId) clearInterval(clockIntervalId);
+    clockIntervalId = setInterval(() => {
+      const clockEl = document.getElementById("bsLiveClockText");
+      if (!clockEl || modal.style.display === "none") {
+        clearInterval(clockIntervalId);
+        clockIntervalId = null;
+        return;
+      }
+      clockEl.textContent = formatDateTimeJP(window.getGameCurrentDate());
+    }, 1000);
+
+    document.getElementById("bsSettingsCloseBtn").addEventListener("click", () => {
+      modal.style.display = "none";
+      if (clockIntervalId) {
+        clearInterval(clockIntervalId);
+        clockIntervalId = null;
+      }
+    });
+  };
+
+  // 初期反映＆定期監視
+  applyAudioVolumesToGame();
+  setTimeout(syncSettingsVisibility, 450);
+  setInterval(syncSettingsVisibility, 900);
+})();
