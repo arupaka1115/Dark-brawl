@@ -89,26 +89,35 @@ window.addEmeraldBalance = function(delta) {
     } catch (e) {}
   }
 
-  // ホーム画面（ロビー）が表示中かどうかを判定
+  // ホーム画面（ロビー）が表示中かどうかを厳密に判定（ロビー要素が見えている時だけ true）
   function isHomeLobbyVisible() {
-    const lobby = document.getElementById("lobbyScreen") || document.getElementById("mainLobby") || document.getElementById("homeScreen");
-    if (lobby) {
-      const st = window.getComputedStyle(lobby);
-      if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") {
-        return false;
-      }
-    }
-    const gameScreen = document.getElementById("gameScreen") || document.getElementById("battleScreen");
-    if (gameScreen) {
-      const gst = window.getComputedStyle(gameScreen);
-      if (gst.display !== "none" && gst.visibility !== "hidden") {
-        return false;
-      }
-    }
-    if (window.gameState && window.gameState.isPlaying) {
+    // 1. 明確なバトル中フラグやゲーム画面が出ていたら即 false
+    if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch || window.gameState.started)) {
       return false;
     }
-    return true;
+    const gameCanvas = document.getElementById("gameCanvas");
+    if (gameCanvas) {
+      const cst = window.getComputedStyle(gameCanvas);
+      const rect = gameCanvas.getBoundingClientRect();
+      // ゲームキャンバスがフルスクリーン近くで表示されていたらバトル中
+      if (cst.display !== "none" && cst.visibility !== "hidden" && rect.width > 300 && rect.height > 200) {
+        // ただしロビーの背景兼用キャンバスの可能性もあるため、下のロビーボタン確認も行う
+      }
+    }
+
+    // 2. ロビーにしか存在しない「PLAY !」や「キャラ選択」「バックパック」が画面上に実際に表示されているか確認
+    const lobbyAnchors = Array.from(document.querySelectorAll("button, div")).filter((el) => {
+      if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn" || el.id === "bsHomeEmeraldBadge") return false;
+      const txt = (el.textContent || "").trim();
+      if (txt !== "PLAY !" && txt !== "PLAY!" && txt !== "キャラ選択" && txt !== "バックパック") return false;
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 20 && r.height > 20 && r.top >= 0 && r.left >= 0;
+    });
+
+    // 「PLAY !」や「キャラ選択」が1つでも画面に見えていればロビー中、見えていなければバトル中や別画面！
+    return lobbyAnchors.length > 0;
   }
 
   // プロフィールカードの左側に重ならないように配置したエメラルド表示バッジ
