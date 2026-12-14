@@ -3187,11 +3187,16 @@
                     gameState.countdownTimer = 15.0;
                 }
                 gameState.countdownTimer -= dt;
-                banner.classList.remove("hidden");
-                banner.className = leadingTeam === "blue"
-                    ? "mt-2 px-4 py-1 rounded-full bg-sky-400 text-slate-950 font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse"
-                    : "mt-2 px-4 py-1 rounded-full bg-rose-500 text-white font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse";
-                document.getElementById("countdownSec").textContent = Math.max(0, Math.ceil(gameState.countdownTimer));
+                if (banner) {
+                    banner.classList.remove("hidden");
+                    banner.className = leadingTeam === "blue"
+                        ? "mt-2 px-4 py-1 rounded-full bg-sky-400 text-slate-950 font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse"
+                        : "mt-2 px-4 py-1 rounded-full bg-rose-500 text-white font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse";
+                }
+                const countdownSecEl = document.getElementById("countdownSec");
+                if (countdownSecEl) {
+                    countdownSecEl.textContent = Math.max(0, Math.ceil(gameState.countdownTimer));
+                }
 
                 if (gameState.countdownTimer <= 0) {
                     finishMatch(leadingTeam === "blue");
@@ -3199,7 +3204,9 @@
             } else {
                 gameState.countdownTeam = null;
                 gameState.countdownTimer = 15.0;
-                banner.classList.add("hidden");
+                if (banner) {
+                    banner.classList.add("hidden");
+                }
             }
         }
 
