@@ -1,5 +1,5 @@
 // ============================================================================
-// settings.js - ホーム画面限定「⚙️ 設定」システム（音量3種・現在日時設定・旧音ボタン非表示）
+// settings.js - ホーム画面限定「⚙️ 設定」（BGM・発射音ポンSE・ボイス・日時設定）
 // ============================================================================
 (function installGameSettingsSystem() {
   if (window._gameSettingsSystemInstalled) return;
@@ -30,6 +30,97 @@
 
   let currentSettings = loadSettings();
 
+  // Web Audio API の GainNode に効果音倍率（seVolume）を自動適用するフック
+  function installWebAudioSeHook() {
+    if (window._webAudioSeHookInstalled) return;
+    window._webAudioSeHookInstalled = true;
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || !AudioCtx.prototype || !AudioCtx.prototype.createGain) return;
+
+    const origCreateGain = AudioCtx.prototype.createGain;
+    AudioCtx.prototype.createGain = function() {
+      const gainNode = origCreateGain.apply(this, arguments);
+      if (gainNode && gainNode.gain) {
+        const gParam = gainNode.gain;
+        const origSetValueAtTime = gParam.setValueAtTime.bind(gParam);
+        const origLinearRamp = gParam.linearRampToValueAtTime.bind(gParam);
+        const origExpRamp = gParam.exponentialRampToValueAtTime.bind(gParam);
+
+        const getSeScale = () => {
+          if (window._bypassSeVolumeScale) return 1;
+          const v = Number(window.seVolume);
+          return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.85;
+        };
+
+        const valDesc = Object.getOwnPropertyDescriptor(AudioParam.prototype, "value");
+        if (valDesc && valDesc.set && valDesc.get) {
+          Object.defineProperty(gParam, "value", {
+            configurable: true,
+            get() {
+              return valDesc.get.call(this);
+            },
+            set(v) {
+              const scaled = (Number(v) || 0) * getSeScale();
+              valDesc.set.call(this, scaled);
+            }
+          });
+        }
+
+        gParam.setValueAtTime = function(value, startTime) {
+          const scaled = (Number(value) || 0) * getSeScale();
+          return origSetValueAtTime(scaled, startTime);
+        };
+
+        gParam.linearRampToValueAtTime = function(value, endTime) {
+          const scaled = (Number(value) || 0) * getSeScale();
+          return origLinearRamp(scaled, endTime);
+        };
+
+        gParam.exponentialRampToValueAtTime = function(value, endTime) {
+          const scale = getSeScale();
+          const rawVal = Number(value) || 0.0001;
+          const scaled = scale <= 0 ? 0.00001 : Math.max(0.00001, rawVal * scale);
+          return origExpRamp(scaled, endTime);
+        };
+      }
+      return gainNode;
+    };
+  }
+
+  installWebAudioSeHook();
+
+  // スライダー調整時に確認用の「ポン」音を鳴らす
+  function playTestShotPopSound() {
+    try {
+      const seRatio = Math.max(0, Math.min(1, (Number(currentSettings.seVolume) || 0) / 100));
+      if (seRatio <= 0) return;
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!window._settingsTestAudioCtx) {
+        window._settingsTestAudioCtx = new AudioCtx();
+      }
+      const ctx = window._settingsTestAudioCtx;
+      if (ctx.state === "suspended") ctx.resume();
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(320, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.065);
+
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.095);
+    } catch (e) {}
+  }
+
   function saveSettings() {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(currentSettings));
@@ -48,7 +139,6 @@
     window.voiceVolume = voiceRatio;
     window.isMuted = (bgmRatio === 0 && seRatio === 0 && voiceRatio === 0);
 
-    // ページ内の <audio> 要素（BGM等）に音量反映
     document.querySelectorAll("audio").forEach((aud) => {
       try {
         aud.volume = bgmRatio;
@@ -56,7 +146,6 @@
       } catch (e) {}
     });
 
-    // 既存のゲーム内音量設定関数があれば呼び出す
     if (typeof window.setBgmVolume === "function") {
       try { window.setBgmVolume(bgmRatio); } catch (e) {}
     }
@@ -68,7 +157,6 @@
     }
   }
 
-  // ゲーム全体から参照できる「現在の日付・時間」取得関数
   window.getGameCurrentDate = function() {
     const nowMs = Date.now() + (currentSettings.useCustomTime ? (Number(currentSettings.customTimeOffsetMs) || 0) : 0);
     return new Date(nowMs);
@@ -95,7 +183,7 @@
     return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
   }
 
-  // 右上に隠れている古い音ボタンを徹底的に探して非表示にする
+  // 右上に隠れている古い音ボタンを非表示にする
   function hideLegacyTopRightSoundButton() {
     const knownIds = ["soundToggleBtn", "muteBtn", "bgmToggleBtn", "audioBtn", "topSoundBtn", "btnSound"];
     knownIds.forEach((id) => {
@@ -108,7 +196,6 @@
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
 
-      // 右上エリア（上端110px以内、右端160px以内）にある音アイコンやミュートボタンを非表示
       const isTopRight = r.top >= 0 && r.top <= 110 && r.right >= window.innerWidth - 160 && r.width <= 70 && r.height <= 70;
       if (!isTopRight) return;
 
@@ -123,7 +210,7 @@
     });
   }
 
-// ホーム画面（ロビー）が表示中かどうかを厳密に判定（ロビー要素が見えている時だけ true）
+  // ホーム画面（ロビー）が表示中かどうかを厳密に判定（ロビー要素が見えている時だけ true）
   function isHomeLobbyVisible() {
     if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch || window.gameState.started)) {
       return false;
@@ -182,7 +269,6 @@
       document.body.appendChild(btn);
     }
 
-    // ショップボタンが見つかればその真下、無ければバックパックの真下に整列
     const anchorBtn =
       document.getElementById("bsHomeShopSideBtn") ||
       document.getElementById("darkAwardBackpackBtn") ||
@@ -212,7 +298,6 @@
 
   let clockIntervalId = null;
 
-  // 設定モーダルを開く
   window.openGameSettingsModal = function() {
     let modal = document.getElementById("bsGameSettingsModal");
     if (!modal) {
@@ -263,10 +348,12 @@
               style="width:100%; accent-color:#38bdf8; cursor:pointer; height:8px;">
           </div>
 
-          <!-- 効果音音量 -->
+          <!-- 効果音（発射音ポン）音量 -->
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🔊 効果音（SE）音量</span>
+              <div>
+                <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🔊 効果音（ショット発射音）</span>
+              </div>
               <span id="bsSeValLabel" style="font-size:13px; font-weight:900; color:#4ade80;">${currentSettings.seVolume}%</span>
             </div>
             <input id="bsSeSlider" type="range" min="0" max="100" value="${currentSettings.seVolume}"
@@ -322,7 +409,6 @@
       </div>
     `;
 
-    // スライダーのリアルタイム反映＆保存
     const bgmSlider = document.getElementById("bsBgmSlider");
     const seSlider = document.getElementById("bsSeSlider");
     const voiceSlider = document.getElementById("bsVoiceSlider");
@@ -339,13 +425,16 @@
       saveSettings();
     });
 
+    seSlider.addEventListener("change", () => {
+      playTestShotPopSound();
+    });
+
     voiceSlider.addEventListener("input", () => {
       currentSettings.voiceVolume = parseInt(voiceSlider.value, 10);
       document.getElementById("bsVoiceValLabel").textContent = `${currentSettings.voiceVolume}%`;
       saveSettings();
     });
 
-    // 日時適用ボタン
     document.getElementById("bsApplyCustomTimeBtn").addEventListener("click", () => {
       const val = document.getElementById("bsCustomDateTimeInput").value;
       if (!val) return;
@@ -357,7 +446,6 @@
       window.openGameSettingsModal();
     });
 
-    // 現在時刻に戻すボタン
     document.getElementById("bsResetRealTimeBtn").addEventListener("click", () => {
       currentSettings.useCustomTime = false;
       currentSettings.customTimeOffsetMs = 0;
@@ -365,7 +453,6 @@
       window.openGameSettingsModal();
     });
 
-    // 時計の毎秒更新
     if (clockIntervalId) clearInterval(clockIntervalId);
     clockIntervalId = setInterval(() => {
       const clockEl = document.getElementById("bsLiveClockText");
@@ -386,8 +473,7 @@
     });
   };
 
-  // 初期反映＆定期監視
   applyAudioVolumesToGame();
-  setTimeout(syncSettingsVisibility, 450);
-  setInterval(syncSettingsVisibility, 900);
+  setTimeout(syncSettingsVisibility, 300);
+  setInterval(syncSettingsVisibility, 250);
 })();
