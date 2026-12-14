@@ -5385,15 +5385,26 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
       });
     }
 
-    overlay.querySelectorAll(".bs-profile-title-row").forEach((row) => {
-      row.addEventListener("click", () => {
+overlay.querySelectorAll(".bs-profile-title-row").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+
+        if (row.classList.contains("self-shield-card")) {
+          const wasShown = row.classList.contains("show-speech");
+          overlay.querySelectorAll(".self-shield-card.show-speech").forEach((el) => {
+            el.classList.remove("show-speech");
+          });
+          if (!wasShown) {
+            row.classList.add("show-speech");
+          }
+        }
+
         const phrase = row.dataset.phrase;
         const unlocked = row.dataset.unlocked === "1";
         if (!unlocked) {
-          alert(`「${phrase}」はトロフィー500到達で解放されます！`);
           return;
         }
-        if (phrase) {
+        if (phrase && equippedPhrase !== phrase) {
           setEquippedTitle(phrase);
           renderCustomProfile();
         }
