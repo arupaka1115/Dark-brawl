@@ -5247,10 +5247,10 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
         <div style="display:flex; flex-direction:column; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden;">
           <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
             <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
-            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで称号装備</span>
+            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで吹き出し＆装備</span>
           </div>
 
-          <div style="flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+          <div style="flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:10px;">
             <div class="bs-profile-title-row" data-phrase="${ADMIN_EXCLUSIVE_TITLE}" data-unlocked="1"
               style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(15,23,42,0.95)); border:2px solid ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#4ade80" : "#facc15"}; cursor:pointer;">
               <div>
@@ -5261,16 +5261,44 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
                 ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "装備中" : "装備する"}
               </span>
             </div>
-            <div class="bs-profile-title-row" data-phrase="${ADMIN_EXCLUSIVE_TITLE}" data-unlocked="1"
-              style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(15,23,42,0.95)); border:2px solid ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#4ade80" : "#facc15"}; cursor:pointer;">
-              <div>
-                <div style="font-size:10px; font-weight:900; color:#facc15;">👑 管理者特別限定称号</div>
-                <div style="font-size:15px; font-weight:900; color:#ffffff; margin-top:2px;">「${ADMIN_EXCLUSIVE_TITLE}」</div>
-              </div>
-              <span style="background:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#22c55e" : "#facc15"}; color:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#ffffff" : "#090d16"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
-                ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "装備中" : "装備する"}
-              </span>
+
+            <div class="self-shield-grid">
+              ${roster.map((b) => {
+                const tVal = Number(allTrophies[b.id]) || 0;
+                const rank = getSelfShieldRankStyle(tVal);
+                const phrase = getBrawler500Title(b);
+                const isUnlocked = tVal >= 500;
+                const isEquippedPhrase = equippedPhrase === phrase;
+
+                const finalBorder = isEquippedPhrase ? "#22c55e" : rank.border;
+                const finalGlow = isEquippedPhrase ? "0 0 12px rgba(34,197,94,0.7)" : rank.glow;
+
+                return `
+                  <div class="bs-profile-title-row self-shield-card"
+                    data-phrase="${phrase}"
+                    data-name="${b.name}"
+                    data-trophy="${tVal}"
+                    data-unlocked="${isUnlocked ? "1" : "0"}"
+                    style="background:${rank.bg}; border:2px solid ${finalBorder}; box-shadow:${finalGlow};">
+                    <div class="self-shield-speech">
+                      <div>${b.name} (${tVal}/500)</div>
+                      <div style="color:${isUnlocked ? "#fde047" : "#94a3b8"}; font-size:9px;">
+                        ${isUnlocked ? `「${phrase}」` : `🔒「${phrase}」`}
+                      </div>
+                    </div>
+                    ${isEquippedPhrase ? `<div style="position:absolute; top:-6px; right:-4px; background:#22c55e; color:#fff; font-size:8px; font-weight:900; padding:1px 4px; border-radius:999px; box-shadow:0 2px 4px rgba(0,0,0,0.5);">装備</div>` : ""}
+                    <div style="width:36px; height:36px; border-radius:8px; overflow:hidden; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; margin-bottom:3px; padding:1px; box-sizing:border-box;">
+                      ${buildPixelPortraitSvg(b.id)}
+                    </div>
+                    <div style="font-size:10px; font-weight:900; color:${rank.textColor}; line-height:1; letter-spacing:-0.3px;">
+                      🏆${tVal}
+                    </div>
+                  </div>
+                `;
+              }).join("")}
             </div>
+          </div>
+        </div>
 
             <div class="self-shield-grid">
               ${roster.map((b) => {
