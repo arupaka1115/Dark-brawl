@@ -4141,6 +4141,8 @@ magnarts: {
         ${rects}
       </svg>
     `;
+    window.buildPixelPortraitSvg = buildPixelPortraitSvg;
+  if (typeof getVisualTheme === "function") window.getVisualTheme = getVisualTheme;
   }
 
   const THEME_COLOR_STYLES = {
