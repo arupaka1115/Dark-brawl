@@ -94,7 +94,6 @@
         return false;
       }
     }
-    // バトル画面やゲームキャンバスがアクティブなら非表示
     const gameScreen = document.getElementById("gameScreen") || document.getElementById("battleScreen");
     if (gameScreen) {
       const gst = window.getComputedStyle(gameScreen);
@@ -108,7 +107,7 @@
     return true;
   }
 
-  // 右上から少し左にずらした位置のエメラルド表示バッジを生成
+  // プロフィールカードの左側に重ならないように配置したエメラルド表示バッジ
   function ensureEmeraldHudBadge() {
     let badge = document.getElementById("bsHomeEmeraldBadge");
     if (!badge) {
@@ -116,20 +115,20 @@
       badge.id = "bsHomeEmeraldBadge";
       badge.style.cssText = `
         position: fixed;
-        top: 12px;
-        right: 122px;
-        z-index: 9500;
+        top: 16px;
+        right: 268px;
+        z-index: 9800;
         display: flex;
         align-items: center;
         gap: 6px;
-        background: linear-gradient(180deg, #0f172a 0%, #020617 100%);
+        background: linear-gradient(180deg, #1e293b 0%, #090d16 100%);
         border: 2px solid #10b981;
         box-shadow: 0 3px 0 #064e3b, 0 0 12px rgba(16, 185, 129, 0.45);
         border-radius: 12px;
-        padding: 5px 12px;
+        padding: 6px 13px;
         color: #ffffff;
         font-weight: 900;
-        font-size: 13px;
+        font-size: 14px;
         user-select: none;
         pointer-events: auto;
         cursor: pointer;
@@ -140,6 +139,25 @@
       });
       document.body.appendChild(badge);
     }
+
+    // 右上プロフィールバッジが見つかれば、そのすぐ左隣にぴったり自動配置
+    const profCard =
+      document.getElementById("bsCustomProfileCornerBadge") ||
+      document.getElementById("playerProfileBadge") ||
+      Array.from(document.querySelectorAll("div, button")).find((el) => {
+        if (!el || el.id === "bsHomeEmeraldBadge" || el.id === "bsHomeShopSideBtn") return false;
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.top < 40 && r.right > window.innerWidth - 40 && r.width > 120 && r.width < 280;
+      });
+
+    if (profCard) {
+      const pr = profCard.getBoundingClientRect();
+      if (pr.left > 120) {
+        badge.style.right = `${Math.round(window.innerWidth - pr.left + 12)}px`;
+        badge.style.top = `${Math.max(12, Math.round(pr.top + (pr.height - 34) / 2))}px`;
+      }
+    }
+
     updateEmeraldBadgeUI();
     return badge;
   }
@@ -154,7 +172,7 @@
     `;
   }
 
-  // バックパックボタンのすぐ下に「ショップ」ボタンを配置
+  // バックパックの「真下」に、大きく灰色っぽいデザインで「ショップ」ボタンを配置
   function ensureShopButtonUnderBackpack() {
     let shopBtn = document.getElementById("bsHomeShopSideBtn");
     if (!shopBtn) {
@@ -163,27 +181,27 @@
       shopBtn.type = "button";
       shopBtn.style.cssText = `
         position: fixed;
-        right: 14px;
-        top: 235px;
+        right: 16px;
+        top: 395px;
         z-index: 9500;
-        width: 58px;
-        height: 58px;
-        border-radius: 16px;
-        background: linear-gradient(180deg, #10b981 0%, #047857 100%);
-        border: 2.5px solid #090d16;
-        box-shadow: 0 4px 0 #090d16, 0 0 14px rgba(16, 185, 129, 0.55);
+        width: 76px;
+        height: 76px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #475569 0%, #334155 55%, #1e293b 100%);
+        border: 2px solid #64748b;
+        box-shadow: 0 4px 0 #090d16, 0 8px 18px rgba(0, 0, 0, 0.65);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 1px;
-        color: #ffffff;
+        gap: 3px;
+        color: #f1f5f9;
         cursor: pointer;
         transition: transform 0.1s ease;
       `;
       shopBtn.innerHTML = `
-        <span style="font-size:22px; line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,0.6));">💎</span>
-        <span style="font-size:9px; font-weight:900; letter-spacing:0.02em; text-shadow:0 1.5px 0 #090d16;">ショップ</span>
+        <span style="font-size:26px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7));">💎</span>
+        <span style="font-size:11px; font-weight:900; color:#e2e8f0; letter-spacing:0.03em; text-shadow:0 1.5px 0 #090d16;">ショップ</span>
       `;
       shopBtn.addEventListener("pointerdown", () => { shopBtn.style.transform = "scale(0.93)"; });
       shopBtn.addEventListener("pointerup", () => { shopBtn.style.transform = "scale(1)"; });
@@ -194,23 +212,26 @@
       document.body.appendChild(shopBtn);
     }
 
-    // バックパックボタンが見つかれば、その真下の座標に自動整列させる
+    // 「バックパック」ボタンを探し、その必ず真下に配置する
     const backpackBtn =
       document.getElementById("darkAwardBackpackBtn") ||
       document.getElementById("bsBackpackBtn") ||
       Array.from(document.querySelectorAll("button, div")).find((el) => {
         if (!el || el.id === "bsHomeShopSideBtn") return false;
         const txt = (el.textContent || "").trim();
-        return (txt.includes("🎒") && txt.length <= 16 && el.getBoundingClientRect().width > 30);
+        const r = el.getBoundingClientRect();
+        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 20 && r.width >= 50 && r.width <= 120 && r.height >= 50;
       });
 
     if (backpackBtn) {
       const rect = backpackBtn.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0 && rect.top > 0) {
-        shopBtn.style.top = `${Math.round(rect.bottom + 10)}px`;
-        shopBtn.style.right = `${Math.max(10, Math.round(window.innerWidth - rect.right))}px`;
-        shopBtn.style.width = `${Math.round(rect.width)}px`;
-        shopBtn.style.height = `${Math.round(rect.height)}px`;
+        const sizeW = Math.max(74, Math.round(rect.width));
+        const sizeH = Math.max(74, Math.round(rect.height));
+        shopBtn.style.top = `${Math.round(rect.bottom + 12)}px`;
+        shopBtn.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`;
+        shopBtn.style.width = `${sizeW}px`;
+        shopBtn.style.height = `${sizeH}px`;
       }
     }
 
@@ -248,7 +269,7 @@
       z-index: 10095;
       display: flex;
       flex-direction: column;
-      background: radial-gradient(circle at 50% 20%, #064e3b 0%, #090d16 65%, #020617 100%);
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #090d16 65%, #020617 100%);
       color: #ffffff;
       font-family: inherit;
     `;
@@ -262,7 +283,7 @@
     };
 
     modal.innerHTML = `
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:rgba(2,6,23,0.82); border-bottom:2px solid rgba(16,185,129,0.45); flex-shrink:0;">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:rgba(2,6,23,0.85); border-bottom:2px solid rgba(148,163,184,0.35); flex-shrink:0;">
         <button id="bsShopCloseBtn" type="button" style="background:linear-gradient(180deg,#475569,#1e293b); border:2px solid #090d16; box-shadow:0 3px 0 #090d16; color:#ffffff; font-weight:900; font-size:14px; padding:6px 14px; border-radius:10px; cursor:pointer;">
           ◀
         </button>
@@ -276,7 +297,7 @@
       </div>
 
       <div style="flex:1; overflow-y:auto; padding:16px; max-width:860px; width:100%; margin:0 auto; box-sizing:border-box;">
-        <div style="font-size:13px; font-weight:900; color:#6ee7b7; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+        <div style="font-size:13px; font-weight:900; color:#cbd5e1; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
           <span>✨ 限定アイコンオファー（エメラルドで即開放）</span>
         </div>
 
@@ -288,17 +309,17 @@
             const tc = tagColors[offer.tag] || { bg: "#334155", border: "#94a3b8" };
 
             return `
-              <div style="background:linear-gradient(180deg, rgba(15,23,42,0.95) 0%, rgba(9,13,22,0.98) 100%); border:2.5px solid ${isOwned ? "#475569" : tc.border}; border-radius:16px; padding:10px; display:flex; flex-direction:column; align-items:center; gap:8px; box-shadow:0 6px 14px rgba(0,0,0,0.6); opacity:${isOwned ? "0.65" : "1"};">
+              <div style="background:linear-gradient(180deg, rgba(30,41,59,0.92) 0%, rgba(15,23,42,0.98) 100%); border:2.5px solid ${isOwned ? "#475569" : tc.border}; border-radius:16px; padding:10px; display:flex; flex-direction:column; align-items:center; gap:8px; box-shadow:0 6px 14px rgba(0,0,0,0.6); opacity:${isOwned ? "0.65" : "1"};">
                 <span style="background:${tc.bg}; border:1px solid ${tc.border}; color:#ffffff; font-size:9px; font-weight:900; padding:2px 8px; border-radius:999px; letter-spacing:0.05em;">
                   ${offer.tag}
                 </span>
 
-                <div style="width:74px; height:74px; border-radius:14px; background:radial-gradient(circle, #1e293b 0%, #090d16 100%); border:2px solid #090d16; display:flex; align-items:center; justify-content:center; box-shadow:inset 0 0 12px rgba(255,255,255,0.08);">
+                <div style="width:74px; height:74px; border-radius:14px; background:radial-gradient(circle, #334155 0%, #090d16 100%); border:2px solid #090d16; display:flex; align-items:center; justify-content:center; box-shadow:inset 0 0 12px rgba(255,255,255,0.08);">
                   <canvas class="bs-shop-offer-canvas" data-icon-id="${ic.id}" style="width:62px; height:62px; border-radius:10px;"></canvas>
                 </div>
 
                 <button type="button" class="bs-shop-buy-btn" data-icon-id="${ic.id}" data-price="${offer.price}" data-owned="${isOwned ? "1" : "0"}"
-                  style="width:100%; padding:7px 8px; border-radius:10px; font-size:12px; font-weight:900; border:2px solid #090d16; box-shadow:0 3px 0 #090d16; cursor:${isOwned ? "default" : "pointer"}; background:${isOwned ? "#334155" : "linear-gradient(180deg, #10b981 0%, #059669 100%)"}; color:#ffffff; display:flex; align-items:center; justify-content:center; gap:4px;">
+                  style="width:100%; padding:7px 8px; border-radius:10px; font-size:12px; font-weight:900; border:2px solid #090d16; box-shadow:0 3px 0 #090d16; cursor:${isOwned ? "default" : "pointer"}; background:${isOwned ? "#334155" : "linear-gradient(180deg, #64748b 0%, #334155 100%)"}; color:#ffffff; display:flex; align-items:center; justify-content:center; gap:4px;">
                   ${isOwned ? "✔ 購入済み" : `<span>💎</span><span>${offer.price}</span>`}
                 </button>
               </div>
@@ -308,12 +329,10 @@
       </div>
     `;
 
-    // icons.js / social.js のキャンバス描画関数を使ってアイコンを描画
     modal.querySelectorAll(".bs-shop-offer-canvas").forEach((cvs) => {
       if (typeof window.renderPixelIconToCanvas === "function") {
         window.renderPixelIconToCanvas(cvs, cvs.dataset.iconId, 62);
       } else {
-        // 念のためフォールバック描画（icons.jsのgridから直接描画）
         const ic = allIcons.find((x) => x.id === cvs.dataset.iconId);
         if (ic && ic.grid && ic.palette) {
           cvs.width = 60;
@@ -353,7 +372,6 @@
           return;
         }
 
-        // エメラルド消費＆アイコン開放保存
         setEmeraldBalance(curBal - price);
         const latestAward = loadAwardStateData();
         if (!latestAward.unlockedIconIds.includes(iconId)) {
@@ -368,7 +386,6 @@
     });
   };
 
-  // 起動時および画面遷移時にホーム画面表示を自動チェック
   setTimeout(syncShopHomeVisibility, 400);
   setInterval(syncShopHomeVisibility, 900);
 })();
