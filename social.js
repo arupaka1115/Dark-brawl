@@ -4896,48 +4896,23 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
   // ==========================================================================
   // プロフィール画面（12x12ドット絵プレイヤーアイコン選択＆独立表示）
   // ==========================================================================
-  function openSystem10IconPickerModal() {
-    const unlockedSet = new Set(Array.isArray(state.unlockedIconIds) ? state.unlockedIconIds : []);
-
-    let picker = document.getElementById("bsProfileIconPickerModal");
-    if (!picker) {
-      picker = document.createElement("div");
-      picker.id = "bsProfileIconPickerModal";
-      picker.style.cssText = "position:fixed; inset:0; z-index:10085; display:none; align-items:center; justify-content:center; background:rgba(2,6,23,0.88); backdrop-filter:blur(8px); padding:14px;";
-      picker.addEventListener("click", (e) => { if (e.target === picker) picker.style.display = "none"; });
-      document.body.appendChild(picker);
-    }
-
-    picker.style.display = "flex";
-    picker.innerHTML = `
-      <div style="width:100%; max-width:520px; max-height:86vh; display:flex; flex-direction:column; background:#090d16; border:2px solid #3b82f6; border-radius:22px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,0.9);">
-        <div style="padding:12px 16px; background:#0f172a; border-bottom:1px solid rgba(255,255,255,0.14); display:flex; align-items:center; justify-content:space-between;">
-          <div>
-            <div style="font-size:15px; font-weight:900; color:#ffffff;">🖼️ プレイヤーアイコン選択</div>
-            <div style="font-size:10px; font-weight:800; color:#93c5fd;">ダークアワード開封で獲得したアイコンを装備できます（開放数: ${unlockedSet.size} / ${PIXEL_ICONS.length}）</div>
-          </div>
-          <button id="bsIconPickerCloseBtn" type="button" style="background:#1e293b; border:1px solid #64748b; color:#ffffff; font-size:12px; font-weight:900; padding:5px 11px; border-radius:8px; cursor:pointer;">✕</button>
-        </div>
-
-        <div style="flex:1; overflow-y:auto; padding:14px; display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
-          ${PIXEL_ICONS.map((ic) => {
-            const isUnlocked = unlockedSet.has(ic.id);
-            const isEquipped = state.equippedIconId === ic.id;
-            const rObj = RARITIES.find((r) => r.id === ic.rarity) || { name: "", color: "#94a3b8" };
-            return `
-              <button type="button" class="bs-sys10-icon-btn" data-icon-id="${ic.id}" data-unlocked="${isUnlocked ? "1" : "0"}"
-                style="display:flex; flex-direction:column; align-items:center; gap:5px; padding:8px 6px; border-radius:14px; background:${isEquipped ? "rgba(59,130,246,0.28)" : "rgba(15,23,42,0.9)"}; border:2px solid ${isEquipped ? "#4ade80" : isUnlocked ? rObj.color : "rgba(148,163,184,0.2)"}; opacity:${isUnlocked ? "1" : "0.45"}; cursor:pointer;">
-                <canvas class="bs-sys10-icon-canvas" data-icon-id="${ic.id}" style="border-radius:10px;"></canvas>
-                <span style="font-size:9px; font-weight:900; color:${rObj.color};">${rObj.name}</span>
-                <span style="font-size:10px; font-weight:900; color:#ffffff; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                  ${isUnlocked ? ic.name : "🔒 未開放"}
-                </span>
-              </button>
-            `;
-          }).join("")}
-        </div>
-      </div>
-    `;
+function openSystem10IconPickerModal() {
+  const unlockedSet = new Set(Array.isArray(state.unlockedIconIds) ? state.unlockedIconIds : []);
+  if (typeof window.openFullScreenIconPickerModal === "function") {
+    window.openFullScreenIconPickerModal({
+      unlockedSet,
+      equippedIconId: state.equippedIconId,
+      rarities: RARITIES,
+      renderIconFn: renderPixelIconToCanvas,
+      onSelectIcon: (iconId) => {
+        state.equippedIconId = iconId;
+        saveAwardState();
+        syncPixelIconToProfileBadge(true);
+        renderCustomProfile();
+      }
+    });
+  }
+}
 
     picker.querySelectorAll(".bs-sys10-icon-canvas").forEach((cvs) => {
       renderPixelIconToCanvas(cvs, cvs.dataset.iconId, 44);
