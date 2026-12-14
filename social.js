@@ -2621,6 +2621,12 @@ function injectFriendProfileButtons() {
     }
   }
 
+  setInterval(() => {
+    if (typeof updateProfileButtonBadge === "function") updateProfileButtonBadge();
+    injectFriendProfileButtons();
+  }, 250);
+})();
+
 // ============================================================================
 // 10 & 11. ダークアワード（バックパック＆アイコン）＋ キャラ選択 ＆ プロフィール統合版
 // ============================================================================
