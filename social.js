@@ -2535,7 +2535,7 @@ function injectFriendProfileButtons() {
     const friendsModal = document.getElementById("friendsModal");
     if (!friendsModal || friendsModal.classList.contains("hidden")) return;
 
-    // 1. ボタン（招待・削除・承認・拒否など）からUIDを検出して追加
+    // 1. まずボタン（招待・削除・承認など）からUIDが取れる行があればそこから取得
     const allBtns = friendsModal.querySelectorAll("button");
     for (const btn of allBtns) {
       if (btn.dataset.profileInjected || btn.classList.contains("friend-prof-open-btn")) continue;
@@ -2547,8 +2547,7 @@ function injectFriendProfileButtons() {
         const rowEl = btn.closest("div.flex, li, [data-uid], [data-friend-uid]") || btn.parentElement;
         if (rowEl && rowEl.querySelector(".friend-prof-open-btn")) continue;
 
-        const nameGuess = match[2] || (rowEl ? (rowEl.textContent || "").replace(/👤\s*プロフ|招待|削除|解除|承認|拒否|オンライン|オフライン/g, "").trim().split(/\s+/)[0] : "フレンド");
-
+        const nameGuess = match[2] || "フレンド";
         const infoBtn = document.createElement("button");
         infoBtn.type = "button";
         infoBtn.className = "friend-prof-open-btn";
@@ -2557,57 +2556,70 @@ function injectFriendProfileButtons() {
         infoBtn.onclick = (e) => {
           e.preventDefault();
           e.stopPropagation();
-          window.openPlayerProfileModal(fUid, nameGuess || "フレンド");
+          window.openPlayerProfileModal(fUid, nameGuess);
         };
         btn.parentElement.insertBefore(infoBtn, btn);
       }
     }
 
-    // 2. オフライン等でボタン自体が存在しない行にも、フレンド一覧データ（playerStats.friends）から補完して追加
-    const friendsListData = Array.isArray(window.playerStats?.friends) ? window.playerStats.friends : [];
-    const rows = friendsModal.querySelectorAll("[data-uid], [data-friend-uid], #friendsList > div, #friendsList > li, .friend-item, .friend-row");
-    for (const row of rows) {
-      if (row.querySelector(".friend-prof-open-btn")) continue;
-
-      let fUid = row.dataset.uid || row.dataset.friendUid || "";
-      let fName = row.dataset.username || row.dataset.name || "";
-
-      if (!fUid && friendsListData.length > 0) {
-        const rowText = (row.textContent || "").trim();
-        const found = friendsListData.find((f) => {
-          if (!f) return false;
-          if (typeof f === "string") return rowText.includes(f);
-          const uName = f.username || f.name || "";
-          return (uName && rowText.includes(uName)) || (f.uid && rowText.includes(f.uid));
+    // 2. ボタンが無い行（オフライン時など）でも、フレンド一覧の「あなた」以外の全行に必ず表示する
+    const friendsListEl = document.getElementById("friendsList");
+    const candidateRows = friendsListEl
+      ? Array.from(friendsListEl.children)
+      : Array.from(friendsModal.querySelectorAll("div")).filter((el) => {
+          const txt = el.textContent || "";
+          return (txt.includes("オンライン") || txt.includes("オフライン")) && txt.includes("勝利:") && el.children.length >= 2;
         });
-        if (found) {
-          fUid = typeof found === "string" ? found : (found.uid || found.id || "");
-          fName = typeof found === "string" ? "フレンド" : (found.username || found.name || "フレンド");
-        }
-      }
 
-      if (fUid) {
-        const infoBtn = document.createElement("button");
-        infoBtn.type = "button";
-        infoBtn.className = "friend-prof-open-btn";
-        infoBtn.textContent = "👤 プロフ";
-        infoBtn.style.cssText = "background:rgba(56,189,248,0.22); border:1.5px solid #38bdf8; color:#7dd3fc; font-weight:900; font-size:11px; padding:4px 9px; border-radius:8px; margin-left:auto; margin-right:6px; cursor:pointer; white-space:nowrap;";
-        infoBtn.onclick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          window.openPlayerProfileModal(fUid, fName || "フレンド");
-        };
-        const btnContainer = row.querySelector("div:last-child") || row;
-        btnContainer.appendChild(infoBtn);
+    for (const row of candidateRows) {
+      if (row.querySelector(".friend-prof-open-btn")) continue;
+      const fullText = row.textContent || "";
+      // 「あなた」の行には出さない
+      if (fullText.includes("あなた")) continue;
+      if (!fullText.includes("オンライン") && !fullText.includes("オフライン")) continue;
+
+      // 行のテキストからフレンド名を抽出（例: "#2 あるぱか2 オフライン | 勝利: 0 🏆 0" → "あるぱか2"）
+      const cleaned = fullText
+        .replace(/#\d+/g, "")
+        .replace(/👑/g, "")
+        .replace(/オンライン|オフライン/g, "")
+        .replace(/勝利:\s*\d+/g, "")
+        .replace(/🏆\s*\d+/g, "")
+        .replace(/\|/g, "")
+        .trim();
+      const friendName = cleaned.split(/\s+/)[0] || "フレンド";
+
+      // data属性や playerStats.friends からUIDを探し、見つからなければ名前（"name:ユーザー名"）を渡す
+      let fUid = row.dataset.uid || row.dataset.friendUid || "";
+      if (!fUid && Array.isArray(window.playerStats?.friends)) {
+        const found = window.playerStats.friends.find((f) => {
+          if (!f || typeof f !== "object") return false;
+          return (f.username === friendName || f.name === friendName);
+        });
+        if (found) fUid = found.uid || found.id || "";
+      }
+      const targetKey = fUid || `name:${friendName}`;
+
+      const infoBtn = document.createElement("button");
+      infoBtn.type = "button";
+      infoBtn.className = "friend-prof-open-btn";
+      infoBtn.textContent = "👤 プロフ";
+      infoBtn.style.cssText = "background:rgba(56,189,248,0.22); border:1.5px solid #38bdf8; color:#7dd3fc; font-weight:900; font-size:11px; padding:5px 10px; border-radius:8px; margin-left:8px; margin-right:8px; cursor:pointer; white-space:nowrap; flex-shrink:0;";
+      infoBtn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openPlayerProfileModal(targetKey, friendName);
+      };
+
+      // 右端のトロフィー表示（🏆 0）のすぐ左隣に挿入
+      const rightSide = row.lastElementChild;
+      if (rightSide && rightSide !== row.firstElementChild) {
+        row.insertBefore(infoBtn, rightSide);
+      } else {
+        row.appendChild(infoBtn);
       }
     }
   }
-
-  setInterval(() => {
-    updateProfileButtonBadge();
-    injectFriendProfileButtons();
-  }, 250);
-})();
 
 // ============================================================================
 // 10 & 11. ダークアワード（バックパック＆アイコン）＋ キャラ選択 ＆ プロフィール統合版
