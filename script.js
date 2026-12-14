@@ -3267,7 +3267,13 @@
             let maxDmg = 0;
 
             mainEntities.forEach((ent) => {
-                const score = ent.stats.kills * 100 - ent.stats.deaths * 50 + ent.stats.damageDealt * 0.1 + ent.stats.healAmount * 0.15;
+                const kills = Number(ent.stats.kills) || 0;
+                const deaths = Number(ent.stats.deaths) || 0;
+                const heal = Number(ent.stats.healAmount) || 0;
+                const damage = Number(ent.stats.damageDealt) || 0;
+                const taken = Number(ent.stats.damageTaken) || 0;
+
+                const score = (kills * 2000) - (deaths * 1000) + (heal * 0.2) + (damage * 1) + (taken * 0);
                 if (score > maxScore) {
                     maxScore = score;
                     mvp = ent;
