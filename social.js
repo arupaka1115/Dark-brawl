@@ -4897,44 +4897,21 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
   // プロフィール画面（12x12ドット絵プレイヤーアイコン選択＆独立表示）
   // ==========================================================================
 function openSystem10IconPickerModal() {
-  const unlockedSet = new Set(Array.isArray(state.unlockedIconIds) ? state.unlockedIconIds : []);
-  if (typeof window.openFullScreenIconPickerModal === "function") {
-    window.openFullScreenIconPickerModal({
-      unlockedSet,
-      equippedIconId: state.equippedIconId,
-      rarities: RARITIES,
-      renderIconFn: renderPixelIconToCanvas,
-      onSelectIcon: (iconId) => {
-        state.equippedIconId = iconId;
-        saveAwardState();
-        syncPixelIconToProfileBadge(true);
-        renderCustomProfile();
-      }
-    });
-  }
-}
-
-    picker.querySelectorAll(".bs-sys10-icon-canvas").forEach((cvs) => {
-      renderPixelIconToCanvas(cvs, cvs.dataset.iconId, 44);
-    });
-
-    document.getElementById("bsIconPickerCloseBtn").addEventListener("click", () => {
-      picker.style.display = "none";
-    });
-
-    picker.querySelectorAll(".bs-sys10-icon-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (btn.dataset.unlocked !== "1") {
-          alert("このアイコンは右側の🎒バックパックからダークアワードを開封すると手に入ります！");
-          return;
+    const unlockedSet = new Set(Array.isArray(state.unlockedIconIds) ? state.unlockedIconIds : []);
+    if (typeof window.openFullScreenIconPickerModal === "function") {
+      window.openFullScreenIconPickerModal({
+        unlockedSet,
+        equippedIconId: state.equippedIconId,
+        rarities: RARITIES,
+        renderIconFn: renderPixelIconToCanvas,
+        onSelectIcon: (iconId) => {
+          state.equippedIconId = iconId;
+          saveAwardState();
+          syncPixelIconToProfileBadge(true);
+          renderCustomProfile();
         }
-        state.equippedIconId = btn.dataset.iconId;
-        saveAwardState();
-        syncPixelIconToProfileBadge(true);
-        picker.style.display = "none";
-        renderCustomProfile();
       });
-    });
+    }
   }
 
   window.openCustomProfileModal = function() {
