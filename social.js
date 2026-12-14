@@ -3570,12 +3570,48 @@ let unlockedCharIcon = false;
 
       if (rewardList.length === 1) {
         const single = rewardList[0];
+        const dispRarity = single.rarityObj || r;
+
+        if (single.isEmerald) {
+          openModal.innerHTML = `
+            <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, #065f46 0%, #022c22 58%, #020617 100%); pointer-events:none;"></div>
+            <div style="position:relative; z-index:2; width:100%; max-width:440px; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:34px 20px; box-sizing:border-box; text-align:center; color:#ffffff;">
+              <div>
+                <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:#10b981; color:#022c22; font-size:13px; font-weight:900; margin-bottom:10px;">
+                  EMERALD BONUS
+                </div>
+                <div style="font-size:clamp(26px, 4.5vw, 34px); font-weight:900; margin-bottom:4px; color:#6ee7b7;">💎 エメラルド +10</div>
+                <div style="font-size:14px; font-weight:900; color:#a7f3d0;">
+                  ショップで限定アイコンと交換しよう！
+                </div>
+              </div>
+
+              <div style="width:176px; height:176px; border-radius:32px; border:4px solid #34d399; box-shadow:0 0 45px rgba(16,185,129,0.75); background:#090d16; display:flex; align-items:center; justify-content:center; font-size:84px;">
+                💎
+              </div>
+
+              <div style="width:100%; display:flex; gap:10px;">
+                <button id="daResultDoneBtn" type="button" style="flex:1; padding:14px; border-radius:16px; border:1.5px solid #34d399; background:linear-gradient(90deg,#10b981,#047857); color:#ffffff; font-size:15px; font-weight:900; cursor:pointer;">
+                  受け取る (残:${state.pendingAwards})
+                </button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById("daResultDoneBtn").onclick = (e) => {
+            e.stopPropagation();
+            openModal.style.display = "none";
+            if (state.pendingAwards > 0) openBackpackModal();
+          };
+          return;
+        }
+
         openModal.innerHTML = `
-          <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, ${r.bgB} 0%, ${r.bgA} 58%, #020617 100%); pointer-events:none;"></div>
+          <div style="position:absolute; inset:0; background:radial-gradient(circle at 50% 42%, ${dispRarity.bgB} 0%, ${dispRarity.bgA} 58%, #020617 100%); pointer-events:none;"></div>
           <div style="position:relative; z-index:2; width:100%; max-width:440px; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:34px 20px; box-sizing:border-box; text-align:center; color:#ffffff;">
             <div>
-              <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:${r.color}; color:#090d16; font-size:13px; font-weight:900; margin-bottom:10px;">
-                ${r.name}
+              <div style="display:inline-block; padding:5px 18px; border-radius:999px; background:${dispRarity.color}; color:#090d16; font-size:13px; font-weight:900; margin-bottom:10px;">
+                ${dispRarity.name}
               </div>
               <div style="font-size:clamp(26px, 4.5vw, 34px); font-weight:900; margin-bottom:4px;">${single.icon.name}</div>
               <div style="font-size:14px; font-weight:900; color:${single.isNew ? "#fde047" : "#cbd5e1"};">
@@ -3583,7 +3619,7 @@ let unlockedCharIcon = false;
               </div>
             </div>
 
-            <div style="width:176px; height:176px; border-radius:32px; overflow:hidden; border:4px solid ${r.color}; box-shadow:0 0 45px ${r.glow}; background:#090d16;">
+            <div style="width:176px; height:176px; border-radius:32px; overflow:hidden; border:4px solid ${dispRarity.color}; box-shadow:0 0 45px ${dispRarity.glow}; background:#090d16;">
               <canvas id="daResultIconCanvas" style="display:block; image-rendering:pixelated;"></canvas>
             </div>
 
