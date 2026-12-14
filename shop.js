@@ -185,7 +185,7 @@ window.addEmeraldBalance = function(delta) {
     `;
   }
 
-  // バックパックの「真下」に、大きく灰色っぽいデザインで「ショップ」ボタンを配置
+// バックパックボタンと「サイズ・色・X座標・角丸」を1px単位で完全に揃えて真下に配置
   function ensureShopButtonUnderBackpack() {
     let shopBtn = document.getElementById("bsHomeShopSideBtn");
     if (!shopBtn) {
@@ -197,24 +197,27 @@ window.addEmeraldBalance = function(delta) {
         right: 16px;
         top: 395px;
         z-index: 9500;
-        width: 76px;
+        width: 82px;
         height: 76px;
         border-radius: 18px;
-        background: linear-gradient(180deg, #475569 0%, #334155 55%, #1e293b 100%);
-        border: 2px solid #64748b;
-        box-shadow: 0 4px 0 #090d16, 0 8px 18px rgba(0, 0, 0, 0.65);
+        background: linear-gradient(180deg, #1e2433 0%, #141824 100%);
+        border: 1.5px solid rgba(148, 163, 184, 0.35);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 3px;
+        gap: 4px;
         color: #f1f5f9;
         cursor: pointer;
+        box-sizing: border-box;
+        padding: 0;
+        margin: 0;
         transition: transform 0.1s ease;
       `;
       shopBtn.innerHTML = `
-        <span style="font-size:26px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7));">💎</span>
-        <span style="font-size:11px; font-weight:900; color:#e2e8f0; letter-spacing:0.03em; text-shadow:0 1.5px 0 #090d16;">ショップ</span>
+        <span style="font-size:24px; line-height:1;">💎</span>
+        <span style="font-size:11px; font-weight:900; color:#e2e8f0; letter-spacing:0.02em;">ショップ</span>
       `;
       shopBtn.addEventListener("pointerdown", () => { shopBtn.style.transform = "scale(0.93)"; });
       shopBtn.addEventListener("pointerup", () => { shopBtn.style.transform = "scale(1)"; });
@@ -225,31 +228,44 @@ window.addEmeraldBalance = function(delta) {
       document.body.appendChild(shopBtn);
     }
 
-    // 「バックパック」ボタンを探し、その必ず真下に配置する
+    // 「バックパック」ボタンの実寸とスタイルを取得して完全同期
     const backpackBtn =
       document.getElementById("darkAwardBackpackBtn") ||
       document.getElementById("bsBackpackBtn") ||
       Array.from(document.querySelectorAll("button, div")).find((el) => {
-        if (!el || el.id === "bsHomeShopSideBtn") return false;
+        if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn") return false;
         const txt = (el.textContent || "").trim();
         const r = el.getBoundingClientRect();
-        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 20 && r.width >= 50 && r.width <= 120 && r.height >= 50;
+        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 20 && r.width >= 50 && r.width <= 130 && r.height >= 50;
       });
 
     if (backpackBtn) {
       const rect = backpackBtn.getBoundingClientRect();
+      const bStyle = window.getComputedStyle(backpackBtn);
       if (rect.width > 0 && rect.height > 0 && rect.top > 0) {
-        const sizeW = Math.max(74, Math.round(rect.width));
-        const sizeH = Math.max(74, Math.round(rect.height));
-        shopBtn.style.top = `${Math.round(rect.bottom + 12)}px`;
-        shopBtn.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`;
-        shopBtn.style.width = `${sizeW}px`;
-        shopBtn.style.height = `${sizeH}px`;
+        const rightPx = Math.round(window.innerWidth - rect.right);
+        const gapPx = 10;
+        shopBtn.style.top = `${Math.round(rect.bottom + gapPx)}px`;
+        shopBtn.style.right = `${rightPx}px`;
+        shopBtn.style.width = `${Math.round(rect.width)}px`;
+        shopBtn.style.height = `${Math.round(rect.height)}px`;
+        shopBtn.style.borderRadius = bStyle.borderRadius || "18px";
+        shopBtn.style.background = bStyle.backgroundColor && bStyle.backgroundColor !== "rgba(0, 0, 0, 0)"
+          ? bStyle.background
+          : "linear-gradient(180deg, #1e2433 0%, #141824 100%)";
+        shopBtn.style.border = bStyle.border && bStyle.borderWidth !== "0px"
+          ? bStyle.border
+          : "1.5px solid rgba(148, 163, 184, 0.35)";
+        shopBtn.style.boxShadow = bStyle.boxShadow && bStyle.boxShadow !== "none"
+          ? bStyle.boxShadow
+          : "0 6px 16px rgba(0, 0, 0, 0.55)";
       }
     }
 
     return shopBtn;
   }
+
+
 
   // ホーム画面判定に応じて表示・非表示を自動切り替え
   function syncShopHomeVisibility() {
