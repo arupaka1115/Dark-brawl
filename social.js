@@ -3149,7 +3149,8 @@ function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
     }
 
 let unlockedCharIcon = false;
-    for (const cIcon of CHAR_TROPHY_ICONS) {
+    const charIconsList = (typeof PIXEL_ICONS !== "undefined" ? PIXEL_ICONS : []).filter((ic) => ic && ic.charId);
+    for (const cIcon of charIconsList) {
       const curT = Number(allTrophies[cIcon.charId]) || 0;
       if (curT >= cIcon.reqTrophy && !state.unlockedIconIds.includes(cIcon.id)) {
         state.unlockedIconIds.push(cIcon.id);
