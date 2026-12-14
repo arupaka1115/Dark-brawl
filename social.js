@@ -5083,6 +5083,111 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
     const accountName = getAccountPlayerName();
     const equippedPhrase = getEquippedTitle();
 
+    if (!document.getElementById("selfProfShieldGridStyle")) {
+      const st = document.createElement("style");
+      st.id = "selfProfShieldGridStyle";
+      st.textContent = `
+        .self-shield-grid {
+          display: grid;
+          grid-template-columns: repeat(6, 1fr);
+          gap: 7px;
+          padding-top: 26px;
+        }
+        .self-shield-card {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 5px 2px 6px;
+          border-radius: 10px 10px 16px 16px;
+          cursor: pointer;
+          user-select: none;
+          transition: transform 0.12s ease;
+        }
+        .self-shield-card:active {
+          transform: scale(0.94);
+        }
+        .self-shield-speech {
+          position: absolute;
+          bottom: calc(100% + 6px);
+          left: 50%;
+          transform: translateX(-50%) translateY(4px);
+          background: #0f172a;
+          color: #ffffff;
+          border: 1.5px solid #38bdf8;
+          border-radius: 8px;
+          padding: 4px 8px;
+          font-size: 10px;
+          font-weight: 900;
+          line-height: 1.25;
+          white-space: nowrap;
+          text-align: center;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.75);
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.15s ease, transform 0.15s ease;
+          z-index: 50;
+        }
+        .self-shield-speech::after {
+          content: "";
+          position: absolute;
+          top: 100%;
+          left: 50%;
+          margin-left: -5px;
+          border-width: 5px;
+          border-style: solid;
+          border-color: #38bdf8 transparent transparent transparent;
+        }
+        .self-shield-card.show-speech .self-shield-speech {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
+    const getSelfShieldRankStyle = (trophy) => {
+      const t = Number(trophy) || 0;
+      if (t >= 500) {
+        return {
+          bg: "linear-gradient(180deg, rgba(88,28,135,0.65), rgba(59,7,100,0.92))",
+          border: "#c084fc",
+          glow: "0 0 10px rgba(192,132,252,0.5)",
+          textColor: "#f3e8ff"
+        };
+      }
+      if (t >= 300) {
+        return {
+          bg: "linear-gradient(180deg, rgba(161,98,7,0.55), rgba(113,63,18,0.92))",
+          border: "#facc15",
+          glow: "0 0 8px rgba(250,204,21,0.38)",
+          textColor: "#fef08a"
+        };
+      }
+      if (t >= 200) {
+        return {
+          bg: "linear-gradient(180deg, rgba(71,85,105,0.6), rgba(30,41,59,0.94))",
+          border: "#cbd5e1",
+          glow: "none",
+          textColor: "#f1f5f9"
+        };
+      }
+      if (t >= 100) {
+        return {
+          bg: "linear-gradient(180deg, rgba(154,52,18,0.58), rgba(67,20,7,0.94))",
+          border: "#d97706",
+          glow: "none",
+          textColor: "#fed7aa"
+        };
+      }
+      return {
+        bg: "linear-gradient(180deg, rgba(92,64,51,0.65), rgba(45,30,22,0.95))",
+        border: "#8d6e63",
+        glow: "none",
+        textColor: "#d7ccc8"
+      };
+    };
     overlay.innerHTML = `
       <div style="position:relative; z-index:20; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:10px;">
