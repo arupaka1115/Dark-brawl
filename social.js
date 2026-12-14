@@ -3464,18 +3464,53 @@ let unlockedCharIcon = false;
     ctx.restore();
   }
 
-  // 指定レアリティ固定でアイコンを1個抽選・付与するヘルパー
-  function rollIconForSpecificRarity(rarityIdx) {
-    const safeIdx = Math.max(0, Math.min(RARITIES.length - 1, rarityIdx));
-    const finalRarity = RARITIES[safeIdx];
-    const pool = GACHA_ICONS_100.filter((ic) => ic.rarity === finalRarity.id);
-    const picked = pool[Math.floor(Math.random() * pool.length)] || GACHA_ICONS_100[0];
+// 同レアリティ60% / 1個上20% / 2個上10% / エメラルド10個 10% で抽選
+  function rollIconForSpecificRarity(baseRarityIdx) {
+    const roll = Math.random() * 100;
+
+    // 10%：エメラルド10個
+    if (roll < 10) {
+      if (typeof window.addEmeraldBalance === "function") {
+        window.addEmeraldBalance(10);
+      }
+      const rObj = RARITIES[baseRarityIdx] || RARITIES[0];
+      return {
+        isEmerald: true,
+        emeraldAmount: 10,
+        rarityObj: rObj,
+        icon: { id: "emerald_10", name: "💎 エメラルド ×10", rarity: rObj.id },
+        isNew: true
+      };
+    }
+
+    // 残り90%：同レア60% / 1個上20% / 2個上10%
+    let targetIdx = baseRarityIdx;
+    if (roll < 70) {
+      targetIdx = baseRarityIdx;
+    } else if (roll < 90) {
+      targetIdx = Math.min(RARITIES.length - 1, baseRarityIdx + 1);
+    } else {
+      targetIdx = Math.min(RARITIES.length - 1, baseRarityIdx + 2);
+    }
+
+    const rObj = RARITIES[targetIdx] || RARITIES[0];
+    const pool = (typeof GACHA_ICONS_100 !== "undefined" ? GACHA_ICONS_100 : PIXEL_ICONS)
+      .filter((ic) => ic && !ic.charId && ic.rarity === rObj.id);
+    const unowned = pool.filter((ic) => !state.unlockedIconIds.includes(ic.id));
+    const candidates = unowned.length > 0 ? unowned : (pool.length > 0 ? pool : PIXEL_ICONS.filter((ic) => !ic.charId));
+    const picked = candidates[Math.floor(Math.random() * candidates.length)] || PIXEL_ICONS[0];
+
     const isNew = !state.unlockedIconIds.includes(picked.id);
     if (isNew) {
       state.unlockedIconIds.push(picked.id);
-      if (!state.equippedIconId) state.equippedIconId = picked.id;
     }
-    return { rarityIdx: safeIdx, rarity: finalRarity, icon: picked, isNew };
+
+    return {
+      isEmerald: false,
+      rarityObj: rObj,
+      icon: picked,
+      isNew
+    };
   }
 
 // ==========================================================================
