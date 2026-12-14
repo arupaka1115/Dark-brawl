@@ -5188,7 +5188,7 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
         textColor: "#d7ccc8"
       };
     };
-    overlay.innerHTML = `
+overlay.innerHTML = `
       <div style="position:relative; z-index:20; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:10px;">
           <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer;">
@@ -5222,7 +5222,7 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
 
           <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; margin:6px 0;">
             <div style="position:absolute; width:190px; height:190px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
-<div class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
+            <div class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
               ${getBrawlerMainSvgHtml(showcaseBrawler)}
             </div>
             <div style="width:135px; height:24px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
@@ -5297,83 +5297,6 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
                 `;
               }).join("")}
             </div>
-          </div>
-        </div>
-
-            <div class="self-shield-grid">
-              ${roster.map((b) => {
-                const tVal = Number(allTrophies[b.id]) || 0;
-                const rank = getSelfShieldRankStyle(tVal);
-                const phrase = getBrawler500Title(b);
-                const isUnlocked = tVal >= 500;
-                const isEquippedPhrase = equippedPhrase === phrase;
-
-                const finalBorder = isEquippedPhrase ? "#22c55e" : rank.border;
-                const finalGlow = isEquippedPhrase ? "0 0 12px rgba(34,197,94,0.7)" : rank.glow;
-
-                return `
-                  <div class="bs-profile-title-row self-shield-card"
-                    data-phrase="${phrase}"
-                    data-name="${b.name}"
-                    data-trophy="${tVal}"
-                    data-unlocked="${isUnlocked ? "1" : "0"}"
-                    style="background:${rank.bg}; border:2px solid ${finalBorder}; box-shadow:${finalGlow};">
-                    <div class="self-shield-speech">
-                      <div>${b.name} (${tVal}/500)</div>
-                      <div style="color:${isUnlocked ? "#fde047" : "#94a3b8"}; font-size:9px;">
-                        ${isUnlocked ? `「${phrase}」` : `🔒「${phrase}」`}
-                      </div>
-                    </div>
-                    ${isEquippedPhrase ? `<div style="position:absolute; top:-6px; right:-4px; background:#22c55e; color:#fff; font-size:8px; font-weight:900; padding:1px 4px; border-radius:999px; box-shadow:0 2px 4px rgba(0,0,0,0.5);">装備</div>` : ""}
-                    <div style="width:36px; height:36px; border-radius:8px; overflow:hidden; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; margin-bottom:3px; padding:1px; box-sizing:border-box;">
-                      ${buildPixelPortraitSvg(b.id)}
-                    </div>
-                    <div style="font-size:10px; font-weight:900; color:${rank.textColor}; line-height:1; letter-spacing:-0.3px;">
-                      🏆${tVal}
-                    </div>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
-
-            ${roster.map((b) => {
-              const bTheme = getVisualTheme(b);
-              const tVal = Number(allTrophies[b.id]) || 0;
-              const pct = Math.min(100, Math.round((tVal / 500) * 100));
-              const phrase = getBrawler500Title(b);
-              const isUnlocked = tVal >= 500;
-              const isEquippedPhrase = equippedPhrase === phrase;
-
-              return `
-                <div class="bs-profile-title-row" data-phrase="${phrase}" data-unlocked="${isUnlocked ? "1" : "0"}"
-                  style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border-radius:14px; background:rgba(15,23,42,0.9); border:1.5px solid ${isEquippedPhrase ? "#4ade80" : isUnlocked ? "#fde047" : "rgba(255,255,255,0.12)"}; cursor:pointer;">
-                  <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
-                    <div style="width:44px; height:44px; border-radius:11px; overflow:hidden; border:1.5px solid ${bTheme.accent}; background:${bTheme.cardBg}; padding:2px; box-sizing:border-box; flex-shrink:0;">
-                      ${buildPixelPortraitSvg(b.id)}
-                    </div>
-                    <div style="min-width:0; flex:1;">
-                      <div style="display:flex; align-items:center; gap:6px;">
-                        <span style="font-size:13px; font-weight:900; color:#ffffff;">${b.name} (${tVal}/500)</span>
-                        ${isEquippedPhrase ? `<span style="background:#22c55e; color:#ffffff; font-size:9px; font-weight:900; padding:1px 6px; border-radius:999px;">装備中</span>` : ""}
-                      </div>
-                      <div style="font-size:12px; font-weight:900; color:${isUnlocked ? "#fde047" : "#94a3b8"}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                        「${phrase}」
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; min-width:96px;">
-                    <div style="font-size:13px; font-weight:900; color:#fbbf24;">
-                      🏆 ${tVal} <span style="font-size:10px; color:#94a3b8;">/ 500</span>
-                    </div>
-                    <div style="width:92px; height:6px; background:#1e293b; border-radius:999px; overflow:hidden;">
-                      <div style="width:${pct}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }).join("")}
           </div>
         </div>
       </div>
