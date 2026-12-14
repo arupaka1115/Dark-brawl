@@ -123,26 +123,23 @@
     });
   }
 
-  // ホーム画面表示中か判定
+// ホーム画面（ロビー）が表示中かどうかを厳密に判定（ロビー要素が見えている時だけ true）
   function isHomeLobbyVisible() {
-    const lobby = document.getElementById("lobbyScreen") || document.getElementById("mainLobby") || document.getElementById("homeScreen");
-    if (lobby) {
-      const st = window.getComputedStyle(lobby);
-      if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") {
-        return false;
-      }
-    }
-    const gameScreen = document.getElementById("gameScreen") || document.getElementById("battleScreen");
-    if (gameScreen) {
-      const gst = window.getComputedStyle(gameScreen);
-      if (gst.display !== "none" && gst.visibility !== "hidden") {
-        return false;
-      }
-    }
-    if (window.gameState && window.gameState.isPlaying) {
+    if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch || window.gameState.started)) {
       return false;
     }
-    return true;
+
+    const lobbyAnchors = Array.from(document.querySelectorAll("button, div")).filter((el) => {
+      if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn" || el.id === "bsHomeEmeraldBadge") return false;
+      const txt = (el.textContent || "").trim();
+      if (txt !== "PLAY !" && txt !== "PLAY!" && txt !== "キャラ選択" && txt !== "バックパック") return false;
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 20 && r.height > 20 && r.top >= 0 && r.left >= 0;
+    });
+
+    return lobbyAnchors.length > 0;
   }
 
   // ホーム画面右側に「⚙️ 設定」ボタンを配置（ショップボタンの真下に自動整列）
