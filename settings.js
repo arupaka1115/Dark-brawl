@@ -30,7 +30,6 @@
 
   let currentSettings = loadSettings();
 
-  // Web Audio API の GainNode に効果音倍率（seVolume）を自動適用するフック
   function installWebAudioSeHook() {
     if (window._webAudioSeHookInstalled) return;
     window._webAudioSeHookInstalled = true;
@@ -90,7 +89,6 @@
 
   installWebAudioSeHook();
 
-  // スライダー調整時に確認用の「ポン」音を鳴らす
   function playTestShotPopSound() {
     try {
       const seRatio = Math.max(0, Math.min(1, (Number(currentSettings.seVolume) || 0) / 100));
@@ -128,7 +126,6 @@
     applyAudioVolumesToGame();
   }
 
-  // ゲーム全体のBGM・SE・ボイス音量を即座に反映
   function applyAudioVolumesToGame() {
     const bgmRatio = Math.max(0, Math.min(1, (Number(currentSettings.bgmVolume) || 0) / 100));
     const seRatio = Math.max(0, Math.min(1, (Number(currentSettings.seVolume) || 0) / 100));
@@ -183,7 +180,6 @@
     return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
   }
 
-  // 右上に隠れている古い音ボタンを非表示にする
   function hideLegacyTopRightSoundButton() {
     const knownIds = ["soundToggleBtn", "muteBtn", "bgmToggleBtn", "audioBtn", "topSoundBtn", "btnSound"];
     knownIds.forEach((id) => {
@@ -210,25 +206,52 @@
     });
   }
 
-  // ホーム画面（ロビー）が表示中かどうかを厳密に判定（ロビー要素が見えている時だけ true）
+  // ホーム画面（ロビー）が表示中かどうかを安全に判定
   function isHomeLobbyVisible() {
-    if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch || window.gameState.started)) {
+    if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch)) {
       return false;
     }
+    const gameScreen = document.getElementById("gameScreen") || document.getElementById("battleScreen");
+    if (gameScreen) {
+      const gst = window.getComputedStyle(gameScreen);
+      if (gst.display !== "none" && gst.visibility !== "hidden") {
+        return false;
+      }
+    }
 
-    const lobbyAnchors = Array.from(document.querySelectorAll("button, div")).filter((el) => {
-      if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn" || el.id === "bsHomeEmeraldBadge") return false;
-      const txt = (el.textContent || "").trim();
-      if (txt !== "PLAY !" && txt !== "PLAY!" && txt !== "キャラ選択" && txt !== "バックパック") return false;
-      const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 20 && r.height > 20 && r.top >= 0 && r.left >= 0;
-    });
-
-    return lobbyAnchors.length > 0;
+    const allButtons = document.querySelectorAll("button, div");
+    for (let i = 0; i < allButtons.length; i++) {
+      const el = allButtons[i];
+      if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn" || el.id === "bsHomeEmeraldBadge") continue;
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (txt.length > 30) continue;
+      if (txt.includes("PLAY") || txt.includes("キャラ選択") || txt.includes("バックパック")) {
+        const st = window.getComputedStyle(el);
+        if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 20 && r.height > 20) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
-// バックパック・ショップと「サイズ・色・X座標・角丸」を1px単位で完全に揃えて真下に配置
+
+  function findBackpackButton() {
+    return (
+      document.getElementById("darkAwardBackpackBtn") ||
+      document.getElementById("bsBackpackBtn") ||
+      Array.from(document.querySelectorAll("button, div")).find((el) => {
+        if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn") return false;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        const r = el.getBoundingClientRect();
+        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 24 && r.width >= 50 && r.width <= 140 && r.height >= 50;
+      })
+    );
+  }
+
+  // バックパック・ショップとサイズ・形・X座標を1px単位で完全に揃えて配置
   function ensureSettingsSideButton() {
     let btn = document.getElementById("bsHomeSettingsSideBtn");
     if (!btn) {
@@ -265,22 +288,11 @@
       btn.addEventListener("pointerdown", () => { btn.style.transform = "scale(0.93)"; });
       btn.addEventListener("pointerup", () => { btn.style.transform = "scale(1)"; });
       btn.addEventListener("pointerleave", () => { btn.style.transform = "scale(1)"; });
-      btn.addEventListener("click", () => {
-        window.openGameSettingsModal();
-      });
+      btn.addEventListener("click", () => window.openGameSettingsModal());
       document.body.appendChild(btn);
     }
 
-    const backpackBtn =
-      document.getElementById("darkAwardBackpackBtn") ||
-      document.getElementById("bsBackpackBtn") ||
-      Array.from(document.querySelectorAll("button, div")).find((el) => {
-        if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn") return false;
-        const txt = (el.textContent || "").trim();
-        const r = el.getBoundingClientRect();
-        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 20 && r.width >= 50 && r.width <= 130 && r.height >= 50;
-      });
-
+    const backpackBtn = findBackpackButton();
     const shopBtn = document.getElementById("bsHomeShopSideBtn");
     const refBtn = backpackBtn || shopBtn;
 
@@ -291,8 +303,9 @@
 
       if (bRect.width > 0 && bRect.height > 0 && bRect.top > 0) {
         const rightPx = Math.round(window.innerWidth - bRect.right);
-        const topPos = shopBtn && shopBtn.getBoundingClientRect().height > 0
-          ? Math.round(shopBtn.getBoundingClientRect().bottom + gapPx)
+        const shopRect = shopBtn ? shopBtn.getBoundingClientRect() : null;
+        const topPos = (shopRect && shopRect.height > 0)
+          ? Math.round(shopRect.bottom + gapPx)
           : Math.round(bRect.bottom + bRect.height + gapPx * 2);
 
         btn.style.top = `${topPos}px`;
@@ -300,15 +313,12 @@
         btn.style.width = `${Math.round(bRect.width)}px`;
         btn.style.height = `${Math.round(bRect.height)}px`;
         btn.style.borderRadius = bStyle.borderRadius || "18px";
-        btn.style.background = bStyle.backgroundColor && bStyle.backgroundColor !== "rgba(0, 0, 0, 0)"
-          ? bStyle.background
-          : "linear-gradient(180deg, #1e2433 0%, #141824 100%)";
-        btn.style.border = bStyle.border && bStyle.borderWidth !== "0px"
-          ? bStyle.border
-          : "1.5px solid rgba(148, 163, 184, 0.35)";
-        btn.style.boxShadow = bStyle.boxShadow && bStyle.boxShadow !== "none"
-          ? bStyle.boxShadow
-          : "0 6px 16px rgba(0, 0, 0, 0.55)";
+        if (bStyle.backgroundColor && bStyle.backgroundColor !== "rgba(0, 0, 0, 0)") {
+          btn.style.background = bStyle.background;
+        }
+        if (bStyle.border && bStyle.borderWidth !== "0px") {
+          btn.style.border = bStyle.border;
+        }
       }
     }
 
@@ -358,13 +368,11 @@
 
       <div style="flex:1; overflow-y:auto; padding:16px; max-width:640px; width:100%; margin:0 auto; box-sizing:border-box; display:flex; flex-direction:column; gap:16px;">
 
-        <!-- サウンド設定セクション -->
         <div style="background:rgba(15,23,42,0.92); border:2px solid #334155; border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:16px; box-shadow:0 6px 16px rgba(0,0,0,0.5);">
           <div style="font-size:14px; font-weight:900; color:#38bdf8; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:8px;">
             🎧 サウンド設定
           </div>
 
-          <!-- BGM音量 -->
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🎵 BGM音量</span>
@@ -374,19 +382,15 @@
               style="width:100%; accent-color:#38bdf8; cursor:pointer; height:8px;">
           </div>
 
-          <!-- 効果音（発射音ポン）音量 -->
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <div>
-                <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🔊 効果音（ショット発射音）</span>
-              </div>
+              <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🔊 効果音（ショット発射音）</span>
               <span id="bsSeValLabel" style="font-size:13px; font-weight:900; color:#4ade80;">${currentSettings.seVolume}%</span>
             </div>
             <input id="bsSeSlider" type="range" min="0" max="100" value="${currentSettings.seVolume}"
               style="width:100%; accent-color:#4ade80; cursor:pointer; height:8px;">
           </div>
 
-          <!-- ボイス音量（今後実装） -->
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <div style="display:flex; align-items:center; gap:6px;">
@@ -400,7 +404,6 @@
           </div>
         </div>
 
-        <!-- 日付・時間設定セクション -->
         <div style="background:rgba(15,23,42,0.92); border:2px solid #334155; border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:14px; box-shadow:0 6px 16px rgba(0,0,0,0.5);">
           <div style="font-size:14px; font-weight:900; color:#facc15; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:8px;">
             🕒 現在の日付・時間設定
@@ -500,6 +503,6 @@
   };
 
   applyAudioVolumesToGame();
-  setTimeout(syncSettingsVisibility, 300);
+  setTimeout(syncSettingsVisibility, 250);
   setInterval(syncSettingsVisibility, 250);
 })();
