@@ -8,7 +8,6 @@
   const EMERALD_STORAGE_KEY = "shadowBrawl_emeraldWallet_v1";
   const AWARD_STORAGE_BASE = "shadowBrawl_darkAwardState_v1";
 
-  // ショップに並ぶアイコンオファー一覧（icons.jsのIDと連動）
   const ICON_SHOP_OFFERS = [
     { iconId: "px_dark_star",   price: 90, tag: "NEMESIS",   featured: true },
     { iconId: "px_nemesis_eye", price: 85, tag: "NEMESIS",   featured: true },
@@ -41,7 +40,6 @@
     return uid === "guest" ? AWARD_STORAGE_BASE : `${AWARD_STORAGE_BASE}_${uid}`;
   }
 
-  // エメラルド所持数の読み込み（初回は150個スタート、入手手段なし）
   function getEmeraldBalance() {
     try {
       const raw = localStorage.getItem(getEmeraldKey());
@@ -64,7 +62,12 @@
     updateEmeraldBadgeUI();
   }
 
-  // social.js のダークアワード（開放済みアイコン）データと直接同期
+  window.addEmeraldBalance = function(delta) {
+    const cur = getEmeraldBalance();
+    setEmeraldBalance(cur + (Number(delta) || 0));
+    return getEmeraldBalance();
+  };
+
   function loadAwardStateData() {
     try {
       const raw = localStorage.getItem(getAwardStateKey());
@@ -78,49 +81,59 @@
     } catch (e) {}
     return { pendingAwards: 0, peakMilestones: {}, unlockedIconIds: [], equippedIconId: "" };
   }
-window.addEmeraldBalance = function(delta) {
-    const cur = getEmeraldBalance();
-    setEmeraldBalance(cur + (Number(delta) || 0));
-    return getEmeraldBalance();
-  };
+
   function saveAwardStateData(data) {
     try {
       localStorage.setItem(getAwardStateKey(), JSON.stringify(data));
     } catch (e) {}
   }
 
-  // ホーム画面（ロビー）が表示中かどうかを厳密に判定（ロビー要素が見えている時だけ true）
+  // ホーム画面（ロビー）が表示中かどうかを安全に判定
   function isHomeLobbyVisible() {
-    // 1. 明確なバトル中フラグやゲーム画面が出ていたら即 false
-    if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch || window.gameState.started)) {
+    if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch)) {
       return false;
     }
-    const gameCanvas = document.getElementById("gameCanvas");
-    if (gameCanvas) {
-      const cst = window.getComputedStyle(gameCanvas);
-      const rect = gameCanvas.getBoundingClientRect();
-      // ゲームキャンバスがフルスクリーン近くで表示されていたらバトル中
-      if (cst.display !== "none" && cst.visibility !== "hidden" && rect.width > 300 && rect.height > 200) {
-        // ただしロビーの背景兼用キャンバスの可能性もあるため、下のロビーボタン確認も行う
+    const gameScreen = document.getElementById("gameScreen") || document.getElementById("battleScreen");
+    if (gameScreen) {
+      const gst = window.getComputedStyle(gameScreen);
+      if (gst.display !== "none" && gst.visibility !== "hidden") {
+        return false;
       }
     }
 
-    // 2. ロビーにしか存在しない「PLAY !」や「キャラ選択」「バックパック」が画面上に実際に表示されているか確認
-    const lobbyAnchors = Array.from(document.querySelectorAll("button, div")).filter((el) => {
-      if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn" || el.id === "bsHomeEmeraldBadge") return false;
-      const txt = (el.textContent || "").trim();
-      if (txt !== "PLAY !" && txt !== "PLAY!" && txt !== "キャラ選択" && txt !== "バックパック") return false;
-      const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 20 && r.height > 20 && r.top >= 0 && r.left >= 0;
-    });
-
-    // 「PLAY !」や「キャラ選択」が1つでも画面に見えていればロビー中、見えていなければバトル中や別画面！
-    return lobbyAnchors.length > 0;
+    // ロビーにある「PLAY」「キャラ選択」「バックパック」のいずれかが画面に見えていればロビー中
+    const allButtons = document.querySelectorAll("button, div");
+    for (let i = 0; i < allButtons.length; i++) {
+      const el = allButtons[i];
+      if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn" || el.id === "bsHomeEmeraldBadge") continue;
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (txt.length > 30) continue;
+      if (txt.includes("PLAY") || txt.includes("キャラ選択") || txt.includes("バックパック")) {
+        const st = window.getComputedStyle(el);
+        if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 20 && r.height > 20) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
-  // プロフィールカードの左側に重ならないように配置したエメラルド表示バッジ
+  function findBackpackButton() {
+    return (
+      document.getElementById("darkAwardBackpackBtn") ||
+      document.getElementById("bsBackpackBtn") ||
+      Array.from(document.querySelectorAll("button, div")).find((el) => {
+        if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn") return false;
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        const r = el.getBoundingClientRect();
+        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 24 && r.width >= 50 && r.width <= 140 && r.height >= 50;
+      })
+    );
+  }
+
   function ensureEmeraldHudBadge() {
     let badge = document.getElementById("bsHomeEmeraldBadge");
     if (!badge) {
@@ -146,19 +159,15 @@ window.addEmeraldBalance = function(delta) {
         pointer-events: auto;
         cursor: pointer;
       `;
-      badge.title = "エメラルド所持数（タップでショップを開く）";
-      badge.addEventListener("click", () => {
-        window.openEmeraldShopModal();
-      });
+      badge.addEventListener("click", () => window.openEmeraldShopModal());
       document.body.appendChild(badge);
     }
 
-    // 右上プロフィールバッジが見つかれば、そのすぐ左隣にぴったり自動配置
     const profCard =
       document.getElementById("bsCustomProfileCornerBadge") ||
       document.getElementById("playerProfileBadge") ||
       Array.from(document.querySelectorAll("div, button")).find((el) => {
-        if (!el || el.id === "bsHomeEmeraldBadge" || el.id === "bsHomeShopSideBtn") return false;
+        if (!el || el.id === "bsHomeEmeraldBadge" || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn") return false;
         const r = el.getBoundingClientRect();
         return r.top >= 0 && r.top < 40 && r.right > window.innerWidth - 40 && r.width > 120 && r.width < 280;
       });
@@ -185,7 +194,7 @@ window.addEmeraldBalance = function(delta) {
     `;
   }
 
-// バックパックボタンと「サイズ・色・X座標・角丸」を1px単位で完全に揃えて真下に配置
+  // バックパックとサイズ・形・X座標を1px単位で完全に揃える
   function ensureShopButtonUnderBackpack() {
     let shopBtn = document.getElementById("bsHomeShopSideBtn");
     if (!shopBtn) {
@@ -222,52 +231,33 @@ window.addEmeraldBalance = function(delta) {
       shopBtn.addEventListener("pointerdown", () => { shopBtn.style.transform = "scale(0.93)"; });
       shopBtn.addEventListener("pointerup", () => { shopBtn.style.transform = "scale(1)"; });
       shopBtn.addEventListener("pointerleave", () => { shopBtn.style.transform = "scale(1)"; });
-      shopBtn.addEventListener("click", () => {
-        window.openEmeraldShopModal();
-      });
+      shopBtn.addEventListener("click", () => window.openEmeraldShopModal());
       document.body.appendChild(shopBtn);
     }
 
-    // 「バックパック」ボタンの実寸とスタイルを取得して完全同期
-    const backpackBtn =
-      document.getElementById("darkAwardBackpackBtn") ||
-      document.getElementById("bsBackpackBtn") ||
-      Array.from(document.querySelectorAll("button, div")).find((el) => {
-        if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn") return false;
-        const txt = (el.textContent || "").trim();
-        const r = el.getBoundingClientRect();
-        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 20 && r.width >= 50 && r.width <= 130 && r.height >= 50;
-      });
-
+    const backpackBtn = findBackpackButton();
     if (backpackBtn) {
       const rect = backpackBtn.getBoundingClientRect();
       const bStyle = window.getComputedStyle(backpackBtn);
       if (rect.width > 0 && rect.height > 0 && rect.top > 0) {
         const rightPx = Math.round(window.innerWidth - rect.right);
-        const gapPx = 10;
-        shopBtn.style.top = `${Math.round(rect.bottom + gapPx)}px`;
+        shopBtn.style.top = `${Math.round(rect.bottom + 10)}px`;
         shopBtn.style.right = `${rightPx}px`;
         shopBtn.style.width = `${Math.round(rect.width)}px`;
         shopBtn.style.height = `${Math.round(rect.height)}px`;
         shopBtn.style.borderRadius = bStyle.borderRadius || "18px";
-        shopBtn.style.background = bStyle.backgroundColor && bStyle.backgroundColor !== "rgba(0, 0, 0, 0)"
-          ? bStyle.background
-          : "linear-gradient(180deg, #1e2433 0%, #141824 100%)";
-        shopBtn.style.border = bStyle.border && bStyle.borderWidth !== "0px"
-          ? bStyle.border
-          : "1.5px solid rgba(148, 163, 184, 0.35)";
-        shopBtn.style.boxShadow = bStyle.boxShadow && bStyle.boxShadow !== "none"
-          ? bStyle.boxShadow
-          : "0 6px 16px rgba(0, 0, 0, 0.55)";
+        if (bStyle.backgroundColor && bStyle.backgroundColor !== "rgba(0, 0, 0, 0)") {
+          shopBtn.style.background = bStyle.background;
+        }
+        if (bStyle.border && bStyle.borderWidth !== "0px") {
+          shopBtn.style.border = bStyle.border;
+        }
       }
     }
 
     return shopBtn;
   }
 
-
-
-  // ホーム画面判定に応じて表示・非表示を自動切り替え
   function syncShopHomeVisibility() {
     const visible = isHomeLobbyVisible();
     const badge = ensureEmeraldHudBadge();
@@ -278,7 +268,6 @@ window.addEmeraldBalance = function(delta) {
     if (visible) updateEmeraldBadgeUI();
   }
 
-  // ショップモーダルを開く（アイコンオファー購入）
   window.openEmeraldShopModal = function() {
     const allIcons = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
     const awardData = loadAwardStateData();
@@ -326,8 +315,8 @@ window.addEmeraldBalance = function(delta) {
       </div>
 
       <div style="flex:1; overflow-y:auto; padding:16px; max-width:860px; width:100%; margin:0 auto; box-sizing:border-box;">
-        <div style="font-size:13px; font-weight:900; color:#cbd5e1; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
-          <span>✨ 限定アイコンオファー（エメラルドで即開放）</span>
+        <div style="font-size:13px; font-weight:900; color:#cbd5e1; margin-bottom:12px;">
+          ✨ 限定アイコンオファー（エメラルドで即開放）
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:12px;">
@@ -343,7 +332,7 @@ window.addEmeraldBalance = function(delta) {
                   ${offer.tag}
                 </span>
 
-                <div style="width:74px; height:74px; border-radius:14px; background:radial-gradient(circle, #334155 0%, #090d16 100%); border:2px solid #090d16; display:flex; align-items:center; justify-content:center; box-shadow:inset 0 0 12px rgba(255,255,255,0.08);">
+                <div style="width:74px; height:74px; border-radius:14px; background:radial-gradient(circle, #334155 0%, #090d16 100%); border:2px solid #090d16; display:flex; align-items:center; justify-content:center;">
                   <canvas class="bs-shop-offer-canvas" data-icon-id="${ic.id}" style="width:62px; height:62px; border-radius:10px;"></canvas>
                 </div>
 
@@ -415,6 +404,6 @@ window.addEmeraldBalance = function(delta) {
     });
   };
 
-  setTimeout(syncShopHomeVisibility, 400);
-  setInterval(syncShopHomeVisibility, 900);
+  setTimeout(syncShopHomeVisibility, 250);
+  setInterval(syncShopHomeVisibility, 250);
 })();
