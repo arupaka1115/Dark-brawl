@@ -228,8 +228,7 @@
 
     return lobbyAnchors.length > 0;
   }
-
-  // ホーム画面右側に「⚙️ 設定」ボタンを配置（ショップボタンの真下に自動整列）
+// バックパック・ショップと「サイズ・色・X座標・角丸」を1px単位で完全に揃えて真下に配置
   function ensureSettingsSideButton() {
     let btn = document.getElementById("bsHomeSettingsSideBtn");
     if (!btn) {
@@ -241,24 +240,27 @@
         right: 16px;
         top: 485px;
         z-index: 9500;
-        width: 76px;
+        width: 82px;
         height: 76px;
         border-radius: 18px;
-        background: linear-gradient(180deg, #334155 0%, #1e293b 55%, #0f172a 100%);
-        border: 2px solid #475569;
-        box-shadow: 0 4px 0 #090d16, 0 8px 18px rgba(0, 0, 0, 0.65);
+        background: linear-gradient(180deg, #1e2433 0%, #141824 100%);
+        border: 1.5px solid rgba(148, 163, 184, 0.35);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 3px;
+        gap: 4px;
         color: #f1f5f9;
         cursor: pointer;
+        box-sizing: border-box;
+        padding: 0;
+        margin: 0;
         transition: transform 0.1s ease;
       `;
       btn.innerHTML = `
-        <span style="font-size:25px; line-height:1; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7));">⚙️</span>
-        <span style="font-size:11px; font-weight:900; color:#e2e8f0; letter-spacing:0.03em; text-shadow:0 1.5px 0 #090d16;">設定</span>
+        <span style="font-size:24px; line-height:1;">⚙️</span>
+        <span style="font-size:11px; font-weight:900; color:#e2e8f0; letter-spacing:0.02em;">設定</span>
       `;
       btn.addEventListener("pointerdown", () => { btn.style.transform = "scale(0.93)"; });
       btn.addEventListener("pointerup", () => { btn.style.transform = "scale(1)"; });
@@ -269,20 +271,44 @@
       document.body.appendChild(btn);
     }
 
-    const anchorBtn =
-      document.getElementById("bsHomeShopSideBtn") ||
+    const backpackBtn =
       document.getElementById("darkAwardBackpackBtn") ||
-      document.getElementById("bsBackpackBtn");
+      document.getElementById("bsBackpackBtn") ||
+      Array.from(document.querySelectorAll("button, div")).find((el) => {
+        if (!el || el.id === "bsHomeShopSideBtn" || el.id === "bsHomeSettingsSideBtn") return false;
+        const txt = (el.textContent || "").trim();
+        const r = el.getBoundingClientRect();
+        return (txt.includes("バックパック") || txt.includes("🎒")) && txt.length <= 20 && r.width >= 50 && r.width <= 130 && r.height >= 50;
+      });
 
-    if (anchorBtn) {
-      const rect = anchorBtn.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0 && rect.top > 0) {
-        const sizeW = Math.max(74, Math.round(rect.width));
-        const sizeH = Math.max(74, Math.round(rect.height));
-        btn.style.top = `${Math.round(rect.bottom + 12)}px`;
-        btn.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`;
-        btn.style.width = `${sizeW}px`;
-        btn.style.height = `${sizeH}px`;
+    const shopBtn = document.getElementById("bsHomeShopSideBtn");
+    const refBtn = backpackBtn || shopBtn;
+
+    if (refBtn) {
+      const bRect = (backpackBtn || refBtn).getBoundingClientRect();
+      const bStyle = window.getComputedStyle(backpackBtn || refBtn);
+      const gapPx = 10;
+
+      if (bRect.width > 0 && bRect.height > 0 && bRect.top > 0) {
+        const rightPx = Math.round(window.innerWidth - bRect.right);
+        const topPos = shopBtn && shopBtn.getBoundingClientRect().height > 0
+          ? Math.round(shopBtn.getBoundingClientRect().bottom + gapPx)
+          : Math.round(bRect.bottom + bRect.height + gapPx * 2);
+
+        btn.style.top = `${topPos}px`;
+        btn.style.right = `${rightPx}px`;
+        btn.style.width = `${Math.round(bRect.width)}px`;
+        btn.style.height = `${Math.round(bRect.height)}px`;
+        btn.style.borderRadius = bStyle.borderRadius || "18px";
+        btn.style.background = bStyle.backgroundColor && bStyle.backgroundColor !== "rgba(0, 0, 0, 0)"
+          ? bStyle.background
+          : "linear-gradient(180deg, #1e2433 0%, #141824 100%)";
+        btn.style.border = bStyle.border && bStyle.borderWidth !== "0px"
+          ? bStyle.border
+          : "1.5px solid rgba(148, 163, 184, 0.35)";
+        btn.style.boxShadow = bStyle.boxShadow && bStyle.boxShadow !== "none"
+          ? bStyle.boxShadow
+          : "0 6px 16px rgba(0, 0, 0, 0.55)";
       }
     }
 
