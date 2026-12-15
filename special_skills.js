@@ -1,5 +1,5 @@
 // ============================================================================
-// special_skills.js - 8キャラ対応（フロスト座標ズレ修正・ポム&リル・ケンタウロス追加版）
+// special_skills.js - 8キャラ対応（凍結Y位置上方補正・エリック範囲適正化・ケンタウロス2回・ポム20%/CT42s）
 // ============================================================================
 (function installSpecialSkillSystem() {
   if (window._specialSkillSystemInstalled) return;
@@ -82,7 +82,7 @@
       color: "#10b981",
       glow: "rgba(16, 185, 129, 0.8)",
       icon: "⚔️",
-      desc: "遠さと方向を指定可能（5倍範囲の2つの長方形X軌道）。発動中は体力無限になり、左上→右下・右上へワープ→左下へ斬り抜け1撃1000ダメージ＋ノックバック。（CT: 30秒）"
+      desc: "遠さと方向を指定可能（2つの長方形X軌道）。発動中は体力無限になり、左上→右下・右上へワープ→左下へ斬り抜け1撃1000ダメージ＋ノックバック。（CT: 30秒）"
     },
     frost: {
       id: "frost_absolute_zero",
@@ -106,13 +106,13 @@
       name: "スピリット・チャージ",
       cost: 1000,
       durationSec: 0.25,
-      cooldownSec: 27,
+      cooldownSec: 42,
       maxCharges: 1,
       aimable: false,
       color: "#fbbf24",
       glow: "rgba(251, 191, 36, 0.85)",
       icon: "🐾",
-      desc: "ガジェットを発動すると、ウルトゲージを即座に100%（満タン）までチャージする。（CT: 27秒）"
+      desc: "ガジェットを発動すると、ウルトゲージを20%チャージする。（CT: 42秒）"
     },
     centaur: {
       id: "centaur_gallop_rush",
@@ -120,14 +120,14 @@
       charName: "ケンタウロス",
       name: "ギャロップ・ラッシュ",
       cost: 1000,
-      durationSec: 1.875, // 15m ÷ 毎秒8m = 1.875秒
+      durationSec: 1.875,
       cooldownSec: 29,
-      maxCharges: 3,      // 3回使用可能
+      maxCharges: 2,
       aimable: false,
       color: "#f59e0b",
       glow: "rgba(245, 158, 11, 0.85)",
       icon: "🐎",
-      desc: "最大3回まで使用可能。毎秒8mの速度で約15m高速ダッシュする。（3回使用後 CT: 29秒）"
+      desc: "最大2回まで使用可能。毎秒8mの速度で約15m高速ダッシュする。（2回使用後 CT: 29秒）"
     }
   };
 
@@ -431,7 +431,7 @@
     };
     floatingTexts.push({
       x: wx + (Math.random() - 0.5) * 14,
-      y: wy - 28,
+      y: wy - 36,
       text: String(text),
       color: colorMap[type] || colorMap.damage,
       vy: -42,
@@ -712,7 +712,6 @@
       const zoom = (cam && typeof cam.zoom === "number") ? cam.zoom : 1;
 
       if (cam && typeof cam.x === "number" && typeof cam.y === "number") {
-        // カメラがプレイヤーを追従している場合（cam.x がプレイヤー付近なら中心基準、そうでなければ左上基準）
         const isCenterCam = p && Math.hypot(cam.x - p.x, cam.y - p.y) < Math.max(cw, ch) * 0.48;
         if (isCenterCam) {
           return {
@@ -1024,12 +1023,12 @@
           lockX: enemy.x,
           lockY: enemy.y
         });
-        spawnFloatingCombatText(enemy.x, enemy.y, "❄️ 凍結 3.0s!", "freeze");
+        spawnFloatingCombatText(enemy.x, enemy.y - 16, "❄️ 凍結 3.0s!", "freeze");
       }
     }
 
     if (hitCount === 0) {
-      spawnFloatingCombatText(p.x, p.y, "❄️ アブソリュート・ゼロ", "freeze");
+      spawnFloatingCombatText(p.x, p.y - 16, "❄️ アブソリュート・ゼロ", "freeze");
     }
   }
 
@@ -1072,38 +1071,46 @@
   }
 
   // ==========================================================================
-  // ポム＆リル（スピリット・チャージ）：ウルトを100%即チャージ
+  // ポム＆リル（スピリット・チャージ）：ウルトを20%チャージ（CT42秒）
   // ==========================================================================
-  function triggerPomUltFullCharge(p) {
+  function triggerPomUltPartialCharge(p) {
     if (!p) return;
     const gs = getGameStateObj();
+    const addPercent = 20;
 
-    // ゲーム内で使われ得るウルトチャージ系プロパティをすべて100%に設定
-    if (typeof p.ultCharge === "number") p.ultCharge = 100;
-    if (typeof p.superCharge === "number") p.superCharge = 100;
-    if (typeof p.ult === "number") p.ult = 100;
-    if (typeof p.super === "number") p.super = 100;
-    if (typeof p.ultGauge === "number") p.ultGauge = 100;
-    if (typeof p.maxUlt === "number" && typeof p.ult === "number") p.ult = p.maxUlt;
-    if (typeof p.maxUltCharge === "number") p.ultCharge = p.maxUltCharge;
-    if (typeof p.ultReady === "boolean") p.ultReady = true;
-    if (typeof p.superReady === "boolean") p.superReady = true;
-
-    if (gs) {
-      if (typeof gs.ultCharge === "number") gs.ultCharge = 100;
-      if (typeof gs.superCharge === "number") gs.superCharge = 100;
+    if (typeof p.ultCharge === "number") {
+      const maxU = (typeof p.maxUltCharge === "number" && p.maxUltCharge > 0) ? p.maxUltCharge : 100;
+      p.ultCharge = Math.min(maxU, p.ultCharge + (maxU * (addPercent / 100)));
+    }
+    if (typeof p.superCharge === "number") {
+      p.superCharge = Math.min(100, p.superCharge + addPercent);
+    }
+    if (typeof p.ult === "number") {
+      const maxU = (typeof p.maxUlt === "number" && p.maxUlt > 0) ? p.maxUlt : 100;
+      p.ult = Math.min(maxU, p.ult + (maxU * (addPercent / 100)));
+    }
+    if (typeof p.super === "number") {
+      p.super = Math.min(100, p.super + addPercent);
+    }
+    if (typeof p.ultGauge === "number") {
+      p.ultGauge = Math.min(100, p.ultGauge + addPercent);
     }
 
-    spawnFloatingCombatText(p.x, p.y, "🐾 ウルト 100% チャージ！", "info");
+    if (gs) {
+      if (typeof gs.ultCharge === "number") gs.ultCharge = Math.min(100, gs.ultCharge + addPercent);
+      if (typeof gs.superCharge === "number") gs.superCharge = Math.min(100, gs.superCharge + addPercent);
+    }
+
+    spawnFloatingCombatText(p.x, p.y - 12, "🐾 ウルト +20% チャージ！", "info");
   }
 
   // ==========================================================================
-  // ケンタウロス（ギャロップ・ラッシュ）：3回使用可能・毎秒8mで約15m高速ダッシュ
+  // ケンタウロス（ギャロップ・ラッシュ）：最大2回・毎秒8mで約15m高速ダッシュ
   // ==========================================================================
   const centaurDashState = {
     active: false,
     remainDist: 0,
-    speedPxPerSec: 240, // 毎秒8m（1m = 30px換算で 240px/s）
+    speedPxPerSec: 240,
     dirX: 1,
     dirY: 0,
     prevX: null,
@@ -1116,7 +1123,6 @@
     if (!p) return;
     let angle = (typeof p.facingAngle === "number") ? p.facingAngle : 0;
 
-    // 移動入力中ならその進行方向へ、止まっているなら向いている方向へダッシュ
     if (centaurDashState.prevX !== null && centaurDashState.prevY !== null) {
       const mdx = p.x - centaurDashState.prevX;
       const mdy = p.y - centaurDashState.prevY;
@@ -1129,13 +1135,13 @@
 
     p.facingAngle = angle;
     centaurDashState.active = true;
-    centaurDashState.remainDist = 450; // 約15m（15m × 30px = 450px）
-    centaurDashState.speedPxPerSec = 240; // 毎秒8m（8m × 30px = 240px/s）
+    centaurDashState.remainDist = 450;
+    centaurDashState.speedPxPerSec = 240;
     centaurDashState.dirX = Math.cos(angle);
     centaurDashState.dirY = Math.sin(angle);
     centaurDashState.trailAcc = 0;
 
-    spawnFloatingCombatText(p.x, p.y, "🐎 ギャロップ・ラッシュ！", "info");
+    spawnFloatingCombatText(p.x, p.y - 12, "🐎 ギャロップ・ラッシュ！", "info");
   }
 
   function updateCentaurGallopDash(dt) {
@@ -1180,9 +1186,9 @@
   }
 
   // ==========================================================================
-  // エリック（クロス・テンペスト）：5倍範囲・2つの長方形X軌道・赤文字-1000表示
+  // エリック（クロス・テンペスト）：適正サイズの2つの長方形X軌道・遠さ指定
   // ==========================================================================
-  const ERIC_SCALE = 5;
+  const ERIC_SCALE = 2.0; // おかしいほど広かった5倍を適正な2.0倍へ修正
   const ericCrossState = {
     active: false,
     timer: 0,
@@ -1198,8 +1204,8 @@
   const ericTrailParticles = [];
 
   function computeEricCrossRects(cx, cy, baseAngle) {
-    const halfLen = 110 * ERIC_SCALE * 0.5;
-    const halfWidth = 22 * ERIC_SCALE * 0.5;
+    const halfLen = 110 * ERIC_SCALE * 0.5;  // 全長 220px
+    const halfWidth = 22 * ERIC_SCALE * 0.5; // 幅 44px
 
     const buildRect = (angle) => {
       const cos = Math.cos(angle);
@@ -1231,7 +1237,7 @@
     ericCrossState.timer = 0;
     ericCrossState.savedHp = p.hp;
     ericCrossState.baseAngle = aimAngle;
-    const dist = Math.max(80, Math.min(540, Number(targetDistance) || 240));
+    const dist = Math.max(60, Math.min(340, Number(targetDistance) || 160));
     ericCrossState.centerX = p.x + Math.cos(aimAngle) * dist;
     ericCrossState.centerY = p.y + Math.sin(aimAngle) * dist;
     ericCrossState.slash1Done = false;
@@ -1240,21 +1246,21 @@
   }
 
   function spawnRectTrailParticles(rectObj, colorA, colorB) {
-    for (let i = 0; i <= 32; i++) {
-      const t = i / 32;
+    for (let i = 0; i <= 22; i++) {
+      const t = i / 22;
       const cx = rectObj.start.x + (rectObj.end.x - rectObj.start.x) * t;
       const cy = rectObj.start.y + (rectObj.end.y - rectObj.start.y) * t;
       const perpAngle = rectObj.angle + Math.PI * 0.5;
-      const lateral = (Math.random() - 0.5) * rectObj.halfWidth * 1.8;
+      const lateral = (Math.random() - 0.5) * rectObj.halfWidth * 1.6;
       ericTrailParticles.push({
         x: cx + Math.cos(perpAngle) * lateral,
         y: cy + Math.sin(perpAngle) * lateral,
-        vx: (Math.random() - 0.5) * 75,
-        vy: (Math.random() - 0.5) * 75,
-        size: 5 + Math.random() * 6,
+        vx: (Math.random() - 0.5) * 60,
+        vy: (Math.random() - 0.5) * 60,
+        size: 4 + Math.random() * 4,
         color: i % 2 === 0 ? colorA : colorB,
-        life: 0.9 + Math.random() * 0.35,
-        maxLife: 1.25
+        life: 0.8 + Math.random() * 0.3,
+        maxLife: 1.1
       });
     }
   }
@@ -1270,8 +1276,8 @@
       y1: rectObj.start.y,
       x2: rectObj.end.x,
       y2: rectObj.end.y,
-      life: 1.0,
-      maxLife: 1.0,
+      life: 0.9,
+      maxLife: 0.9,
       isWarp: false
     });
     spawnRectTrailParticles(rectObj, "#34d399", "#fef08a");
@@ -1292,12 +1298,12 @@
       if (distToLine <= rectObj.halfWidth + (enemy.radius || 18)) {
         if (typeof enemy.hp === "number") {
           enemy.hp = Math.max(0, enemy.hp - 1000);
-          spawnFloatingCombatText(enemy.x, enemy.y, "-1000", "damage");
+          spawnFloatingCombatText(enemy.x, enemy.y - 12, "-1000", "damage");
         }
         const kbAngle = Math.atan2(enemy.y - centerPt.y, enemy.x - centerPt.x);
         const kbForce = 560;
-        enemy.x += Math.cos(kbAngle) * 65;
-        enemy.y += Math.sin(kbAngle) * 65;
+        enemy.x += Math.cos(kbAngle) * 60;
+        enemy.y += Math.sin(kbAngle) * 60;
         if (typeof enemy.kbVx === "number") enemy.kbVx = Math.cos(kbAngle) * kbForce;
         if (typeof enemy.kbVy === "number") enemy.kbVy = Math.sin(kbAngle) * kbForce;
       }
@@ -1424,11 +1430,11 @@
     const entities = getBattleAllEntities();
     const sprite = getGrimoirePixelSprite();
 
-    // 0. フロストの氷結波動＆凍結状態の敵氷塊エフェクト描画
+    // 0. フロストの氷結波動＆凍結状態の敵氷塊エフェクト描画（キャラ本体に重ねるよう上方向オフセット補正）
     for (let i = 0; i < frostNovaWaves.length; i++) {
       const w = frostNovaWaves[i];
       const progress = 1 - (w.life / w.maxLife);
-      const sp = worldToScreenPos(w.x, w.y);
+      const sp = worldToScreenPos(w.x, w.y - 16);
       const curR = w.maxRadius * progress * sp.zoom;
       ctx.save();
       ctx.beginPath();
@@ -1444,8 +1450,9 @@
     for (const [enemyId, fState] of frozenEnemiesMap.entries()) {
       const enemy = entities.find((e) => e && e.id === enemyId && !e.dead);
       if (!enemy) continue;
-      const sp = worldToScreenPos(enemy.x, enemy.y);
-      const r = 22 * Math.max(0.8, sp.zoom);
+      // キャラの足元から胴体・頭中心へ22px上へ移動
+      const sp = worldToScreenPos(enemy.x, enemy.y - 22);
+      const r = 21 * Math.max(0.8, sp.zoom);
       ctx.save();
       ctx.fillStyle = "rgba(125, 211, 252, 0.38)";
       ctx.strokeStyle = "#e0f2fe";
@@ -1457,9 +1464,9 @@
 
       const ratio = Math.max(0, Math.min(1, fState.remainSec / 3.0));
       ctx.fillStyle = "rgba(9, 13, 22, 0.85)";
-      ctx.fillRect(sp.x - r, sp.y + r + 5, r * 2, 5);
+      ctx.fillRect(sp.x - r, sp.y + r + 4, r * 2, 5);
       ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(sp.x - r + 1, sp.y + r + 6, (r * 2 - 2) * ratio, 3);
+      ctx.fillRect(sp.x - r + 1, sp.y + r + 5, (r * 2 - 2) * ratio, 3);
       ctx.restore();
     }
 
@@ -1467,7 +1474,7 @@
     for (let i = 0; i < centaurDashTrails.length; i++) {
       const tr = centaurDashTrails[i];
       const alpha = Math.max(0, tr.life / tr.maxLife) * 0.5;
-      const sp = worldToScreenPos(tr.x, tr.y);
+      const sp = worldToScreenPos(tr.x, tr.y - 14);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.beginPath();
@@ -1480,7 +1487,7 @@
     // 1. サイタルの自律移動魔導書描画
     for (let i = 0; i < saitalGrimoires.length; i++) {
       const book = saitalGrimoires[i];
-      const pos = worldToScreenPos(book.x, book.y);
+      const pos = worldToScreenPos(book.x, book.y - 12);
       const bob = Math.sin(book.pulsePhase) * 4;
       const scale = Math.max(0.75, pos.zoom);
 
@@ -1520,7 +1527,7 @@
     // 1.5. 魔導書が放つ「緑色の小さな回復玉」の描画
     for (let i = 0; i < saitalGreenHealOrbs.length; i++) {
       const orb = saitalGreenHealOrbs[i];
-      const sp = worldToScreenPos(orb.x, orb.y);
+      const sp = worldToScreenPos(orb.x, orb.y - 12);
       ctx.save();
       ctx.beginPath();
       ctx.arc(sp.x, sp.y, 7, 0, Math.PI * 2);
@@ -1541,7 +1548,7 @@
       ctx.restore();
     }
 
-    // 2. エリックの5倍サイズ・2つの長方形Xエイム線
+    // 2. エリックの適正サイズ・2つの長方形Xエイム線
     if (
       p &&
       !p.dead &&
@@ -1564,28 +1571,28 @@
       const s2B = worldToScreenPos(rect2.end.x, rect2.end.y);
 
       ctx.save();
-      ctx.setLineDash([10, 6]);
+      ctx.setLineDash([8, 5]);
       ctx.strokeStyle = "rgba(52, 211, 153, 0.9)";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(pScreen.x, pScreen.y);
       ctx.lineTo(cScreen.x, cScreen.y);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      drawWorldRectPolygon(ctx, rect1, "rgba(16, 185, 129, 0.20)", "rgba(52, 211, 153, 0.95)", 3.5);
-      drawWorldRectPolygon(ctx, rect2, "rgba(52, 211, 153, 0.20)", "rgba(110, 231, 183, 0.95)", 3.5);
+      drawWorldRectPolygon(ctx, rect1, "rgba(16, 185, 129, 0.22)", "rgba(52, 211, 153, 0.95)", 2.5);
+      drawWorldRectPolygon(ctx, rect2, "rgba(52, 211, 153, 0.22)", "rgba(110, 231, 183, 0.95)", 2.5);
 
       ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(s1A.x, s1A.y);
       ctx.lineTo(s1B.x, s1B.y);
       ctx.stroke();
 
-      ctx.setLineDash([6, 6]);
+      ctx.setLineDash([5, 5]);
       ctx.strokeStyle = "rgba(192, 132, 252, 0.85)";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(s1B.x, s1B.y);
       ctx.lineTo(s2A.x, s2A.y);
@@ -1593,7 +1600,7 @@
       ctx.setLineDash([]);
 
       ctx.strokeStyle = "#fef08a";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(s2A.x, s2A.y);
       ctx.lineTo(s2B.x, s2B.y);
@@ -1610,7 +1617,7 @@
       battleSkillRuntime.skill &&
       battleSkillRuntime.skill.charId === "frost"
     ) {
-      const sp = worldToScreenPos(p.x, p.y);
+      const sp = worldToScreenPos(p.x, p.y - 16);
       const r = (Number(p.range) || 340) * sp.zoom;
       ctx.save();
       ctx.beginPath();
@@ -1634,23 +1641,23 @@
       ctx.save();
       ctx.globalAlpha = alpha;
       if (tr.isWarp) {
-        ctx.setLineDash([12, 8]);
+        ctx.setLineDash([10, 6]);
         ctx.strokeStyle = "#c084fc";
         ctx.shadowColor = "#a855f7";
-        ctx.shadowBlur = 18;
-        ctx.lineWidth = 7;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
       } else {
         if (tr.rect) {
-          drawWorldRectPolygon(ctx, tr.rect, "rgba(16, 185, 129, 0.32)", "rgba(110, 231, 183, 0.95)", 4);
+          drawWorldRectPolygon(ctx, tr.rect, "rgba(16, 185, 129, 0.30)", "rgba(110, 231, 183, 0.95)", 3);
         }
         ctx.strokeStyle = "#10b981";
         ctx.shadowColor = "#34d399";
-        ctx.shadowBlur = 24;
-        ctx.lineWidth = 22 * alpha + 6;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 14 * alpha + 4;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
@@ -1658,7 +1665,7 @@
         ctx.stroke();
 
         ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 8 * alpha + 2;
+        ctx.lineWidth = 5 * alpha + 2;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -1722,7 +1729,7 @@
     holdStartX: 0,
     holdStartY: 0,
     holdAimAngle: 0,
-    holdAimDistance: 240,
+    holdAimDistance: 160,
     isCancellingHold: false
   };
 
@@ -1900,7 +1907,7 @@
 
           p.hp = Math.min(p.maxHp || 99999, p.hp + healBack);
           if (healBack > 0) {
-            spawnFloatingCombatText(p.x, p.y, `+${healBack}`, "heal");
+            spawnFloatingCombatText(p.x, p.y - 12, `+${healBack}`, "heal");
           }
 
           if (reflectDmg > 0) {
@@ -1918,7 +1925,7 @@
             }
             if (nearestEnemy && typeof nearestEnemy.hp === "number") {
               nearestEnemy.hp = Math.max(0, nearestEnemy.hp - reflectDmg);
-              spawnFloatingCombatText(nearestEnemy.x, nearestEnemy.y, `-${reflectDmg}`, "damage");
+              spawnFloatingCombatText(nearestEnemy.x, nearestEnemy.y - 12, `-${reflectDmg}`, "damage");
             }
           }
         }
@@ -1973,7 +1980,7 @@
     } else if (skill.charId === "frost") {
       triggerFrostAbsoluteZero(p);
     } else if (skill.charId === "pom") {
-      triggerPomUltFullCharge(p);
+      triggerPomUltPartialCharge(p);
     } else if (skill.charId === "centaur") {
       startCentaurGallopDash(p);
     }
@@ -2075,7 +2082,7 @@
         battleSkillRuntime.holdStartX = e.clientX;
         battleSkillRuntime.holdStartY = e.clientY;
         battleSkillRuntime.holdAimAngle = p ? (p.facingAngle || 0) : 0;
-        battleSkillRuntime.holdAimDistance = 240;
+        battleSkillRuntime.holdAimDistance = 160;
         battleSkillRuntime.isCancellingHold = false;
         try { hudBtn.setPointerCapture(e.pointerId); } catch (err) {}
       });
@@ -2094,7 +2101,7 @@
             battleSkillRuntime.isCancellingHold = false;
             battleSkillRuntime.holdAimAngle = Math.atan2(dy, dx);
             const ratio = Math.min(1, Math.max(0, (dist - 12) / 128));
-            battleSkillRuntime.holdAimDistance = Math.round(80 + ratio * 460);
+            battleSkillRuntime.holdAimDistance = Math.round(60 + ratio * 280);
             const p = getBattlePlayerEntity();
             if (p) p.facingAngle = battleSkillRuntime.holdAimAngle;
           }
@@ -2163,7 +2170,6 @@
         battleSkillRuntime.titanLastHp = null;
         syncGlobalSkillEffectFlags();
 
-        // 複数チャージ制（ケンタウロス等）は全チャージ使い切った時のみクールダウン開始
         if (battleSkillRuntime.chargesLeft <= 0) {
           battleSkillRuntime.cooldownRemainSec = skill.cooldownSec;
         }
