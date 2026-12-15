@@ -50,7 +50,6 @@
     }
   };
 
-  // 軽いシェイクアニメーション用スタイルを1回だけ注入
   if (!document.getElementById("bsSpecialSkillAnimStyle")) {
     const stTag = document.createElement("style");
     stTag.id = "bsSpecialSkillAnimStyle";
@@ -176,7 +175,6 @@
     return "frost";
   }
 
-  // ホーム画面（ロビー）表示中か判定
   function isHomeLobbyVisible() {
     if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch)) {
       return false;
@@ -257,118 +255,119 @@
   }
 
   // ==========================================================================
-  // キャラ詳細画面の「体力 (HP)」カードの真上にスペシャルスキルを表示
+  // キャラ詳細画面の「体力 (HP)」カードの真上に直接配置（DOM構造に依存しない確実版）
   // ==========================================================================
   let lastDetailRenderKey = "";
 
-  function findCharDetailHpCard() {
-    // キャラ詳細画面特有の「一覧へ戻る」ボタンが見えているか確認
-    const backBtn = Array.from(document.querySelectorAll("button, div")).find((el) => {
-      if (!el) return false;
-      const txt = (el.textContent || "").trim();
-      if (!txt.includes("一覧へ戻る") || txt.length > 20) return false;
-      const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") === 0) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 30 && r.height > 15;
-    });
-
-    if (!backBtn) return null;
-
-    // 画面右側にある「体力 (HP)」のカードコンテナを探す
-    const hpLabels = Array.from(document.querySelectorAll("div, span")).filter((el) => {
-      if (!el || el.id === "bsCharDetailSpecialSkillCard") return false;
-      const txt = (el.textContent || "").trim();
-      if (txt !== "体力 (HP)" && txt !== "♥ 体力 (HP)" && txt !== "❤️ 体力 (HP)") return false;
-      const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden") return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 20 && r.height > 10 && r.left > window.innerWidth * 0.35;
-    });
-
-    if (hpLabels.length === 0) return null;
-
-    // 「体力 (HP)」ラベルを含む右カラムのカード（横幅250px以上、高さ50〜140px程度のボックス）を遡って取得
-    let node = hpLabels[0];
-    while (node && node.parentElement && node !== document.body) {
-      const r = node.getBoundingClientRect();
-      if (r.width >= 260 && r.width <= window.innerWidth * 0.65 && r.height >= 45 && r.height <= 150) {
-        return node;
+  function isCharDetailScreenOpen() {
+    const btns = document.querySelectorAll("button, div, span");
+    for (let i = 0; i < btns.length; i++) {
+      const el = btns[i];
+      if (!el || el.id === "bsCharDetailSpecialSkillCard") continue;
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (txt.includes("一覧へ戻る") && txt.length <= 25) {
+        const st = window.getComputedStyle(el);
+        if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 20 && r.height > 10) return true;
+        }
       }
-      node = node.parentElement;
     }
-    return null;
+    return false;
+  }
+
+  // 右側にある「体力 (HP)」ボックスの座標（left, top, width）を直接計測
+  function measureHpBoxRect() {
+    const all = document.querySelectorAll("div, section");
+    let bestRect = null;
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (!el || el.id === "bsCharDetailSpecialSkillCard") continue;
+      const txt = (el.textContent || "");
+      if (!txt.includes("体力") || !txt.includes("HP")) continue;
+      if (txt.includes("通常攻撃") || txt.includes("ウルト")) continue; // 親コンテナ全体は除外
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden") continue;
+      const r = el.getBoundingClientRect();
+      if (r.left > window.innerWidth * 0.45 && r.width >= 240 && r.height >= 40 && r.height <= 130) {
+        if (!bestRect || r.width > bestRect.width) {
+          bestRect = r;
+        }
+      }
+    }
+    return bestRect;
   }
 
   function detectDetailScreenCharId() {
-    // 右上の「〇〇を選択！」ボタンや中央ヘッダーの英語名から現在開いているキャラを正確に特定
-    const selectBtn = Array.from(document.querySelectorAll("button, div")).find((el) => {
-      const txt = (el.textContent || "").trim();
-      if (!txt.includes("を選択") || txt.length > 25) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 40 && r.top >= 0 && r.top < 120;
-    });
-    if (selectBtn) {
-      return normalizeCharId(selectBtn.textContent);
+    const all = document.querySelectorAll("button, div, span, h1, h2");
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (txt.includes("を選択") && txt.length <= 25) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 30 && r.top >= 0 && r.top < 140) {
+          return normalizeCharId(txt);
+        }
+      }
     }
-
-    // 左側のキャラ名見出しから取得
-    const headings = Array.from(document.querySelectorAll("div, h1, h2, h3, span")).filter((el) => {
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
       const r = el.getBoundingClientRect();
-      return r.left < window.innerWidth * 0.45 && r.top > 120 && r.top < 360 && r.height >= 22;
-    });
-    for (const h of headings) {
-      const cid = normalizeCharId(h.textContent);
-      if (["blaze", "viper", "titan", "saital", "eric", "frost", "pom", "centaur", "rearn", "forever", "magnarts"].includes(cid)) {
-        return cid;
+      if (r.left < window.innerWidth * 0.45 && r.top > 120 && r.top < 360 && r.height >= 20) {
+        const cid = normalizeCharId(el.textContent);
+        if (["blaze", "viper", "titan", "saital", "eric", "frost", "pom", "centaur", "rearn", "forever", "magnarts"].includes(cid)) {
+          return cid;
+        }
       }
     }
     return getSelectedCharId();
   }
 
   function syncCharDetailSpecialSkillCard() {
-    const hpCard = findCharDetailHpCard();
     const existingCard = document.getElementById("bsCharDetailSpecialSkillCard");
 
-    // キャラ詳細画面以外では即座に消去
-    if (!hpCard || !hpCard.parentElement) {
+    if (!isCharDetailScreenOpen()) {
       if (existingCard) existingCard.remove();
       lastDetailRenderKey = "";
       return;
     }
 
+    const hpRect = measureHpBoxRect();
     const activeChar = detectDetailScreenCharId();
     const coinBal = window.getCoinBalance();
     const st = loadSkillState();
     const skill = SPECIAL_SKILLS_DB[activeChar];
-    const renderKey = `${activeChar}_${coinBal}_${!!st.unlocked[activeChar]}_${!!st.equipped[activeChar]}`;
 
     let card = existingCard;
-    if (card && card.parentElement === hpCard.parentElement && lastDetailRenderKey === renderKey) {
-      return;
-    }
-    lastDetailRenderKey = renderKey;
-
     if (!card) {
       card = document.createElement("div");
       card.id = "bsCharDetailSpecialSkillCard";
+      document.body.appendChild(card);
     }
 
-    // HPカードと横幅・角丸・ダーク背景のトーンを完全に揃えて真上に挿入
+    // 体力(HP)ボックスのすぐ上に座標と横幅をぴったり合わせて配置
+    const cardLeft = hpRect ? Math.round(hpRect.left) : Math.round(window.innerWidth * 0.56);
+    const cardWidth = hpRect ? Math.round(hpRect.width) : Math.round(window.innerWidth * 0.41);
+    const cardBottomY = hpRect ? Math.max(82, Math.round(hpRect.top - 10)) : 195;
+
     card.style.cssText = `
-      width: 100%;
+      position: fixed;
+      left: ${cardLeft}px;
+      width: ${cardWidth}px;
+      bottom: ${Math.max(100, window.innerHeight - cardBottomY)}px;
+      z-index: 10060;
       box-sizing: border-box;
-      margin-bottom: 10px;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1.5px solid ${skill && st.unlocked[activeChar] ? skill.color : "rgba(148, 163, 184, 0.35)"};
       border-radius: 14px;
-      padding: 10px 14px;
+      padding: 9px 14px;
       color: #ffffff;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
     `;
 
-    if (card.parentElement !== hpCard.parentElement || card.nextElementSibling !== hpCard) {
-      hpCard.parentElement.insertBefore(card, hpCard);
-    }
+    const renderKey = `${activeChar}_${coinBal}_${!!st.unlocked[activeChar]}_${!!st.equipped[activeChar]}`;
+    if (lastDetailRenderKey === renderKey) return;
+    lastDetailRenderKey = renderKey;
 
     if (!skill) {
       card.innerHTML = `
@@ -389,9 +388,6 @@
     const isEquipped = !!st.equipped[activeChar];
     const canAfford = coinBal >= skill.cost;
 
-    card.style.borderColor = isUnlocked ? skill.color : "rgba(148, 163, 184, 0.28)";
-
-    // コイン不足時は赤色ボタン（押してもダイアログは一切出さない）
     const actionBtnHtml = !isUnlocked
       ? `<button id="bsDetailUnlockSkillBtn" type="button" style="
            background: ${canAfford ? "linear-gradient(180deg, #facc15 0%, #ca8a04 100%)" : "linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%)"};
@@ -436,7 +432,7 @@
           ${actionBtnHtml}
         </div>
       </div>
-      <div style="font-size:11px; line-height:1.4; color:#cbd5e1;">
+      <div style="font-size:11px; line-height:1.38; color:#cbd5e1;">
         ${skill.desc}
       </div>
     `;
@@ -446,7 +442,6 @@
       unlockBtn.onclick = (e) => {
         e.stopPropagation();
         const latestCoin = window.getCoinBalance();
-        // コイン不足時はダイアログを一切出さず、軽く揺れるだけ
         if (latestCoin < skill.cost) {
           unlockBtn.classList.remove("bs-skill-shake");
           void unlockBtn.offsetWidth;
