@@ -1,5 +1,5 @@
 // ============================================================================
-// special_skills.js - コイン通貨・キャラ選択画面スペスキ解放/装備・バトル中秒数スキル
+// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ解放/装備・バトル中秒数スキル
 // ============================================================================
 (function installSpecialSkillSystem() {
   if (window._specialSkillSystemInstalled) return;
@@ -49,6 +49,23 @@
       desc: "5秒間、受けるダメージを60%軽減し、30%を相手に弾き返す。さらにノックバックを完全に無効化する。（CT: 25秒）"
     }
   };
+
+  // 軽いシェイクアニメーション用スタイルを1回だけ注入
+  if (!document.getElementById("bsSpecialSkillAnimStyle")) {
+    const stTag = document.createElement("style");
+    stTag.id = "bsSpecialSkillAnimStyle";
+    stTag.textContent = `
+      @keyframes bsSkillDenyShake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-4px); }
+        75% { transform: translateX(4px); }
+      }
+      .bs-skill-shake {
+        animation: bsSkillDenyShake 0.22s ease;
+      }
+    `;
+    document.head.appendChild(stTag);
+  }
 
   function getCurrentUid() {
     if (window.currentUser && window.currentUser.uid) return String(window.currentUser.uid);
@@ -139,7 +156,6 @@
     const saved = localStorage.getItem("selectedBrawler") || localStorage.getItem("shadowBrawl_selectedChar");
     if (saved) return normalizeCharId(saved);
 
-    // 画面中央のキャラ名表示から読み取る
     const bodyTxt = document.body ? document.body.innerText : "";
     const pairs = [
       ["magnarts", "MAGNARTS"], ["magnarts", "マグナーツ"],
@@ -192,7 +208,6 @@
     return false;
   }
 
-  // ロビー上部（エメラルド表示の左隣）に 🪙 コイン表示を追加
   function ensureCoinHudBadge() {
     let badge = document.getElementById("bsHomeCoinBadge");
     if (!badge) {
@@ -216,7 +231,6 @@
         font-size: 14px;
         user-select: none;
       `;
-      badge.title = "コイン所持数（ダークアワードで獲得・スペスキ解放に使用）";
       document.body.appendChild(badge);
     }
 
@@ -243,123 +257,128 @@
   }
 
   // ==========================================================================
-  // キャラ選択モーダルが開いている時だけ「⚡ スペシャルスキル解放・装備」を表示
+  // キャラ詳細画面の「体力 (HP)」カードの真上にスペシャルスキルを表示
   // ==========================================================================
-  let lastInjectedCharKey = "";
+  let lastDetailRenderKey = "";
 
-  function findOpenCharSelectModal() {
-    // すでに別モーダル（ショップ・設定・バックパック）が開いていたら除外
-    const shopM = document.getElementById("bsEmeraldShopModal");
-    if (shopM && shopM.style.display !== "none") return null;
-    const setM = document.getElementById("bsGameSettingsModal");
-    if (setM && setM.style.display !== "none") return null;
-
-    // キャラ選択画面は複数のキャラ名（例：ブレイズ と フロスト 等）が同時に並び、かつ「PLAY !」ボタンは画面に見えていない
-    const candidates = Array.from(document.querySelectorAll("div, section")).filter((el) => {
-      if (!el || el.id === "bsCharSelectSpecialSkillBox") return false;
+  function findCharDetailHpCard() {
+    // キャラ詳細画面特有の「一覧へ戻る」ボタンが見えているか確認
+    const backBtn = Array.from(document.querySelectorAll("button, div")).find((el) => {
+      if (!el) return false;
+      const txt = (el.textContent || "").trim();
+      if (!txt.includes("一覧へ戻る") || txt.length > 20) return false;
       const st = window.getComputedStyle(el);
       if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") === 0) return false;
-      // モーダル（position: fixed または zIndex が高いオーバーレイ）に限定！ホーム画面本体を除外
-      if (st.position !== "fixed" && st.position !== "absolute") return false;
-      const z = parseInt(st.zIndex || "0", 10);
-      if (!Number.isFinite(z) || z < 10) return false;
-
       const r = el.getBoundingClientRect();
-      if (r.width < window.innerWidth * 0.6 || r.height < window.innerHeight * 0.6) return false;
-
-      const txt = el.innerText || "";
-      if (txt.includes("PLAY !") || txt.includes("PLAY!")) return false;
-
-      // キャラ一覧らしく、少なくとも3キャラ以上の名前が含まれていること
-      const names = ["ブレイズ", "ヴァイパー", "タイタン", "サイタル", "エリック", "フロスト", "ポム", "ケンタウロス", "リアーン", "フォーエバー", "マグナーツ"];
-      let hitCount = 0;
-      for (const n of names) {
-        if (txt.includes(n)) hitCount++;
-      }
-      return hitCount >= 3;
+      return r.width > 30 && r.height > 15;
     });
 
-    return candidates.length > 0 ? candidates[candidates.length - 1] : null;
+    if (!backBtn) return null;
+
+    // 画面右側にある「体力 (HP)」のカードコンテナを探す
+    const hpLabels = Array.from(document.querySelectorAll("div, span")).filter((el) => {
+      if (!el || el.id === "bsCharDetailSpecialSkillCard") return false;
+      const txt = (el.textContent || "").trim();
+      if (txt !== "体力 (HP)" && txt !== "♥ 体力 (HP)" && txt !== "❤️ 体力 (HP)") return false;
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden") return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 20 && r.height > 10 && r.left > window.innerWidth * 0.35;
+    });
+
+    if (hpLabels.length === 0) return null;
+
+    // 「体力 (HP)」ラベルを含む右カラムのカード（横幅250px以上、高さ50〜140px程度のボックス）を遡って取得
+    let node = hpLabels[0];
+    while (node && node.parentElement && node !== document.body) {
+      const r = node.getBoundingClientRect();
+      if (r.width >= 260 && r.width <= window.innerWidth * 0.65 && r.height >= 45 && r.height <= 150) {
+        return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
   }
 
-  function injectSpecialSkillIntoCharSelect() {
-    const targetModal = findOpenCharSelectModal();
-    const existingBox = document.getElementById("bsCharSelectSpecialSkillBox");
+  function detectDetailScreenCharId() {
+    // 右上の「〇〇を選択！」ボタンや中央ヘッダーの英語名から現在開いているキャラを正確に特定
+    const selectBtn = Array.from(document.querySelectorAll("button, div")).find((el) => {
+      const txt = (el.textContent || "").trim();
+      if (!txt.includes("を選択") || txt.length > 25) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 40 && r.top >= 0 && r.top < 120;
+    });
+    if (selectBtn) {
+      return normalizeCharId(selectBtn.textContent);
+    }
 
-    // キャラ選択モーダルが閉じているときは即座に消す（ホーム画面には絶対出さない）
-    if (!targetModal) {
-      if (existingBox) existingBox.remove();
-      lastInjectedCharKey = "";
+    // 左側のキャラ名見出しから取得
+    const headings = Array.from(document.querySelectorAll("div, h1, h2, h3, span")).filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left < window.innerWidth * 0.45 && r.top > 120 && r.top < 360 && r.height >= 22;
+    });
+    for (const h of headings) {
+      const cid = normalizeCharId(h.textContent);
+      if (["blaze", "viper", "titan", "saital", "eric", "frost", "pom", "centaur", "rearn", "forever", "magnarts"].includes(cid)) {
+        return cid;
+      }
+    }
+    return getSelectedCharId();
+  }
+
+  function syncCharDetailSpecialSkillCard() {
+    const hpCard = findCharDetailHpCard();
+    const existingCard = document.getElementById("bsCharDetailSpecialSkillCard");
+
+    // キャラ詳細画面以外では即座に消去
+    if (!hpCard || !hpCard.parentElement) {
+      if (existingCard) existingCard.remove();
+      lastDetailRenderKey = "";
       return;
     }
 
-    const modalTxt = targetModal.innerText || "";
-    let activeChar = getSelectedCharId();
-
-    const charKeywords = [
-      ["blaze", "ブレイズ"],
-      ["viper", "ヴァイパー"],
-      ["titan", "タイタン"],
-      ["saital", "サイタル"],
-      ["eric", "エリック"],
-      ["frost", "フロスト"],
-      ["pom", "ポム"],
-      ["centaur", "ケンタウロス"],
-      ["rearn", "リアーン"],
-      ["forever", "フォーエバー"],
-      ["magnarts", "マグナーツ"]
-    ];
-    for (const [cid, jp] of charKeywords) {
-      if (modalTxt.includes(`選択中：${jp}`) || modalTxt.includes(`${jp} を選択`) || modalTxt.includes(`★ ${jp}`)) {
-        activeChar = cid;
-        break;
-      }
-    }
-
+    const activeChar = detectDetailScreenCharId();
     const coinBal = window.getCoinBalance();
     const st = loadSkillState();
     const skill = SPECIAL_SKILLS_DB[activeChar];
     const renderKey = `${activeChar}_${coinBal}_${!!st.unlocked[activeChar]}_${!!st.equipped[activeChar]}`;
 
-    let box = existingBox;
-    if (box && lastInjectedCharKey === renderKey) return;
-    lastInjectedCharKey = renderKey;
+    let card = existingCard;
+    if (card && card.parentElement === hpCard.parentElement && lastDetailRenderKey === renderKey) {
+      return;
+    }
+    lastDetailRenderKey = renderKey;
 
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "bsCharSelectSpecialSkillBox";
-      box.style.cssText = `
-        position: fixed;
-        left: 50%;
-        bottom: 14px;
-        transform: translateX(-50%);
-        max-width: 580px;
-        width: calc(100% - 28px);
-        background: linear-gradient(180deg, rgba(15,23,42,0.97) 0%, rgba(2,6,23,0.99) 100%);
-        border: 2px solid #eab308;
-        border-radius: 16px;
-        padding: 12px 14px;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.85);
-        color: #ffffff;
-        box-sizing: border-box;
-        z-index: 10050;
-      `;
-      document.body.appendChild(box);
+    if (!card) {
+      card = document.createElement("div");
+      card.id = "bsCharDetailSpecialSkillCard";
+    }
+
+    // HPカードと横幅・角丸・ダーク背景のトーンを完全に揃えて真上に挿入
+    card.style.cssText = `
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      border-radius: 14px;
+      padding: 10px 14px;
+      color: #ffffff;
+    `;
+
+    if (card.parentElement !== hpCard.parentElement || card.nextElementSibling !== hpCard) {
+      hpCard.parentElement.insertBefore(card, hpCard);
     }
 
     if (!skill) {
-      box.style.borderColor = "#475569";
-      box.innerHTML = `
+      card.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:20px;">⚡</span>
-            <div>
-              <div style="font-size:13px; font-weight:900; color:#94a3b8;">スペシャルスキル（COMING SOON）</div>
-              <div style="font-size:11px; color:#64748b;">このキャラクターのスペスキは今後実装予定です</div>
-            </div>
+          <div style="display:flex; align-items:center; gap:7px;">
+            <span style="font-size:15px;">⚡</span>
+            <span style="font-size:12px; font-weight:900; color:#94a3b8;">スペシャルスキル</span>
           </div>
-          <span style="font-size:11px; font-weight:900; background:#1e293b; border:1px solid #475569; color:#94a3b8; padding:4px 10px; border-radius:999px;">
-            今後実装
+          <span style="font-size:11px; font-weight:900; color:#64748b; background:rgba(30,41,59,0.9); border:1px solid #334155; padding:3px 10px; border-radius:999px;">
+            今後実装予定
           </span>
         </div>
       `;
@@ -368,68 +387,91 @@
 
     const isUnlocked = !!st.unlocked[activeChar];
     const isEquipped = !!st.equipped[activeChar];
-    box.style.borderColor = skill.color;
+    const canAfford = coinBal >= skill.cost;
 
-    box.innerHTML = `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-        <div style="flex:1; min-width:210px;">
-          <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-            <span style="font-size:18px;">${skill.icon}</span>
-            <span style="font-size:14px; font-weight:900; color:${skill.color};">${skill.name}</span>
-            <span style="font-size:10px; font-weight:900; background:rgba(255,255,255,0.1); padding:2px 7px; border-radius:999px; color:#e2e8f0;">
-              効果 ${skill.durationSec}秒 / CT ${skill.cooldownSec}秒
-            </span>
-          </div>
-          <div style="font-size:11px; line-height:1.45; color:#cbd5e1;">
-            ${skill.desc}
-          </div>
-        </div>
+    card.style.borderColor = isUnlocked ? skill.color : "rgba(148, 163, 184, 0.28)";
 
-        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-          <div style="font-size:11px; font-weight:900; color:#fde047;">所持: 🪙 ${coinBal}</div>
-          ${
-            !isUnlocked
-              ? `<button id="bsUnlockSpecialSkillBtn" type="button" style="background:linear-gradient(180deg,#facc15,#ca8a04); border:2px solid #090d16; box-shadow:0 3px 0 #090d16; color:#090d16; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer; white-space:nowrap;">
-                   🪙 ${skill.cost} で解放
-                 </button>`
-              : `<button id="bsEquipSpecialSkillBtn" type="button" style="background:${isEquipped ? "linear-gradient(180deg,#22c55e,#15803d)" : "linear-gradient(180deg,#475569,#334155)"}; border:2px solid #090d16; box-shadow:0 3px 0 #090d16; color:#ffffff; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer; white-space:nowrap;">
-                   ${isEquipped ? "✅ 装備中（タップで外す）" : "⚡ 装備する"}
-                 </button>`
-          }
+    // コイン不足時は赤色ボタン（押してもダイアログは一切出さない）
+    const actionBtnHtml = !isUnlocked
+      ? `<button id="bsDetailUnlockSkillBtn" type="button" style="
+           background: ${canAfford ? "linear-gradient(180deg, #facc15 0%, #ca8a04 100%)" : "linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%)"};
+           border: 1.5px solid ${canAfford ? "#fef08a" : "#ef4444"};
+           color: ${canAfford ? "#090d16" : "#fca5a5"};
+           font-weight: 900;
+           font-size: 11px;
+           padding: 5px 12px;
+           border-radius: 9px;
+           cursor: ${canAfford ? "pointer" : "not-allowed"};
+           white-space: nowrap;
+           flex-shrink: 0;
+         ">
+           🪙 ${skill.cost} で解放
+         </button>`
+      : `<button id="bsDetailEquipSkillBtn" type="button" style="
+           background: ${isEquipped ? "linear-gradient(180deg, #22c55e 0%, #15803d 100%)" : "linear-gradient(180deg, #334155 0%, #1e293b 100%)"};
+           border: 1.5px solid ${isEquipped ? "#86efac" : "#64748b"};
+           color: #ffffff;
+           font-weight: 900;
+           font-size: 11px;
+           padding: 5px 12px;
+           border-radius: 9px;
+           cursor: pointer;
+           white-space: nowrap;
+           flex-shrink: 0;
+         ">
+           ${isEquipped ? "✔ 装備中" : "⚡ 装備する"}
+         </button>`;
+
+    card.innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:15px;">${skill.icon}</span>
+          <span style="font-size:13px; font-weight:900; color:${skill.color};">${skill.name}</span>
+          <span style="font-size:10px; font-weight:800; color:#cbd5e1; background:rgba(255,255,255,0.08); padding:1px 7px; border-radius:999px;">
+            ${skill.durationSec}秒 / CT ${skill.cooldownSec}秒
+          </span>
         </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          ${!isUnlocked ? `<span style="font-size:11px; font-weight:900; color:${canAfford ? "#fde047" : "#f87171"};">所持 🪙${coinBal}</span>` : ""}
+          ${actionBtnHtml}
+        </div>
+      </div>
+      <div style="font-size:11px; line-height:1.4; color:#cbd5e1;">
+        ${skill.desc}
       </div>
     `;
 
-    const unlockBtn = box.querySelector("#bsUnlockSpecialSkillBtn");
+    const unlockBtn = card.querySelector("#bsDetailUnlockSkillBtn");
     if (unlockBtn) {
       unlockBtn.onclick = (e) => {
         e.stopPropagation();
-        const curCoin = window.getCoinBalance();
-        if (curCoin < skill.cost) {
-          alert(`コインが足りません！（必要: 🪙${skill.cost} / 所持: 🪙${curCoin}）\nダークアワードからコインを集めよう！`);
+        const latestCoin = window.getCoinBalance();
+        // コイン不足時はダイアログを一切出さず、軽く揺れるだけ
+        if (latestCoin < skill.cost) {
+          unlockBtn.classList.remove("bs-skill-shake");
+          void unlockBtn.offsetWidth;
+          unlockBtn.classList.add("bs-skill-shake");
           return;
         }
-        if (!confirm(`🪙${skill.cost} を消費して「${skill.name}」を解放しますか？`)) return;
-        window.setCoinBalance(curCoin - skill.cost);
+        window.setCoinBalance(latestCoin - skill.cost);
         const latest = loadSkillState();
         latest.unlocked[activeChar] = true;
         latest.equipped[activeChar] = true;
         saveSkillState(latest);
-        lastInjectedCharKey = "";
-        injectSpecialSkillIntoCharSelect();
-        alert(`「${skill.name}」を解放して装備しました！`);
+        lastDetailRenderKey = "";
+        syncCharDetailSpecialSkillCard();
       };
     }
 
-    const equipBtn = box.querySelector("#bsEquipSpecialSkillBtn");
+    const equipBtn = card.querySelector("#bsDetailEquipSkillBtn");
     if (equipBtn) {
       equipBtn.onclick = (e) => {
         e.stopPropagation();
         const latest = loadSkillState();
         latest.equipped[activeChar] = !latest.equipped[activeChar];
         saveSkillState(latest);
-        lastInjectedCharKey = "";
-        injectSpecialSkillIntoCharSelect();
+        lastDetailRenderKey = "";
+        syncCharDetailSpecialSkillCard();
       };
     }
   }
@@ -660,14 +702,11 @@
     coinBadge.style.display = inLobby ? "flex" : "none";
     if (inLobby) {
       updateCoinHudUI();
-      injectSpecialSkillIntoCharSelect();
-    } else {
-      const box = document.getElementById("bsCharSelectSpecialSkillBox");
-      if (box) box.remove();
     }
+    syncCharDetailSpecialSkillCard();
     updateBattleSkillHud(!inLobby);
   }
 
-  setTimeout(mainTickLoop, 250);
+  setTimeout(mainTickLoop, 200);
   setInterval(mainTickLoop, 100);
 })();
