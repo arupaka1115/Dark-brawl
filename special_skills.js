@@ -1,5 +1,5 @@
 // ============================================================================
-// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ解放/装備・バトル中秒数スキル完全版
+// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ・ホールド＆キャンセル対応スキル
 // ============================================================================
 (function installSpecialSkillSystem() {
   if (window._specialSkillSystemInstalled) return;
@@ -20,7 +20,7 @@
       color: "#f97316",
       glow: "rgba(249, 115, 22, 0.75)",
       icon: "🔥",
-      desc: "5秒間、弾が徐々に消費される火炎放射式に変化し、1発100ダメージの火炎弾を大量に連続発射する。（CT: 26秒）"
+      desc: "5秒間、通常攻撃のエイム方向にリロードを徐々に消費しながら1発100ダメージの火炎弾を連続発射する。（CT: 26秒）"
     },
     viper: {
       id: "viper_venom_stealth",
@@ -33,7 +33,7 @@
       color: "#a855f7",
       glow: "rgba(168, 85, 247, 0.75)",
       icon: "👻",
-      desc: "3秒間透明（ステルス）状態になり、その間攻撃を高速連射できるようになる。（CT: 27秒）"
+      desc: "3秒間透明（ステルス）状態になり、その間攻撃を高速連射（リロード消費）できるようになる。（CT: 27秒）"
     },
     titan: {
       id: "titan_titanic_armor",
@@ -148,19 +148,17 @@
     return s;
   }
 
-  // バトル中の操作プレイヤーオブジェクトを確実に取得
+  function getGameStateObj() {
+    if (typeof gameState !== "undefined" && gameState) return gameState;
+    if (window.gameState) return window.gameState;
+    return null;
+  }
+
   function getBattlePlayerEntity() {
-    if (typeof gameState !== "undefined" && gameState) {
-      if (gameState.player) return gameState.player;
-      const list = gameState.players || gameState.brawlers || gameState.entities || [];
-      if (Array.isArray(list)) {
-        const p = list.find((b) => b && b.isPlayer);
-        if (p) return p;
-      }
-    }
-    if (window.gameState) {
-      if (window.gameState.player) return window.gameState.player;
-      const list = window.gameState.players || window.gameState.brawlers || window.gameState.entities || [];
+    const gs = getGameStateObj();
+    if (gs) {
+      if (gs.player) return gs.player;
+      const list = gs.players || gs.brawlers || gs.entities || [];
       if (Array.isArray(list)) {
         const p = list.find((b) => b && b.isPlayer);
         if (p) return p;
@@ -171,7 +169,7 @@
   }
 
   function getBattleAllEntities() {
-    const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+    const gs = getGameStateObj();
     if (!gs) return [];
     if (Array.isArray(gs.players)) return gs.players;
     if (Array.isArray(gs.brawlers)) return gs.brawlers;
@@ -180,7 +178,7 @@
   }
 
   function getBattleProjectilesArray() {
-    const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+    const gs = getGameStateObj();
     if (gs && Array.isArray(gs.projectiles)) return gs.projectiles;
     return null;
   }
@@ -190,7 +188,8 @@
     if (bp && bp.role) return normalizeCharId(bp.role);
     if (window.selectedBrawlerId) return normalizeCharId(window.selectedBrawlerId);
     if (window.currentBrawler && window.currentBrawler.id) return normalizeCharId(window.currentBrawler.id);
-    if (window.gameState && window.gameState.selectedChar) return normalizeCharId(window.gameState.selectedChar);
+    const gs = getGameStateObj();
+    if (gs && gs.selectedChar) return normalizeCharId(gs.selectedChar);
     const saved = localStorage.getItem("selectedBrawler") || localStorage.getItem("shadowBrawl_selectedChar");
     if (saved) return normalizeCharId(saved);
 
@@ -215,7 +214,7 @@
   }
 
   function isHomeLobbyVisible() {
-    const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+    const gs = getGameStateObj();
     if (gs && (gs.isPlaying || gs.inMatch || gs.running || gs.active)) {
       return false;
     }
@@ -244,6 +243,53 @@
       }
     }
     return false;
+  }
+
+  // 実際の戦闘中（バトルカード画面・マッチング中・リザルト・キャラ詳細等を除外）か厳密に判定
+  function isActualGameplayActive() {
+    if (isHomeLobbyVisible() || isCharDetailScreenOpen()) return false;
+
+    const gs = getGameStateObj();
+    const p = getBattlePlayerEntity();
+    if (!gs || !p) return false;
+
+    // マッチメイキング・バトルカード画面・リザルト画面などのフラグがあれば除外
+    if (gs.isLobby || gs.isBattleCard || gs.showBattleCard || gs.battleCardTimer > 0 || gs.introTimer > 0) {
+      return false;
+    }
+    if (gs.gameOver || gs.isGameOver || gs.resultShown || gs.matchEnded) {
+      return false;
+    }
+
+    // 画面上のテキストでバトルカード（VS表示・マッチング中）やリザルト画面が出ていないかチェック
+    const checkEls = document.querySelectorAll("div, span, h1, h2");
+    for (let i = 0; i < checkEls.length; i++) {
+      const el = checkEls[i];
+      if (!el || el.id === "bsBattleSpecialSkillBtn") continue;
+      if (el.children.length > 2) continue;
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") === 0) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+
+      const txt = (el.textContent || "").trim();
+      if (
+        txt === "VS" ||
+        txt.includes("マッチング中") ||
+        txt.includes("プレイヤーを検索中") ||
+        txt.includes("バトル開始") ||
+        txt === "VICTORY" ||
+        txt === "DEFEAT" ||
+        txt === "DRAW" ||
+        txt.includes("ホームへ戻る") ||
+        txt.includes("一覧へ戻る")
+      ) {
+        return false;
+      }
+    }
+
+    // プレイヤー座標やHPが初期化済みで戦闘ループが動いていること
+    return typeof p.hp === "number" && typeof p.x === "number";
   }
 
   function ensureCoinHudBadge() {
@@ -514,7 +560,51 @@
   }
 
   // ==========================================================================
-  // バトル中の秒数制スペシャルスキル発動 ＆ 実戦闘エンジン（gameState直接連動）
+  // 通常攻撃スティックのエイム操作監視（ブレイズ火炎放射のエイム発射用）
+  // ==========================================================================
+  const aimStickState = {
+    isAiming: false,
+    aimAngle: null,
+    pointerId: null
+  };
+
+  window.addEventListener("pointerdown", (e) => {
+    if (e.target && e.target.id === "bsBattleSpecialSkillBtn") return;
+    // 画面右半分（通常攻撃スティック領域）でのタッチ開始を検出
+    if (e.clientX > window.innerWidth * 0.5 && e.clientY > window.innerHeight * 0.45) {
+      aimStickState.isAiming = true;
+      aimStickState.pointerId = e.pointerId;
+      aimStickState.startX = e.clientX;
+      aimStickState.startY = e.clientY;
+    }
+  }, true);
+
+  window.addEventListener("pointermove", (e) => {
+    if (aimStickState.isAiming && e.pointerId === aimStickState.pointerId) {
+      const dx = e.clientX - aimStickState.startX;
+      const dy = e.clientY - aimStickState.startY;
+      if (Math.hypot(dx, dy) > 8) {
+        aimStickState.aimAngle = Math.atan2(dy, dx);
+      }
+    }
+  }, true);
+
+  window.addEventListener("pointerup", (e) => {
+    if (e.pointerId === aimStickState.pointerId) {
+      aimStickState.isAiming = false;
+      aimStickState.pointerId = null;
+    }
+  }, true);
+
+  window.addEventListener("pointercancel", (e) => {
+    if (e.pointerId === aimStickState.pointerId) {
+      aimStickState.isAiming = false;
+      aimStickState.pointerId = null;
+    }
+  }, true);
+
+  // ==========================================================================
+  // バトル中の秒数制スペシャルスキル発動 ＆ 実戦闘エンジン
   // ==========================================================================
   const battleSkillRuntime = {
     activeCharId: null,
@@ -525,7 +615,13 @@
     flameTickAcc: 0,
     lastTickMs: performance.now(),
     titanLastHp: null,
-    viperSavedAlpha: null
+    viperSavedAlpha: null,
+    // ホールド＆ドラッグキャンセル用状態
+    isHoldingBtn: false,
+    holdPointerId: null,
+    holdStartX: 0,
+    holdStartY: 0,
+    isCancellingHold: false
   };
 
   window.activeSpecialSkillEffect = {
@@ -559,6 +655,8 @@
     battleSkillRuntime.cooldownRemainSec = 0;
     battleSkillRuntime.flameTickAcc = 0;
     battleSkillRuntime.titanLastHp = null;
+    battleSkillRuntime.isHoldingBtn = false;
+    battleSkillRuntime.isCancellingHold = false;
     syncGlobalSkillEffectFlags();
   }
 
@@ -580,25 +678,45 @@
     eff.knockbackImmune = eff.titanArmorActive;
   }
 
-  // ブレイズ：1発100ダメージの火炎弾を gameState.projectiles へ直接発射
-  function spawnBlazeInfernoFlame(p) {
+  // ブレイズ：通常攻撃でエイムしている方向へ、リロード（ammo）を消費しながら1発100ダメージの火炎弾を発射
+  function spawnBlazeAimedFlame(p) {
     const projs = getBattleProjectilesArray();
     if (!p || !projs || p.dead) return;
 
-    const angle = (typeof p.facingAngle === "number") ? p.facingAngle : 0;
-    const spread = (Math.random() - 0.5) * 0.24;
+    // リロード（ammo）が足りなければ撃てない
+    const ammoCostPerFlame = 0.085;
+    if (typeof p.ammo === "number" && p.ammo < ammoCostPerFlame) {
+      return;
+    }
+
+    // エイム方向を決定（攻撃スティック操作中ならその角度、それ以外はキャラの向き）
+    const gs = getGameStateObj();
+    let angle = (typeof p.facingAngle === "number") ? p.facingAngle : 0;
+    if (aimStickState.isAiming && typeof aimStickState.aimAngle === "number") {
+      angle = aimStickState.aimAngle;
+      p.facingAngle = angle;
+    } else if (gs && typeof gs.aimAngle === "number") {
+      angle = gs.aimAngle;
+      p.facingAngle = angle;
+    } else if (typeof p.aimAngle === "number") {
+      angle = p.aimAngle;
+      p.facingAngle = angle;
+    }
+
+    // リロード（ammo）を徐々に消費
+    if (typeof p.ammo === "number") {
+      p.ammo = Math.max(0, p.ammo - ammoCostPerFlame);
+    }
+    p.outOfCombatTimer = 0;
+    p.revealedTimer = 1.5;
+
+    const spread = (Math.random() - 0.5) * 0.20;
     const shotAngle = angle + spread;
     const speed = 720;
     const range = p.range || 380;
     const life = range / speed;
     const forwardX = Math.cos(shotAngle);
     const forwardY = Math.sin(shotAngle);
-
-    // ゲージを徐々に消費（5秒間で緩やかに減り、0になったら自動補充して最後まで撃ち切れる）
-    if (typeof p.ammo === "number") {
-      p.ammo = Math.max(0.25, p.ammo - 0.045);
-    }
-    p.outOfCombatTimer = 0;
 
     projs.push({
       ownerId: p.id,
@@ -617,7 +735,6 @@
     });
   }
 
-  // フレームごとの実戦闘効果適用（ブレイズ連射・ヴァイパー透明＆連射・タイタン軽減＆反射＆ノックバック無効）
   function applyRealtimeCombatEffects(dt) {
     const p = getBattlePlayerEntity();
     if (!p || p.dead) return;
@@ -625,43 +742,47 @@
     const skill = battleSkillRuntime.skill;
     if (!battleSkillRuntime.isActive || !skill) return;
 
-    // 1. ブレイズ（インフェルノ・ラッシュ）：5秒間 1発100ダメージの火炎弾を大量連射
+    // 1. ブレイズ（インフェルノ・ラッシュ）：通常攻撃エイム中（または射撃ボタン押下中）にリロードを消費して100ダメ炎弾を連射
     if (skill.charId === "blaze") {
-      battleSkillRuntime.flameTickAcc += dt;
-      while (battleSkillRuntime.flameTickAcc >= 0.075) {
-        battleSkillRuntime.flameTickAcc -= 0.075;
-        spawnBlazeInfernoFlame(p);
+      // 通常攻撃の射撃を置き換えるため通常弾クールダウンを抑止し、エイム操作中だけ火炎放射を出す
+      p.attackCooldown = 0.15;
+      const isFiringInput = aimStickState.isAiming || !!p.isAiming || !!p.isAttacking;
+      if (isFiringInput) {
+        battleSkillRuntime.flameTickAcc += dt;
+        while (battleSkillRuntime.flameTickAcc >= 0.075) {
+          battleSkillRuntime.flameTickAcc -= 0.075;
+          spawnBlazeAimedFlame(p);
+        }
+      } else {
+        battleSkillRuntime.flameTickAcc = 0.075; // 次にエイムした瞬間すぐ出るように準備
       }
     }
 
-    // 2. ヴァイパー（ヴェノム・ステルス）：3秒間 透明化 ＋ 攻撃の高速連射が可能
+    // 2. ヴァイパー（ヴェノム・ステルス）：3秒間 透明化 ＋ 連射速度アップ（リロードは通常通り消費する！）
     if (skill.charId === "viper") {
       if (battleSkillRuntime.viperSavedAlpha === null) {
         battleSkillRuntime.viperSavedAlpha = (typeof p.alpha === "number") ? p.alpha : 1;
       }
-      p.alpha = 0.22; // 自分にはうっすら見え、敵からはステルス扱い
+      p.alpha = 0.22;
       p.isStealth = true;
       p.stealthTimer = Math.max(p.stealthTimer || 0, 0.2);
       p.invisibleTimer = Math.max(p.invisibleTimer || 0, 0.2);
-      p.revealedTimer = 0; // 攻撃しても透明が解けない！
+      p.revealedTimer = 0; // 撃っても透明は解除されない
 
-      // 弾薬常時満タン＆攻撃クールダウンを極限短縮して連射可能に
-      p.ammo = p.maxAmmo || 3;
-      if (typeof p.attackCooldown === "number" && p.attackCooldown > 0.08) {
-        p.attackCooldown = 0.08;
+      // リロードは補充せず、持っているリロードの分だけ高速連射できるようにクールダウンだけ短縮
+      if (typeof p.attackCooldown === "number" && p.attackCooldown > 0.07) {
+        p.attackCooldown = 0.07;
       }
     }
 
     // 3. タイタン（タイタニック・アーマー）：5秒間 60%軽減 ＋ 30%弾き返し ＋ ノックバック無効
     if (skill.charId === "titan") {
       p.knockbackImmune = true;
-      // ノックバックによる吹き飛び速度を毎フレーム即座に打ち消す
       if (typeof p.kbVx === "number") p.kbVx = 0;
       if (typeof p.kbVy === "number") p.kbVy = 0;
       if (typeof p.knockbackX === "number") p.knockbackX = 0;
       if (typeof p.knockbackY === "number") p.knockbackY = 0;
 
-      // HP減少量を検知して「60%軽減（減少分の60%を即回復）」＋「元のダメージの30%を近くの敵へ反射」
       if (typeof p.hp === "number") {
         if (battleSkillRuntime.titanLastHp !== null && p.hp < battleSkillRuntime.titanLastHp) {
           const rawLoss = battleSkillRuntime.titanLastHp - p.hp;
@@ -700,7 +821,7 @@
     const p = getBattlePlayerEntity();
     battleSkillRuntime.isActive = true;
     battleSkillRuntime.activeRemainSec = battleSkillRuntime.skill.durationSec;
-    battleSkillRuntime.flameTickAcc = 0;
+    battleSkillRuntime.flameTickAcc = 0.075;
     battleSkillRuntime.titanLastHp = (p && typeof p.hp === "number") ? p.hp : null;
     syncGlobalSkillEffectFlags();
     applyRealtimeCombatEffects(0.016);
@@ -756,13 +877,14 @@
       hudBtn = document.createElement("button");
       hudBtn.id = "bsBattleSpecialSkillBtn";
       hudBtn.type = "button";
+      // 右下の通常攻撃・ウルトスティックと被らないよう、もう少し左下へ配置
       hudBtn.style.cssText = `
         position: fixed;
-        right: 175px;
-        bottom: 118px;
+        right: 238px;
+        bottom: 48px;
         z-index: 2147483000;
-        width: 68px;
-        height: 68px;
+        width: 64px;
+        height: 64px;
         border-radius: 999px;
         border: 3px solid #facc15;
         background: radial-gradient(circle, #334155 0%, #090d16 100%);
@@ -774,12 +896,52 @@
         justify-content: center;
         cursor: pointer;
         user-select: none;
+        touch-action: none;
         padding: 0;
+        transition: transform 0.1s ease;
       `;
+
+      // 押した瞬間は発動せずホールド開始（離すまで反応しない＋スライドでキャンセル）
       hudBtn.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
-        triggerSpecialSkillActivation();
+        if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0) return;
+        battleSkillRuntime.isHoldingBtn = true;
+        battleSkillRuntime.holdPointerId = e.pointerId;
+        battleSkillRuntime.holdStartX = e.clientX;
+        battleSkillRuntime.holdStartY = e.clientY;
+        battleSkillRuntime.isCancellingHold = false;
+        try { hudBtn.setPointerCapture(e.pointerId); } catch (err) {}
       });
+
+      hudBtn.addEventListener("pointermove", (e) => {
+        if (!battleSkillRuntime.isHoldingBtn || e.pointerId !== battleSkillRuntime.holdPointerId) return;
+        e.stopPropagation();
+        const dist = Math.hypot(e.clientX - battleSkillRuntime.holdStartX, e.clientY - battleSkillRuntime.holdStartY);
+        battleSkillRuntime.isCancellingHold = dist > 55;
+      });
+
+      const finishHold = (e) => {
+        if (!battleSkillRuntime.isHoldingBtn || e.pointerId !== battleSkillRuntime.holdPointerId) return;
+        e.stopPropagation();
+        const wasCancelled = battleSkillRuntime.isCancellingHold;
+        battleSkillRuntime.isHoldingBtn = false;
+        battleSkillRuntime.holdPointerId = null;
+        battleSkillRuntime.isCancellingHold = false;
+        try { hudBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+
+        // キャンセル範囲外にスライドしていなければ、離した瞬間に発動！
+        if (!wasCancelled) {
+          triggerSpecialSkillActivation();
+        }
+      };
+
+      hudBtn.addEventListener("pointerup", finishHold);
+      hudBtn.addEventListener("pointercancel", () => {
+        battleSkillRuntime.isHoldingBtn = false;
+        battleSkillRuntime.holdPointerId = null;
+        battleSkillRuntime.isCancellingHold = false;
+      });
+
       document.body.appendChild(hudBtn);
     }
 
@@ -813,34 +975,57 @@
       battleSkillRuntime.cooldownRemainSec = Math.max(0, battleSkillRuntime.cooldownRemainSec - dt);
     }
 
-    if (battleSkillRuntime.isActive) {
+    // ボタン表示（ホールド中・キャンセル中・発動中・CT中・待機中）
+    if (battleSkillRuntime.isHoldingBtn) {
+      if (battleSkillRuntime.isCancellingHold) {
+        hudBtn.style.transform = "scale(0.92)";
+        hudBtn.style.borderColor = "#ef4444";
+        hudBtn.style.boxShadow = "0 0 22px rgba(239, 68, 68, 0.85), 0 4px 0 #090d16";
+        hudBtn.style.background = "radial-gradient(circle, #7f1d1d 0%, #090d16 90%)";
+        hudBtn.innerHTML = `
+          <span style="font-size:18px; line-height:1; color:#fca5a5;">✕</span>
+          <span style="font-size:9px; font-weight:900; color:#fca5a5;">CANCEL</span>
+        `;
+      } else {
+        hudBtn.style.transform = "scale(1.12)";
+        hudBtn.style.borderColor = "#fef08a";
+        hudBtn.style.boxShadow = `0 0 28px ${skill.glow}, 0 4px 0 #090d16`;
+        hudBtn.style.background = `radial-gradient(circle, ${skill.color} 0%, #090d16 90%)`;
+        hudBtn.innerHTML = `
+          <span style="font-size:20px; line-height:1;">${skill.icon}</span>
+          <span style="font-size:8.5px; font-weight:900; color:#ffffff;">離して発動</span>
+        `;
+      }
+    } else if (battleSkillRuntime.isActive) {
+      hudBtn.style.transform = "scale(1)";
       hudBtn.style.borderColor = skill.color;
       hudBtn.style.boxShadow = `0 0 24px ${skill.glow}, 0 4px 0 #090d16`;
       hudBtn.style.background = `radial-gradient(circle, ${skill.color} 0%, #090d16 85%)`;
       hudBtn.innerHTML = `
-        <span style="font-size:18px; line-height:1;">${skill.icon}</span>
-        <span style="font-size:13px; font-weight:900; color:#ffffff;">${battleSkillRuntime.activeRemainSec.toFixed(1)}s</span>
+        <span style="font-size:17px; line-height:1;">${skill.icon}</span>
+        <span style="font-size:12px; font-weight:900; color:#ffffff;">${battleSkillRuntime.activeRemainSec.toFixed(1)}s</span>
       `;
     } else if (battleSkillRuntime.cooldownRemainSec > 0) {
+      hudBtn.style.transform = "scale(1)";
       hudBtn.style.borderColor = "#475569";
       hudBtn.style.boxShadow = "0 4px 0 #090d16";
       hudBtn.style.background = "rgba(15, 23, 42, 0.85)";
       hudBtn.innerHTML = `
-        <span style="font-size:10px; font-weight:800; color:#94a3b8;">CT</span>
-        <span style="font-size:15px; font-weight:900; color:#cbd5e1;">${Math.ceil(battleSkillRuntime.cooldownRemainSec)}s</span>
+        <span style="font-size:9px; font-weight:800; color:#94a3b8;">CT</span>
+        <span style="font-size:14px; font-weight:900; color:#cbd5e1;">${Math.ceil(battleSkillRuntime.cooldownRemainSec)}s</span>
       `;
     } else {
+      hudBtn.style.transform = "scale(1)";
       hudBtn.style.borderColor = skill.color;
       hudBtn.style.boxShadow = `0 0 20px ${skill.glow}, 0 4px 0 #090d16`;
       hudBtn.style.background = "radial-gradient(circle, #1e293b 0%, #090d16 100%)";
       hudBtn.innerHTML = `
-        <span style="font-size:22px; line-height:1;">${skill.icon}</span>
+        <span style="font-size:21px; line-height:1;">${skill.icon}</span>
         <span style="font-size:9px; font-weight:900; color:#fde047;">READY</span>
       `;
     }
   }
 
-  // バトル中の滑らかな動作のため requestAnimationFrame で毎フレーム更新
   function frameLoop() {
     const inLobby = isHomeLobbyVisible();
     const coinBadge = ensureCoinHudBadge();
@@ -849,7 +1034,7 @@
       updateCoinHudUI();
     }
     syncCharDetailSpecialSkillCard();
-    updateBattleSkillHud(!inLobby);
+    updateBattleSkillHud(isActualGameplayActive());
     requestAnimationFrame(frameLoop);
   }
 
