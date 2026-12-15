@@ -1,5 +1,5 @@
 // ============================================================================
-// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ・5キャラ完全対応版
+// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ・高精細ドット絵魔導書＆エリックX軌道対応版
 // ============================================================================
 (function installSpecialSkillSystem() {
   if (window._specialSkillSystemInstalled) return;
@@ -77,7 +77,7 @@
       color: "#10b981",
       glow: "rgba(16, 185, 129, 0.8)",
       icon: "⚔️",
-      desc: "エイム可能。発動中は体力無限になり、X字（左上→右下・右上→左下）軌道で斬り抜け1撃1000ダメージ＋ノックバックを与える。（CT: 30秒）"
+      desc: "エイム線表示。発動中は体力無限になり、左上→右下へ斬り抜けたあと右上へワープして左下へ斬り抜け、1撃1000ダメージ＋ノックバックを与える。（CT: 30秒）"
     }
   };
 
@@ -587,6 +587,108 @@
   }
 
   // ==========================================================================
+  // 専用オーバーレイキャンバス（ゲーム本体の描画に消されない最前面レイヤー）
+  // ==========================================================================
+  function getOrCreateSkillOverlayCanvas() {
+    let ov = document.getElementById("bsSpecialSkillOverlayCanvas");
+    if (!ov) {
+      ov = document.createElement("canvas");
+      ov.id = "bsSpecialSkillOverlayCanvas";
+      ov.style.cssText = `
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 2147482500;
+      `;
+      document.body.appendChild(ov);
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const targetW = Math.round(window.innerWidth * dpr);
+    const targetH = Math.round(window.innerHeight * dpr);
+    if (ov.width !== targetW || ov.height !== targetH) {
+      ov.width = targetW;
+      ov.height = targetH;
+    }
+    return ov;
+  }
+
+  function worldToScreenPos(wx, wy) {
+    const gs = getGameStateObj();
+    const mainCanvas = document.querySelector("canvas:not(#bsSpecialSkillOverlayCanvas)");
+    const cam = (gs && (gs.camera || gs.cam)) || null;
+
+    if (cam && typeof cam.x === "number" && typeof cam.y === "number" && mainCanvas) {
+      const rect = mainCanvas.getBoundingClientRect();
+      const scaleX = rect.width / (mainCanvas.width || rect.width || 1);
+      const scaleY = rect.height / (mainCanvas.height || rect.height || 1);
+      const zoom = cam.zoom || 1;
+      const sx = rect.left + ((wx - cam.x) * zoom + (mainCanvas.width * 0.5)) * scaleX;
+      const sy = rect.top + ((wy - cam.y) * zoom + (mainCanvas.height * 0.5)) * scaleY;
+      return { x: sx, y: sy, zoom: zoom * scaleX };
+    }
+    return { x: wx, y: wy, zoom: 1 };
+  }
+
+  // ==========================================================================
+  // 高精細 16x16 ドット絵「魔導書」スプライト生成（オフスクリーンキャッシュ）
+  // ==========================================================================
+  let cachedGrimoireSprite = null;
+  function getGrimoirePixelSprite() {
+    if (cachedGrimoireSprite) return cachedGrimoireSprite;
+
+    // 16x16 高精細ドット絵マップ（.:透明, K:黒枠, G:黄金装飾, Y:明金ハイライト, P:濃紫表紙, M:マゼンタ魔法光, W:白ページ, C:水色ルーン）
+    const grid = [
+      "..KKKKKKKKKKKK..",
+      ".KGGGGGGGGGGGGK.",
+      "KGPPPPPPPPPPPPGK",
+      "KGPWWWWWWWWWWPGK",
+      "KGPWCCCCCCCCWPGK",
+      "KGPWCYYYYYYCWPGK",
+      "KGPWCYMMMMYCWPGK",
+      "KGPWCYMCCMYCWPGK",
+      "KGPWCYMCCMYCWPGK",
+      "KGPWCYMMMMYCWPGK",
+      "KGPWCYYYYYYCWPGK",
+      "KGPWCCCCCCCCWPGK",
+      "KGPWWWWWWWWWWPGK",
+      "KGPPPPPPPPPPPPGK",
+      ".KGGGGGGGGGGGGK.",
+      "..KKKKKKKKKKKK.."
+    ];
+    const palette = {
+      K: "#090d16",
+      G: "#d97706",
+      Y: "#fef08a",
+      P: "#581c87",
+      M: "#ec4899",
+      W: "#f8fafc",
+      C: "#38bdf8"
+    };
+
+    const off = document.createElement("canvas");
+    off.width = 48;
+    off.height = 48;
+    const octx = off.getContext("2d");
+    octx.imageSmoothingEnabled = false;
+    const pxSize = 3; // 16 * 3 = 48px のくっきりドット絵
+
+    for (let y = 0; y < 16; y++) {
+      const row = grid[y];
+      for (let x = 0; x < 16; x++) {
+        const ch = row[x];
+        if (palette[ch]) {
+          octx.fillStyle = palette[ch];
+          octx.fillRect(x * pxSize, y * pxSize, pxSize, pxSize);
+        }
+      }
+    }
+    cachedGrimoireSprite = off;
+    return off;
+  }
+
+  // ==========================================================================
   // 通常攻撃スティックのエイム操作監視
   // ==========================================================================
   const aimStickState = {
@@ -634,16 +736,15 @@
   // ==========================================================================
   // サイタルの「魔導書」召喚・AI追尾・毎秒500回復・敵弾による破壊エンジン
   // ==========================================================================
-  const saitalGrimoires = []; // { id, ownerId, team, x, y, hp, maxHp, healAcc, pulsePhase }
+  const saitalGrimoires = [];
   let saitalNextAttackSummons = false;
 
   function spawnSaitalGrimoire(p, angle) {
     if (!p) return;
-    // 最大3体まで（超えたら一番古い魔導書を入れ替え）
     while (saitalGrimoires.length >= 3) {
       saitalGrimoires.shift();
     }
-    const spawnDist = 48;
+    const spawnDist = 52;
     const gx = p.x + Math.cos(angle) * spawnDist;
     const gy = p.y + Math.sin(angle) * spawnDist;
 
@@ -668,23 +769,21 @@
 
     for (let i = saitalGrimoires.length - 1; i >= 0; i--) {
       const book = saitalGrimoires[i];
-      book.pulsePhase += dt * 4;
+      book.pulsePhase += dt * 4.5;
 
-      // 1. 敵の弾が当たったら魔導書がダメージを受け、HP4000以下で破壊される
+      // 敵の弾が当たったら魔導書がダメージを受け、HP4000を削られると破壊
       if (Array.isArray(projs)) {
         for (let j = projs.length - 1; j >= 0; j--) {
           const pr = projs[j];
           if (!pr || pr.team === book.team || pr.dead) continue;
           const hitDist = Math.hypot((pr.x || 0) - book.x, (pr.y || 0) - book.y);
-          if (hitDist <= 22 + (pr.radius || 8)) {
+          if (hitDist <= 24 + (pr.radius || 8)) {
             const dmg = Number(pr.damage) || 300;
             book.hp -= dmg;
             if (!pr.piercing) {
               projs.splice(j, 1);
             }
-            if (book.hp <= 0) {
-              break;
-            }
+            if (book.hp <= 0) break;
           }
         }
       }
@@ -694,7 +793,7 @@
         continue;
       }
 
-      // 2. 体力が3割（30%）以下の味方を探す
+      // 体力が3割（30%）以下の味方を探す
       let targetAlly = null;
       let lowestRatio = 0.3001;
       for (let k = 0; k < entities.length; k++) {
@@ -708,28 +807,27 @@
         }
       }
 
-      // 3. 体力3割以下の味方の後ろ（少し離れた位置）についていき、毎秒500回復させる
+      // 体力3割以下の味方の後ろについていき、毎秒500回復させる
       if (targetAlly) {
         const facing = typeof targetAlly.facingAngle === "number" ? targetAlly.facingAngle : 0;
-        const behindX = targetAlly.x - Math.cos(facing) * 34;
-        const behindY = targetAlly.y - Math.sin(facing) * 34;
+        const behindX = targetAlly.x - Math.cos(facing) * 36;
+        const behindY = targetAlly.y - Math.sin(facing) * 36;
 
         const dx = behindX - book.x;
         const dy = behindY - book.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 4) {
-          const moveSpeed = 340;
+          const moveSpeed = 350;
           const step = Math.min(dist, moveSpeed * dt);
           book.x += (dx / dist) * step;
           book.y += (dy / dist) * step;
         }
 
-        // 周囲（110px以内）にいる体力3割以下の味方を毎秒500回復（0.25秒ごとに125回復）
         book.healAcc += dt;
         if (book.healAcc >= 0.25) {
           const ticks = Math.floor(book.healAcc / 0.25);
           book.healAcc -= ticks * 0.25;
-          const healAmount = 125 * ticks;
+          const healAmount = 125 * ticks; // 0.25秒ごとに125 = 毎秒500回復
 
           for (let k = 0; k < entities.length; k++) {
             const ally = entities[k];
@@ -737,7 +835,7 @@
             if (typeof ally.hp !== "number" || typeof ally.maxHp !== "number") continue;
             if (ally.hp / ally.maxHp <= 0.30) {
               const d = Math.hypot(ally.x - book.x, ally.y - book.y);
-              if (d <= 125) {
+              if (d <= 130) {
                 ally.hp = Math.min(ally.maxHp, ally.hp + healAmount);
               }
             }
@@ -747,14 +845,14 @@
         // 3割以下の味方がいないときは召喚者の後ろを浮遊追尾
         const owner = entities.find((e) => e && e.id === book.ownerId && !e.dead);
         if (owner) {
-          const offsetAngle = (i - 1) * 0.9 + Math.PI;
-          const tx = owner.x + Math.cos(offsetAngle) * 42;
-          const ty = owner.y + Math.sin(offsetAngle) * 42;
+          const offsetAngle = (i - 1) * 0.85 + Math.PI;
+          const tx = owner.x + Math.cos(offsetAngle) * 44;
+          const ty = owner.y + Math.sin(offsetAngle) * 44;
           const dx = tx - book.x;
           const dy = ty - book.y;
           const dist = Math.hypot(dx, dy);
           if (dist > 4) {
-            const step = Math.min(dist, 280 * dt);
+            const step = Math.min(dist, 290 * dt);
             book.x += (dx / dist) * step;
             book.y += (dy / dist) * step;
           }
@@ -763,97 +861,8 @@
     }
   }
 
-  // 魔導書＆エリックX字斬撃をゲームキャンバス上に描画
-  function renderSpecialSkillWorldEffects() {
-    const gs = getGameStateObj();
-    if (!gs) return;
-
-    const canvas = document.querySelector("canvas");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const cam = gs.camera || gs.cam || { x: 0, y: 0 };
-    const zoom = cam.zoom || 1;
-    const halfW = canvas.width / 2;
-    const halfH = canvas.height / 2;
-
-    const toScreenX = (wx) => (typeof cam.x === "number" ? (wx - cam.x) * zoom + halfW : wx);
-    const toScreenY = (wy) => (typeof cam.y === "number" ? (wy - cam.y) * zoom + halfH : wy);
-
-    // 1. サイタルの魔導書描画（最大3体・HPバー付き）
-    for (let i = 0; i < saitalGrimoires.length; i++) {
-      const book = saitalGrimoires[i];
-      const sx = toScreenX(book.x);
-      const sy = toScreenY(book.y);
-      const bob = Math.sin(book.pulsePhase) * 3;
-
-      ctx.save();
-      // 回復オーラリング
-      ctx.beginPath();
-      ctx.arc(sx, sy + bob, 26, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(236, 72, 153, 0.16)";
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "rgba(244, 114, 182, 0.65)";
-      ctx.stroke();
-
-      // 魔導書本体
-      ctx.fillStyle = "#500724";
-      ctx.strokeStyle = "#f472b6";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(sx - 12, sy - 10 + bob, 24, 20, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      // 本の中央ライン
-      ctx.beginPath();
-      ctx.moveTo(sx, sy - 9 + bob);
-      ctx.lineTo(sx, sy + 9 + bob);
-      ctx.strokeStyle = "#fbcfe8";
-      ctx.stroke();
-
-      // 魔導書HPバー（最大4000）
-      const hpRatio = Math.max(0, Math.min(1, book.hp / book.maxHp));
-      ctx.fillStyle = "rgba(9, 13, 22, 0.85)";
-      ctx.fillRect(sx - 18, sy - 21 + bob, 36, 5);
-      ctx.fillStyle = "#f472b6";
-      ctx.fillRect(sx - 17, sy - 20 + bob, 34 * hpRatio, 3);
-      ctx.restore();
-    }
-
-    // 2. エリックのX字（バツマーク）斬撃エフェクト描画
-    if (ericSlashEffects.length > 0) {
-      for (let i = ericSlashEffects.length - 1; i >= 0; i--) {
-        const ef = ericSlashEffects[i];
-        ef.alpha -= 0.04;
-        if (ef.alpha <= 0) {
-          ericSlashEffects.splice(i, 1);
-          continue;
-        }
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, ef.alpha);
-        ctx.strokeStyle = "#34d399";
-        ctx.shadowColor = "#10b981";
-        ctx.shadowBlur = 16;
-        ctx.lineWidth = 8;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(toScreenX(ef.x1), toScreenY(ef.y1));
-        ctx.lineTo(toScreenX(ef.x2), toScreenY(ef.y2));
-        ctx.stroke();
-
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-  }
-
   // ==========================================================================
-  // エリック（クロス・テンペスト）：ケンジ風X字軌道（左上→右下 / 右上→左下）＋体力無限＋1000ダメ＆ノックバック
+  // エリック（クロス・テンペスト）：左上→右下、右上へワープ→左下＆軌道エフェクト
   // ==========================================================================
   const ericCrossState = {
     active: false,
@@ -863,9 +872,38 @@
     centerY: 0,
     baseAngle: 0,
     slash1Done: false,
+    warpDone: false,
     slash2Done: false
   };
-  const ericSlashEffects = [];
+  const ericSlashTrails = [];    // 軌道上に残る斬撃ラインエフェクト
+  const ericTrailParticles = []; // 軌道上に残る火花・魔法粒子エフェクト
+
+  function computeEricCrossPoints(cx, cy, baseAngle) {
+    const halfLen = 120;
+    // 1本目：左上 → 右下（baseAngle - 45度 から baseAngle + 45度 方向へ斜め横断）
+    const slash1Angle = baseAngle + Math.PI * 0.25;
+    const s1Start = {
+      x: cx - Math.cos(slash1Angle) * halfLen,
+      y: cy - Math.sin(slash1Angle) * halfLen
+    };
+    const s1End = {
+      x: cx + Math.cos(slash1Angle) * halfLen,
+      y: cy + Math.sin(slash1Angle) * halfLen
+    };
+
+    // 2本目：右上 → 左下（baseAngle + 135度 方向へ斜め横断）
+    const slash2Angle = baseAngle + Math.PI * 0.75;
+    const s2Start = {
+      x: cx - Math.cos(slash2Angle) * halfLen,
+      y: cy - Math.sin(slash2Angle) * halfLen
+    };
+    const s2End = {
+      x: cx + Math.cos(slash2Angle) * halfLen,
+      y: cy + Math.sin(slash2Angle) * halfLen
+    };
+
+    return { s1Start, s1End, slash1Angle, s2Start, s2End, slash2Angle };
+  }
 
   function startEricCrossTempest(p, aimAngle) {
     if (!p) return;
@@ -873,44 +911,64 @@
     ericCrossState.timer = 0;
     ericCrossState.savedHp = p.hp;
     ericCrossState.baseAngle = aimAngle;
-    // エイム方向へ少し踏み込んだ地点をX字の中心にする
-    const lungeDist = 110;
+    const lungeDist = 115;
     ericCrossState.centerX = p.x + Math.cos(aimAngle) * lungeDist;
     ericCrossState.centerY = p.y + Math.sin(aimAngle) * lungeDist;
     ericCrossState.slash1Done = false;
+    ericCrossState.warpDone = false;
     ericCrossState.slash2Done = false;
   }
 
-  function executeEricDiagonalSlash(p, cx, cy, slashAngle) {
-    const halfLen = 115;
-    const x1 = cx - Math.cos(slashAngle) * halfLen;
-    const y1 = cy - Math.sin(slashAngle) * halfLen;
-    const x2 = cx + Math.cos(slashAngle) * halfLen;
-    const y2 = cy + Math.sin(slashAngle) * halfLen;
+  function spawnSlashTrailParticles(x1, y1, x2, y2, colorA, colorB) {
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18;
+      const px = x1 + (x2 - x1) * t + (Math.random() - 0.5) * 14;
+      const py = y1 + (y2 - y1) * t + (Math.random() - 0.5) * 14;
+      ericTrailParticles.push({
+        x: px,
+        y: py,
+        vx: (Math.random() - 0.5) * 55,
+        vy: (Math.random() - 0.5) * 55,
+        size: 3 + Math.random() * 4,
+        color: i % 2 === 0 ? colorA : colorB,
+        life: 0.75 + Math.random() * 0.25,
+        maxLife: 1.0
+      });
+    }
+  }
 
-    // プレイヤーを斬撃終点へ移動
-    p.x = x2;
-    p.y = y2;
+  function executeEricSlashSegment(p, startPt, endPt, slashAngle, centerPt) {
+    p.x = endPt.x;
+    p.y = endPt.y;
     p.facingAngle = slashAngle;
 
-    ericSlashEffects.push({ x1, y1, x2, y2, alpha: 1.0 });
+    // 軌道上に残る太い斬撃トレイル＋粒子を追加
+    ericSlashTrails.push({
+      x1: startPt.x,
+      y1: startPt.y,
+      x2: endPt.x,
+      y2: endPt.y,
+      life: 0.85,
+      maxLife: 0.85,
+      isWarp: false
+    });
+    spawnSlashTrailParticles(startPt.x, startPt.y, endPt.x, endPt.y, "#34d399", "#fef08a");
 
-    // 線分（x1,y1)-(x2,y2) 上の敵に1発1000ダメージ＋ノックバック
+    // 軌道上の敵すべてに1撃1000ダメージ＋ノックバック
     const entities = getBattleAllEntities();
     for (let i = 0; i < entities.length; i++) {
       const enemy = entities[i];
       if (!enemy || enemy.dead || enemy.id === p.id || enemy.team === p.team) continue;
 
-      const distToLine = pointToSegmentDistance(enemy.x, enemy.y, x1, y1, x2, y2);
-      if (distToLine <= 46 + (enemy.radius || 18)) {
+      const distToLine = pointToSegmentDistance(enemy.x, enemy.y, startPt.x, startPt.y, endPt.x, endPt.y);
+      if (distToLine <= 48 + (enemy.radius || 18)) {
         if (typeof enemy.hp === "number") {
           enemy.hp = Math.max(0, enemy.hp - 1000);
         }
-        // ノックバック付与
-        const kbAngle = Math.atan2(enemy.y - cy, enemy.x - cx);
-        const kbForce = 420;
-        enemy.x += Math.cos(kbAngle) * 42;
-        enemy.y += Math.sin(kbAngle) * 42;
+        const kbAngle = Math.atan2(enemy.y - centerPt.y, enemy.x - centerPt.x);
+        const kbForce = 440;
+        enemy.x += Math.cos(kbAngle) * 44;
+        enemy.y += Math.sin(kbAngle) * 44;
         if (typeof enemy.kbVx === "number") enemy.kbVx = Math.cos(kbAngle) * kbForce;
         if (typeof enemy.kbVy === "number") enemy.kbVy = Math.sin(kbAngle) * kbForce;
       }
@@ -928,6 +986,23 @@
   }
 
   function updateEricCrossTempest(dt) {
+    // 軌道エフェクトの減衰更新
+    for (let i = ericSlashTrails.length - 1; i >= 0; i--) {
+      ericSlashTrails[i].life -= dt;
+      if (ericSlashTrails[i].life <= 0) {
+        ericSlashTrails.splice(i, 1);
+      }
+    }
+    for (let i = ericTrailParticles.length - 1; i >= 0; i--) {
+      const pt = ericTrailParticles[i];
+      pt.life -= dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.life <= 0) {
+        ericTrailParticles.splice(i, 1);
+      }
+    }
+
     if (!ericCrossState.active) return;
     const p = getBattlePlayerEntity();
     if (!p || p.dead) {
@@ -937,26 +1012,234 @@
 
     ericCrossState.timer += dt;
 
-    // 発動中は体力が無限（減らない）
+    // 発動中は体力が無限
     p.hp = p.maxHp || Math.max(p.hp, ericCrossState.savedHp, 9999);
-    p.invulnerableTimer = 0.2;
+    p.invulnerableTimer = 0.25;
 
-    // 1段目：左上から右下（エイム基準 +45度）
-    if (!ericCrossState.slash1Done && ericCrossState.timer >= 0.04) {
+    const pts = computeEricCrossPoints(ericCrossState.centerX, ericCrossState.centerY, ericCrossState.baseAngle);
+    const centerPt = { x: ericCrossState.centerX, y: ericCrossState.centerY };
+
+    // ステップ1（0.03秒）：左上から右下へ斬り抜け！
+    if (!ericCrossState.slash1Done && ericCrossState.timer >= 0.03) {
       ericCrossState.slash1Done = true;
-      executeEricDiagonalSlash(p, ericCrossState.centerX, ericCrossState.centerY, ericCrossState.baseAngle + Math.PI * 0.25);
+      p.x = pts.s1Start.x;
+      p.y = pts.s1Start.y;
+      executeEricSlashSegment(p, pts.s1Start, pts.s1End, pts.slash1Angle, centerPt);
     }
 
-    // 2段目：右上から左下（エイム基準 +135度）でバツマーク完成！
-    if (!ericCrossState.slash2Done && ericCrossState.timer >= 0.26) {
+    // ステップ2（0.18秒）：右下から右上へ瞬間ワープ！（ワープ残像トレイルを残す）
+    if (!ericCrossState.warpDone && ericCrossState.timer >= 0.18) {
+      ericCrossState.warpDone = true;
+      ericSlashTrails.push({
+        x1: pts.s1End.x,
+        y1: pts.s1End.y,
+        x2: pts.s2Start.x,
+        y2: pts.s2Start.y,
+        life: 0.55,
+        maxLife: 0.55,
+        isWarp: true
+      });
+      spawnSlashTrailParticles(pts.s1End.x, pts.s1End.y, pts.s2Start.x, pts.s2Start.y, "#c084fc", "#38bdf8");
+      p.x = pts.s2Start.x;
+      p.y = pts.s2Start.y;
+      p.facingAngle = pts.slash2Angle;
+    }
+
+    // ステップ3（0.28秒）：右上から左下へ斬り抜け！
+    if (!ericCrossState.slash2Done && ericCrossState.timer >= 0.28) {
       ericCrossState.slash2Done = true;
-      executeEricDiagonalSlash(p, ericCrossState.centerX, ericCrossState.centerY, ericCrossState.baseAngle + Math.PI * 0.75);
+      executeEricSlashSegment(p, pts.s2Start, pts.s2End, pts.slash2Angle, centerPt);
     }
 
-    // 終了時に元のHPへ戻し（無敵終了）、中央付近へ着地
+    // 終了時に元の体力へ戻す
     if (ericCrossState.timer >= 0.55) {
       p.hp = ericCrossState.savedHp;
       ericCrossState.active = false;
+    }
+  }
+
+  // ==========================================================================
+  // 専用オーバーレイキャンバスへの全エフェクト描画（魔導書・エリックエイム線・斬撃残像）
+  // ==========================================================================
+  function renderSpecialSkillOverlay(inBattle) {
+    const ov = getOrCreateSkillOverlayCanvas();
+    const ctx = ov.getContext("2d");
+    if (!ctx) return;
+
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    if (!inBattle) return;
+
+    const p = getBattlePlayerEntity();
+    const sprite = getGrimoirePixelSprite();
+
+    // 1. サイタルの魔導書描画（高精細ドット絵＋魔法陣オーラ＋HP4000バー）
+    for (let i = 0; i < saitalGrimoires.length; i++) {
+      const book = saitalGrimoires[i];
+      const pos = worldToScreenPos(book.x, book.y);
+      const bob = Math.sin(book.pulsePhase) * 4;
+      const scale = Math.max(0.75, pos.zoom);
+
+      ctx.save();
+      // 回復フィールド魔法陣（足元リング）
+      const ringRadius = 26 * scale + Math.sin(book.pulsePhase * 1.5) * 2;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y + bob, ringRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(236, 72, 153, 0.18)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(244, 114, 182, 0.8)";
+      ctx.stroke();
+
+      // 高精細ドット絵魔導書の描画
+      ctx.imageSmoothingEnabled = false;
+      const drawSize = Math.round(38 * scale);
+      ctx.drawImage(
+        sprite,
+        Math.round(pos.x - drawSize / 2),
+        Math.round(pos.y - drawSize / 2 + bob),
+        drawSize,
+        drawSize
+      );
+
+      // 魔導書HPバー（最大4000）
+      const barW = Math.round(42 * scale);
+      const barH = 6;
+      const bx = Math.round(pos.x - barW / 2);
+      const by = Math.round(pos.y - drawSize / 2 - 11 + bob);
+      const hpRatio = Math.max(0, Math.min(1, book.hp / book.maxHp));
+
+      ctx.fillStyle = "rgba(9, 13, 22, 0.9)";
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      ctx.fillStyle = hpRatio > 0.35 ? "#f472b6" : "#ef4444";
+      ctx.fillRect(bx, by, Math.round(barW * hpRatio), barH);
+      ctx.restore();
+    }
+
+    // 2. エリックのエイム線（スキルボタンをホールド＆エイム中に出現するX字＋方向照準線）
+    if (
+      p &&
+      !p.dead &&
+      battleSkillRuntime.isHoldingBtn &&
+      !battleSkillRuntime.isCancellingHold &&
+      battleSkillRuntime.skill &&
+      battleSkillRuntime.skill.charId === "eric"
+    ) {
+      const aimAngle = battleSkillRuntime.holdAimAngle;
+      const centerWx = p.x + Math.cos(aimAngle) * 115;
+      const centerWy = p.y + Math.sin(aimAngle) * 115;
+      const pts = computeEricCrossPoints(centerWx, centerWy, aimAngle);
+
+      const pScreen = worldToScreenPos(p.x, p.y);
+      const cScreen = worldToScreenPos(centerWx, centerWy);
+      const s1A = worldToScreenPos(pts.s1Start.x, pts.s1Start.y);
+      const s1B = worldToScreenPos(pts.s1End.x, pts.s1End.y);
+      const s2A = worldToScreenPos(pts.s2Start.x, pts.s2Start.y);
+      const s2B = worldToScreenPos(pts.s2End.x, pts.s2End.y);
+
+      ctx.save();
+      // プレイヤーからのメインエイム線（破線＋発光）
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.85)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pScreen.x, pScreen.y);
+      ctx.lineTo(cScreen.x, cScreen.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 1本目：左上 → 右下の予測軌道ライン
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.9)";
+      ctx.shadowColor = "#10b981";
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(s1A.x, s1A.y);
+      ctx.lineTo(s1B.x, s1B.y);
+      ctx.stroke();
+
+      // 右下 → 右上へのワープ予測点線
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = "rgba(192, 132, 252, 0.75)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(s1B.x, s1B.y);
+      ctx.lineTo(s2A.x, s2A.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 2本目：右上 → 左下の予測軌道ライン
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.95)";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(s2A.x, s2A.y);
+      ctx.lineTo(s2B.x, s2B.y);
+      ctx.stroke();
+
+      // 始点・終点マーカー
+      ctx.fillStyle = "#fef08a";
+      for (const mk of [s1A, s1B, s2A, s2B]) {
+        ctx.beginPath();
+        ctx.arc(mk.x, mk.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 3. エリックの軌道上に残る斬撃エフェクト＆パーティクル描画
+    for (let i = 0; i < ericSlashTrails.length; i++) {
+      const tr = ericSlashTrails[i];
+      const alpha = Math.max(0, tr.life / tr.maxLife);
+      const a = worldToScreenPos(tr.x1, tr.y1);
+      const b = worldToScreenPos(tr.x2, tr.y2);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (tr.isWarp) {
+        // ワープ軌道（紫〜水色の空間裂け目エフェクト）
+        ctx.setLineDash([10, 6]);
+        ctx.strokeStyle = "#c084fc";
+        ctx.shadowColor = "#a855f7";
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      } else {
+        // 斬撃軌道（外周エメラルド発光＋中心白閃光）
+        ctx.strokeStyle = "#10b981";
+        ctx.shadowColor = "#34d399";
+        ctx.shadowBlur = 20;
+        ctx.lineWidth = 14 * alpha + 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 5 * alpha + 1.5;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    for (let i = 0; i < ericTrailParticles.length; i++) {
+      const pt = ericTrailParticles[i];
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      const sp = worldToScreenPos(pt.x, pt.y);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(sp.x - pt.size / 2), Math.round(sp.y - pt.size / 2), Math.round(pt.size), Math.round(pt.size));
+      ctx.restore();
     }
   }
 
@@ -974,7 +1257,6 @@
     titanLastHp: null,
     viperSavedAlpha: null,
     saitalPrevAmmo: null,
-    // ホールド＆エイム＆キャンセル用状態
     isHoldingBtn: false,
     holdPointerId: null,
     holdStartX: 0,
@@ -1020,7 +1302,8 @@
     saitalNextAttackSummons = false;
     saitalGrimoires.length = 0;
     ericCrossState.active = false;
-    ericSlashEffects.length = 0;
+    ericSlashTrails.length = 0;
+    ericTrailParticles.length = 0;
     syncGlobalSkillEffectFlags();
   }
 
@@ -1171,7 +1454,7 @@
       }
     }
 
-    // 4. サイタル：次の通常攻撃（ammo減少または射撃解放）を検知して魔導書を召喚！
+    // 4. サイタル：次の通常攻撃で高精細ドット絵魔導書を召喚！
     if (skill.charId === "saital" && saitalNextAttackSummons) {
       const curAmmo = typeof p.ammo === "number" ? p.ammo : null;
       const ammoSpent = (battleSkillRuntime.saitalPrevAmmo !== null && curAmmo !== null && curAmmo < battleSkillRuntime.saitalPrevAmmo - 0.5);
@@ -1182,7 +1465,6 @@
         const summonAngle = (typeof aimStickState.aimAngle === "number") ? aimStickState.aimAngle : (p.facingAngle || 0);
         spawnSaitalGrimoire(p, summonAngle);
 
-        // 召喚完了したら即CT開始
         battleSkillRuntime.isActive = false;
         battleSkillRuntime.activeRemainSec = 0;
         battleSkillRuntime.cooldownRemainSec = skill.cooldownSec;
@@ -1240,7 +1522,7 @@
 
     if (!inBattle) {
       if (hudBtn) hudBtn.style.display = "none";
-      if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0 || saitalGrimoires.length > 0) {
+      if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0 || saitalGrimoires.length > 0 || ericSlashTrails.length > 0) {
         resetBattleSkillRuntime();
       }
       return;
@@ -1310,13 +1592,12 @@
         const dy = e.clientY - battleSkillRuntime.holdStartY;
         const dist = Math.hypot(dx, dy);
 
-        // エリック等のエイム可能スキルはドラッグ方向をエイム角に反映（中央付近に戻すとキャンセル）
         if (battleSkillRuntime.skill && battleSkillRuntime.skill.aimable) {
-          if (dist > 14) {
+          if (dist > 10) {
             battleSkillRuntime.holdAimAngle = Math.atan2(dy, dx);
             const p = getBattlePlayerEntity();
             if (p) p.facingAngle = battleSkillRuntime.holdAimAngle;
-            battleSkillRuntime.isCancellingHold = dist > 115; // 遠くまで引きすぎたらキャンセル
+            battleSkillRuntime.isCancellingHold = dist > 125;
           } else {
             battleSkillRuntime.isCancellingHold = false;
           }
@@ -1356,7 +1637,6 @@
     const dt = Math.min(0.25, Math.max(0, (nowMs - battleSkillRuntime.lastTickMs) / 1000));
     battleSkillRuntime.lastTickMs = nowMs;
 
-    // 召喚済みの魔導書とエリックX字斬撃を毎フレーム更新
     updateSaitalGrimoires(dt);
     updateEricCrossTempest(dt);
 
@@ -1433,19 +1713,19 @@
         <span style="font-size:9px; font-weight:900; color:#fde047;">READY</span>
       `;
     }
-
-    renderSpecialSkillWorldEffects();
   }
 
   function frameLoop() {
     const inLobby = isHomeLobbyVisible();
+    const inBattle = isActualGameplayActive();
     const coinBadge = ensureCoinHudBadge();
     coinBadge.style.display = inLobby ? "flex" : "none";
     if (inLobby) {
       updateCoinHudUI();
     }
     syncCharDetailSpecialSkillCard();
-    updateBattleSkillHud(isActualGameplayActive());
+    updateBattleSkillHud(inBattle);
+    renderSpecialSkillOverlay(inBattle);
     requestAnimationFrame(frameLoop);
   }
 
