@@ -1,5 +1,5 @@
 // ============================================================================
-// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ・ホールド＆キャンセル対応スキル
+// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ・5キャラ完全対応版
 // ============================================================================
 (function installSpecialSkillSystem() {
   if (window._specialSkillSystemInstalled) return;
@@ -17,6 +17,7 @@
       cost: 1000,
       durationSec: 5,
       cooldownSec: 26,
+      aimable: false,
       color: "#f97316",
       glow: "rgba(249, 115, 22, 0.75)",
       icon: "🔥",
@@ -30,6 +31,7 @@
       cost: 1000,
       durationSec: 3,
       cooldownSec: 27,
+      aimable: false,
       color: "#a855f7",
       glow: "rgba(168, 85, 247, 0.75)",
       icon: "👻",
@@ -43,10 +45,39 @@
       cost: 1000,
       durationSec: 5,
       cooldownSec: 25,
+      aimable: false,
       color: "#38bdf8",
       glow: "rgba(56, 189, 248, 0.75)",
       icon: "🛡️",
       desc: "5秒間、受けるダメージを60%軽減し、30%を相手に弾き返す。さらにノックバックを完全に無効化する。（CT: 25秒）"
+    },
+    saital: {
+      id: "saital_arcane_grimoire",
+      charId: "saital",
+      charName: "サイタル",
+      name: "アルカナ・グリモワール",
+      cost: 1000,
+      durationSec: 8,
+      cooldownSec: 24,
+      aimable: false,
+      color: "#ec4899",
+      glow: "rgba(236, 72, 153, 0.75)",
+      icon: "📖",
+      desc: "発動後の通常攻撃で魔導書（HP4000・最大3体）を召喚。体力3割以下の味方を追尾し毎秒500回復（敵は破壊可能）。（CT: 24秒）"
+    },
+    eric: {
+      id: "eric_cross_tempest",
+      charId: "eric",
+      charName: "エリック",
+      name: "クロス・テンペスト",
+      cost: 1000,
+      durationSec: 0.75,
+      cooldownSec: 30,
+      aimable: true,
+      color: "#10b981",
+      glow: "rgba(16, 185, 129, 0.8)",
+      icon: "⚔️",
+      desc: "エイム可能。発動中は体力無限になり、X字（左上→右下・右上→左下）軌道で斬り抜け1撃1000ダメージ＋ノックバックを与える。（CT: 30秒）"
     }
   };
 
@@ -245,7 +276,6 @@
     return false;
   }
 
-  // 実際の戦闘中（バトルカード画面・マッチング中・リザルト・キャラ詳細等を除外）か厳密に判定
   function isActualGameplayActive() {
     if (isHomeLobbyVisible() || isCharDetailScreenOpen()) return false;
 
@@ -253,7 +283,6 @@
     const p = getBattlePlayerEntity();
     if (!gs || !p) return false;
 
-    // マッチメイキング・バトルカード画面・リザルト画面などのフラグがあれば除外
     if (gs.isLobby || gs.isBattleCard || gs.showBattleCard || gs.battleCardTimer > 0 || gs.introTimer > 0) {
       return false;
     }
@@ -261,7 +290,6 @@
       return false;
     }
 
-    // 画面上のテキストでバトルカード（VS表示・マッチング中）やリザルト画面が出ていないかチェック
     const checkEls = document.querySelectorAll("div, span, h1, h2");
     for (let i = 0; i < checkEls.length; i++) {
       const el = checkEls[i];
@@ -288,7 +316,6 @@
       }
     }
 
-    // プレイヤー座標やHPが初期化済みで戦闘ループが動いていること
     return typeof p.hp === "number" && typeof p.x === "number";
   }
 
@@ -512,7 +539,7 @@
           <span style="font-size:14px;">${skill.icon}</span>
           <span style="font-size:12px; font-weight:900; color:${skill.color};">${skill.name}</span>
           <span style="font-size:10px; font-weight:800; color:#cbd5e1; background:rgba(255,255,255,0.08); padding:1px 6px; border-radius:999px;">
-            ${skill.durationSec}秒 / CT ${skill.cooldownSec}秒
+            CT ${skill.cooldownSec}秒
           </span>
         </div>
         <div style="display:flex; align-items:center; gap:7px;">
@@ -560,17 +587,17 @@
   }
 
   // ==========================================================================
-  // 通常攻撃スティックのエイム操作監視（ブレイズ火炎放射のエイム発射用）
+  // 通常攻撃スティックのエイム操作監視
   // ==========================================================================
   const aimStickState = {
     isAiming: false,
     aimAngle: null,
-    pointerId: null
+    pointerId: null,
+    justReleasedShot: false
   };
 
   window.addEventListener("pointerdown", (e) => {
     if (e.target && e.target.id === "bsBattleSpecialSkillBtn") return;
-    // 画面右半分（通常攻撃スティック領域）でのタッチ開始を検出
     if (e.clientX > window.innerWidth * 0.5 && e.clientY > window.innerHeight * 0.45) {
       aimStickState.isAiming = true;
       aimStickState.pointerId = e.pointerId;
@@ -593,6 +620,7 @@
     if (e.pointerId === aimStickState.pointerId) {
       aimStickState.isAiming = false;
       aimStickState.pointerId = null;
+      aimStickState.justReleasedShot = true;
     }
   }, true);
 
@@ -602,6 +630,335 @@
       aimStickState.pointerId = null;
     }
   }, true);
+
+  // ==========================================================================
+  // サイタルの「魔導書」召喚・AI追尾・毎秒500回復・敵弾による破壊エンジン
+  // ==========================================================================
+  const saitalGrimoires = []; // { id, ownerId, team, x, y, hp, maxHp, healAcc, pulsePhase }
+  let saitalNextAttackSummons = false;
+
+  function spawnSaitalGrimoire(p, angle) {
+    if (!p) return;
+    // 最大3体まで（超えたら一番古い魔導書を入れ替え）
+    while (saitalGrimoires.length >= 3) {
+      saitalGrimoires.shift();
+    }
+    const spawnDist = 48;
+    const gx = p.x + Math.cos(angle) * spawnDist;
+    const gy = p.y + Math.sin(angle) * spawnDist;
+
+    saitalGrimoires.push({
+      id: `grimoire_${Date.now()}_${Math.random()}`,
+      ownerId: p.id,
+      team: p.team,
+      x: gx,
+      y: gy,
+      hp: 4000,
+      maxHp: 4000,
+      healAcc: 0,
+      pulsePhase: 0
+    });
+  }
+
+  function updateSaitalGrimoires(dt) {
+    if (saitalGrimoires.length === 0) return;
+
+    const entities = getBattleAllEntities();
+    const projs = getBattleProjectilesArray();
+
+    for (let i = saitalGrimoires.length - 1; i >= 0; i--) {
+      const book = saitalGrimoires[i];
+      book.pulsePhase += dt * 4;
+
+      // 1. 敵の弾が当たったら魔導書がダメージを受け、HP4000以下で破壊される
+      if (Array.isArray(projs)) {
+        for (let j = projs.length - 1; j >= 0; j--) {
+          const pr = projs[j];
+          if (!pr || pr.team === book.team || pr.dead) continue;
+          const hitDist = Math.hypot((pr.x || 0) - book.x, (pr.y || 0) - book.y);
+          if (hitDist <= 22 + (pr.radius || 8)) {
+            const dmg = Number(pr.damage) || 300;
+            book.hp -= dmg;
+            if (!pr.piercing) {
+              projs.splice(j, 1);
+            }
+            if (book.hp <= 0) {
+              break;
+            }
+          }
+        }
+      }
+
+      if (book.hp <= 0) {
+        saitalGrimoires.splice(i, 1);
+        continue;
+      }
+
+      // 2. 体力が3割（30%）以下の味方を探す
+      let targetAlly = null;
+      let lowestRatio = 0.3001;
+      for (let k = 0; k < entities.length; k++) {
+        const ally = entities[k];
+        if (!ally || ally.dead || ally.team !== book.team) continue;
+        if (typeof ally.hp !== "number" || typeof ally.maxHp !== "number" || ally.maxHp <= 0) continue;
+        const ratio = ally.hp / ally.maxHp;
+        if (ratio <= 0.30 && ratio < lowestRatio) {
+          lowestRatio = ratio;
+          targetAlly = ally;
+        }
+      }
+
+      // 3. 体力3割以下の味方の後ろ（少し離れた位置）についていき、毎秒500回復させる
+      if (targetAlly) {
+        const facing = typeof targetAlly.facingAngle === "number" ? targetAlly.facingAngle : 0;
+        const behindX = targetAlly.x - Math.cos(facing) * 34;
+        const behindY = targetAlly.y - Math.sin(facing) * 34;
+
+        const dx = behindX - book.x;
+        const dy = behindY - book.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          const moveSpeed = 340;
+          const step = Math.min(dist, moveSpeed * dt);
+          book.x += (dx / dist) * step;
+          book.y += (dy / dist) * step;
+        }
+
+        // 周囲（110px以内）にいる体力3割以下の味方を毎秒500回復（0.25秒ごとに125回復）
+        book.healAcc += dt;
+        if (book.healAcc >= 0.25) {
+          const ticks = Math.floor(book.healAcc / 0.25);
+          book.healAcc -= ticks * 0.25;
+          const healAmount = 125 * ticks;
+
+          for (let k = 0; k < entities.length; k++) {
+            const ally = entities[k];
+            if (!ally || ally.dead || ally.team !== book.team) continue;
+            if (typeof ally.hp !== "number" || typeof ally.maxHp !== "number") continue;
+            if (ally.hp / ally.maxHp <= 0.30) {
+              const d = Math.hypot(ally.x - book.x, ally.y - book.y);
+              if (d <= 125) {
+                ally.hp = Math.min(ally.maxHp, ally.hp + healAmount);
+              }
+            }
+          }
+        }
+      } else {
+        // 3割以下の味方がいないときは召喚者の後ろを浮遊追尾
+        const owner = entities.find((e) => e && e.id === book.ownerId && !e.dead);
+        if (owner) {
+          const offsetAngle = (i - 1) * 0.9 + Math.PI;
+          const tx = owner.x + Math.cos(offsetAngle) * 42;
+          const ty = owner.y + Math.sin(offsetAngle) * 42;
+          const dx = tx - book.x;
+          const dy = ty - book.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 4) {
+            const step = Math.min(dist, 280 * dt);
+            book.x += (dx / dist) * step;
+            book.y += (dy / dist) * step;
+          }
+        }
+      }
+    }
+  }
+
+  // 魔導書＆エリックX字斬撃をゲームキャンバス上に描画
+  function renderSpecialSkillWorldEffects() {
+    const gs = getGameStateObj();
+    if (!gs) return;
+
+    const canvas = document.querySelector("canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const cam = gs.camera || gs.cam || { x: 0, y: 0 };
+    const zoom = cam.zoom || 1;
+    const halfW = canvas.width / 2;
+    const halfH = canvas.height / 2;
+
+    const toScreenX = (wx) => (typeof cam.x === "number" ? (wx - cam.x) * zoom + halfW : wx);
+    const toScreenY = (wy) => (typeof cam.y === "number" ? (wy - cam.y) * zoom + halfH : wy);
+
+    // 1. サイタルの魔導書描画（最大3体・HPバー付き）
+    for (let i = 0; i < saitalGrimoires.length; i++) {
+      const book = saitalGrimoires[i];
+      const sx = toScreenX(book.x);
+      const sy = toScreenY(book.y);
+      const bob = Math.sin(book.pulsePhase) * 3;
+
+      ctx.save();
+      // 回復オーラリング
+      ctx.beginPath();
+      ctx.arc(sx, sy + bob, 26, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(236, 72, 153, 0.16)";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(244, 114, 182, 0.65)";
+      ctx.stroke();
+
+      // 魔導書本体
+      ctx.fillStyle = "#500724";
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(sx - 12, sy - 10 + bob, 24, 20, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // 本の中央ライン
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 9 + bob);
+      ctx.lineTo(sx, sy + 9 + bob);
+      ctx.strokeStyle = "#fbcfe8";
+      ctx.stroke();
+
+      // 魔導書HPバー（最大4000）
+      const hpRatio = Math.max(0, Math.min(1, book.hp / book.maxHp));
+      ctx.fillStyle = "rgba(9, 13, 22, 0.85)";
+      ctx.fillRect(sx - 18, sy - 21 + bob, 36, 5);
+      ctx.fillStyle = "#f472b6";
+      ctx.fillRect(sx - 17, sy - 20 + bob, 34 * hpRatio, 3);
+      ctx.restore();
+    }
+
+    // 2. エリックのX字（バツマーク）斬撃エフェクト描画
+    if (ericSlashEffects.length > 0) {
+      for (let i = ericSlashEffects.length - 1; i >= 0; i--) {
+        const ef = ericSlashEffects[i];
+        ef.alpha -= 0.04;
+        if (ef.alpha <= 0) {
+          ericSlashEffects.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ef.alpha);
+        ctx.strokeStyle = "#34d399";
+        ctx.shadowColor = "#10b981";
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(toScreenX(ef.x1), toScreenY(ef.y1));
+        ctx.lineTo(toScreenX(ef.x2), toScreenY(ef.y2));
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // ==========================================================================
+  // エリック（クロス・テンペスト）：ケンジ風X字軌道（左上→右下 / 右上→左下）＋体力無限＋1000ダメ＆ノックバック
+  // ==========================================================================
+  const ericCrossState = {
+    active: false,
+    timer: 0,
+    savedHp: 0,
+    centerX: 0,
+    centerY: 0,
+    baseAngle: 0,
+    slash1Done: false,
+    slash2Done: false
+  };
+  const ericSlashEffects = [];
+
+  function startEricCrossTempest(p, aimAngle) {
+    if (!p) return;
+    ericCrossState.active = true;
+    ericCrossState.timer = 0;
+    ericCrossState.savedHp = p.hp;
+    ericCrossState.baseAngle = aimAngle;
+    // エイム方向へ少し踏み込んだ地点をX字の中心にする
+    const lungeDist = 110;
+    ericCrossState.centerX = p.x + Math.cos(aimAngle) * lungeDist;
+    ericCrossState.centerY = p.y + Math.sin(aimAngle) * lungeDist;
+    ericCrossState.slash1Done = false;
+    ericCrossState.slash2Done = false;
+  }
+
+  function executeEricDiagonalSlash(p, cx, cy, slashAngle) {
+    const halfLen = 115;
+    const x1 = cx - Math.cos(slashAngle) * halfLen;
+    const y1 = cy - Math.sin(slashAngle) * halfLen;
+    const x2 = cx + Math.cos(slashAngle) * halfLen;
+    const y2 = cy + Math.sin(slashAngle) * halfLen;
+
+    // プレイヤーを斬撃終点へ移動
+    p.x = x2;
+    p.y = y2;
+    p.facingAngle = slashAngle;
+
+    ericSlashEffects.push({ x1, y1, x2, y2, alpha: 1.0 });
+
+    // 線分（x1,y1)-(x2,y2) 上の敵に1発1000ダメージ＋ノックバック
+    const entities = getBattleAllEntities();
+    for (let i = 0; i < entities.length; i++) {
+      const enemy = entities[i];
+      if (!enemy || enemy.dead || enemy.id === p.id || enemy.team === p.team) continue;
+
+      const distToLine = pointToSegmentDistance(enemy.x, enemy.y, x1, y1, x2, y2);
+      if (distToLine <= 46 + (enemy.radius || 18)) {
+        if (typeof enemy.hp === "number") {
+          enemy.hp = Math.max(0, enemy.hp - 1000);
+        }
+        // ノックバック付与
+        const kbAngle = Math.atan2(enemy.y - cy, enemy.x - cx);
+        const kbForce = 420;
+        enemy.x += Math.cos(kbAngle) * 42;
+        enemy.y += Math.sin(kbAngle) * 42;
+        if (typeof enemy.kbVx === "number") enemy.kbVx = Math.cos(kbAngle) * kbForce;
+        if (typeof enemy.kbVy === "number") enemy.kbVy = Math.sin(kbAngle) * kbForce;
+      }
+    }
+  }
+
+  function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function updateEricCrossTempest(dt) {
+    if (!ericCrossState.active) return;
+    const p = getBattlePlayerEntity();
+    if (!p || p.dead) {
+      ericCrossState.active = false;
+      return;
+    }
+
+    ericCrossState.timer += dt;
+
+    // 発動中は体力が無限（減らない）
+    p.hp = p.maxHp || Math.max(p.hp, ericCrossState.savedHp, 9999);
+    p.invulnerableTimer = 0.2;
+
+    // 1段目：左上から右下（エイム基準 +45度）
+    if (!ericCrossState.slash1Done && ericCrossState.timer >= 0.04) {
+      ericCrossState.slash1Done = true;
+      executeEricDiagonalSlash(p, ericCrossState.centerX, ericCrossState.centerY, ericCrossState.baseAngle + Math.PI * 0.25);
+    }
+
+    // 2段目：右上から左下（エイム基準 +135度）でバツマーク完成！
+    if (!ericCrossState.slash2Done && ericCrossState.timer >= 0.26) {
+      ericCrossState.slash2Done = true;
+      executeEricDiagonalSlash(p, ericCrossState.centerX, ericCrossState.centerY, ericCrossState.baseAngle + Math.PI * 0.75);
+    }
+
+    // 終了時に元のHPへ戻し（無敵終了）、中央付近へ着地
+    if (ericCrossState.timer >= 0.55) {
+      p.hp = ericCrossState.savedHp;
+      ericCrossState.active = false;
+    }
+  }
 
   // ==========================================================================
   // バトル中の秒数制スペシャルスキル発動 ＆ 実戦闘エンジン
@@ -616,11 +973,13 @@
     lastTickMs: performance.now(),
     titanLastHp: null,
     viperSavedAlpha: null,
-    // ホールド＆ドラッグキャンセル用状態
+    saitalPrevAmmo: null,
+    // ホールド＆エイム＆キャンセル用状態
     isHoldingBtn: false,
     holdPointerId: null,
     holdStartX: 0,
     holdStartY: 0,
+    holdAimAngle: 0,
     isCancellingHold: false
   };
 
@@ -655,8 +1014,13 @@
     battleSkillRuntime.cooldownRemainSec = 0;
     battleSkillRuntime.flameTickAcc = 0;
     battleSkillRuntime.titanLastHp = null;
+    battleSkillRuntime.saitalPrevAmmo = null;
     battleSkillRuntime.isHoldingBtn = false;
     battleSkillRuntime.isCancellingHold = false;
+    saitalNextAttackSummons = false;
+    saitalGrimoires.length = 0;
+    ericCrossState.active = false;
+    ericSlashEffects.length = 0;
     syncGlobalSkillEffectFlags();
   }
 
@@ -678,18 +1042,15 @@
     eff.knockbackImmune = eff.titanArmorActive;
   }
 
-  // ブレイズ：通常攻撃でエイムしている方向へ、リロード（ammo）を消費しながら1発100ダメージの火炎弾を発射
   function spawnBlazeAimedFlame(p) {
     const projs = getBattleProjectilesArray();
     if (!p || !projs || p.dead) return;
 
-    // リロード（ammo）が足りなければ撃てない
     const ammoCostPerFlame = 0.085;
     if (typeof p.ammo === "number" && p.ammo < ammoCostPerFlame) {
       return;
     }
 
-    // エイム方向を決定（攻撃スティック操作中ならその角度、それ以外はキャラの向き）
     const gs = getGameStateObj();
     let angle = (typeof p.facingAngle === "number") ? p.facingAngle : 0;
     if (aimStickState.isAiming && typeof aimStickState.aimAngle === "number") {
@@ -703,7 +1064,6 @@
       p.facingAngle = angle;
     }
 
-    // リロード（ammo）を徐々に消費
     if (typeof p.ammo === "number") {
       p.ammo = Math.max(0, p.ammo - ammoCostPerFlame);
     }
@@ -742,9 +1102,8 @@
     const skill = battleSkillRuntime.skill;
     if (!battleSkillRuntime.isActive || !skill) return;
 
-    // 1. ブレイズ（インフェルノ・ラッシュ）：通常攻撃エイム中（または射撃ボタン押下中）にリロードを消費して100ダメ炎弾を連射
+    // 1. ブレイズ
     if (skill.charId === "blaze") {
-      // 通常攻撃の射撃を置き換えるため通常弾クールダウンを抑止し、エイム操作中だけ火炎放射を出す
       p.attackCooldown = 0.15;
       const isFiringInput = aimStickState.isAiming || !!p.isAiming || !!p.isAttacking;
       if (isFiringInput) {
@@ -754,11 +1113,11 @@
           spawnBlazeAimedFlame(p);
         }
       } else {
-        battleSkillRuntime.flameTickAcc = 0.075; // 次にエイムした瞬間すぐ出るように準備
+        battleSkillRuntime.flameTickAcc = 0.075;
       }
     }
 
-    // 2. ヴァイパー（ヴェノム・ステルス）：3秒間 透明化 ＋ 連射速度アップ（リロードは通常通り消費する！）
+    // 2. ヴァイパー
     if (skill.charId === "viper") {
       if (battleSkillRuntime.viperSavedAlpha === null) {
         battleSkillRuntime.viperSavedAlpha = (typeof p.alpha === "number") ? p.alpha : 1;
@@ -767,15 +1126,14 @@
       p.isStealth = true;
       p.stealthTimer = Math.max(p.stealthTimer || 0, 0.2);
       p.invisibleTimer = Math.max(p.invisibleTimer || 0, 0.2);
-      p.revealedTimer = 0; // 撃っても透明は解除されない
+      p.revealedTimer = 0;
 
-      // リロードは補充せず、持っているリロードの分だけ高速連射できるようにクールダウンだけ短縮
       if (typeof p.attackCooldown === "number" && p.attackCooldown > 0.07) {
         p.attackCooldown = 0.07;
       }
     }
 
-    // 3. タイタン（タイタニック・アーマー）：5秒間 60%軽減 ＋ 30%弾き返し ＋ ノックバック無効
+    // 3. タイタン
     if (skill.charId === "titan") {
       p.knockbackImmune = true;
       if (typeof p.kbVx === "number") p.kbVx = 0;
@@ -812,17 +1170,49 @@
         battleSkillRuntime.titanLastHp = p.hp;
       }
     }
+
+    // 4. サイタル：次の通常攻撃（ammo減少または射撃解放）を検知して魔導書を召喚！
+    if (skill.charId === "saital" && saitalNextAttackSummons) {
+      const curAmmo = typeof p.ammo === "number" ? p.ammo : null;
+      const ammoSpent = (battleSkillRuntime.saitalPrevAmmo !== null && curAmmo !== null && curAmmo < battleSkillRuntime.saitalPrevAmmo - 0.5);
+
+      if (ammoSpent || aimStickState.justReleasedShot) {
+        aimStickState.justReleasedShot = false;
+        saitalNextAttackSummons = false;
+        const summonAngle = (typeof aimStickState.aimAngle === "number") ? aimStickState.aimAngle : (p.facingAngle || 0);
+        spawnSaitalGrimoire(p, summonAngle);
+
+        // 召喚完了したら即CT開始
+        battleSkillRuntime.isActive = false;
+        battleSkillRuntime.activeRemainSec = 0;
+        battleSkillRuntime.cooldownRemainSec = skill.cooldownSec;
+        syncGlobalSkillEffectFlags();
+      }
+      battleSkillRuntime.saitalPrevAmmo = curAmmo;
+    }
   }
 
-  function triggerSpecialSkillActivation() {
+  function triggerSpecialSkillActivation(releasedAimAngle) {
     if (!battleSkillRuntime.skill) return;
     if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0) return;
 
     const p = getBattlePlayerEntity();
+    const skill = battleSkillRuntime.skill;
+
     battleSkillRuntime.isActive = true;
-    battleSkillRuntime.activeRemainSec = battleSkillRuntime.skill.durationSec;
+    battleSkillRuntime.activeRemainSec = skill.durationSec;
     battleSkillRuntime.flameTickAcc = 0.075;
     battleSkillRuntime.titanLastHp = (p && typeof p.hp === "number") ? p.hp : null;
+    battleSkillRuntime.saitalPrevAmmo = (p && typeof p.ammo === "number") ? p.ammo : null;
+    aimStickState.justReleasedShot = false;
+
+    if (skill.charId === "saital") {
+      saitalNextAttackSummons = true;
+    } else if (skill.charId === "eric") {
+      const finalAngle = (typeof releasedAimAngle === "number") ? releasedAimAngle : (p ? (p.facingAngle || 0) : 0);
+      startEricCrossTempest(p, finalAngle);
+    }
+
     syncGlobalSkillEffectFlags();
     applyRealtimeCombatEffects(0.016);
 
@@ -850,7 +1240,7 @@
 
     if (!inBattle) {
       if (hudBtn) hudBtn.style.display = "none";
-      if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0) {
+      if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0 || saitalGrimoires.length > 0) {
         resetBattleSkillRuntime();
       }
       return;
@@ -877,7 +1267,6 @@
       hudBtn = document.createElement("button");
       hudBtn.id = "bsBattleSpecialSkillBtn";
       hudBtn.type = "button";
-      // 右下の通常攻撃・ウルトスティックと被らないよう、もう少し左下へ配置
       hudBtn.style.cssText = `
         position: fixed;
         right: 238px;
@@ -901,14 +1290,15 @@
         transition: transform 0.1s ease;
       `;
 
-      // 押した瞬間は発動せずホールド開始（離すまで反応しない＋スライドでキャンセル）
       hudBtn.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
         if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0) return;
+        const p = getBattlePlayerEntity();
         battleSkillRuntime.isHoldingBtn = true;
         battleSkillRuntime.holdPointerId = e.pointerId;
         battleSkillRuntime.holdStartX = e.clientX;
         battleSkillRuntime.holdStartY = e.clientY;
+        battleSkillRuntime.holdAimAngle = p ? (p.facingAngle || 0) : 0;
         battleSkillRuntime.isCancellingHold = false;
         try { hudBtn.setPointerCapture(e.pointerId); } catch (err) {}
       });
@@ -916,22 +1306,37 @@
       hudBtn.addEventListener("pointermove", (e) => {
         if (!battleSkillRuntime.isHoldingBtn || e.pointerId !== battleSkillRuntime.holdPointerId) return;
         e.stopPropagation();
-        const dist = Math.hypot(e.clientX - battleSkillRuntime.holdStartX, e.clientY - battleSkillRuntime.holdStartY);
-        battleSkillRuntime.isCancellingHold = dist > 55;
+        const dx = e.clientX - battleSkillRuntime.holdStartX;
+        const dy = e.clientY - battleSkillRuntime.holdStartY;
+        const dist = Math.hypot(dx, dy);
+
+        // エリック等のエイム可能スキルはドラッグ方向をエイム角に反映（中央付近に戻すとキャンセル）
+        if (battleSkillRuntime.skill && battleSkillRuntime.skill.aimable) {
+          if (dist > 14) {
+            battleSkillRuntime.holdAimAngle = Math.atan2(dy, dx);
+            const p = getBattlePlayerEntity();
+            if (p) p.facingAngle = battleSkillRuntime.holdAimAngle;
+            battleSkillRuntime.isCancellingHold = dist > 115; // 遠くまで引きすぎたらキャンセル
+          } else {
+            battleSkillRuntime.isCancellingHold = false;
+          }
+        } else {
+          battleSkillRuntime.isCancellingHold = dist > 55;
+        }
       });
 
       const finishHold = (e) => {
         if (!battleSkillRuntime.isHoldingBtn || e.pointerId !== battleSkillRuntime.holdPointerId) return;
         e.stopPropagation();
         const wasCancelled = battleSkillRuntime.isCancellingHold;
+        const aimAngle = battleSkillRuntime.holdAimAngle;
         battleSkillRuntime.isHoldingBtn = false;
         battleSkillRuntime.holdPointerId = null;
         battleSkillRuntime.isCancellingHold = false;
         try { hudBtn.releasePointerCapture(e.pointerId); } catch (err) {}
 
-        // キャンセル範囲外にスライドしていなければ、離した瞬間に発動！
         if (!wasCancelled) {
-          triggerSpecialSkillActivation();
+          triggerSpecialSkillActivation(aimAngle);
         }
       };
 
@@ -951,6 +1356,10 @@
     const dt = Math.min(0.25, Math.max(0, (nowMs - battleSkillRuntime.lastTickMs) / 1000));
     battleSkillRuntime.lastTickMs = nowMs;
 
+    // 召喚済みの魔導書とエリックX字斬撃を毎フレーム更新
+    updateSaitalGrimoires(dt);
+    updateEricCrossTempest(dt);
+
     if (battleSkillRuntime.isActive) {
       battleSkillRuntime.activeRemainSec -= dt;
       applyRealtimeCombatEffects(dt);
@@ -965,6 +1374,7 @@
           p.isStealth = false;
           p.knockbackImmune = false;
         }
+        saitalNextAttackSummons = false;
         battleSkillRuntime.isActive = false;
         battleSkillRuntime.activeRemainSec = 0;
         battleSkillRuntime.cooldownRemainSec = skill.cooldownSec;
@@ -975,7 +1385,6 @@
       battleSkillRuntime.cooldownRemainSec = Math.max(0, battleSkillRuntime.cooldownRemainSec - dt);
     }
 
-    // ボタン表示（ホールド中・キャンセル中・発動中・CT中・待機中）
     if (battleSkillRuntime.isHoldingBtn) {
       if (battleSkillRuntime.isCancellingHold) {
         hudBtn.style.transform = "scale(0.92)";
@@ -993,7 +1402,7 @@
         hudBtn.style.background = `radial-gradient(circle, ${skill.color} 0%, #090d16 90%)`;
         hudBtn.innerHTML = `
           <span style="font-size:20px; line-height:1;">${skill.icon}</span>
-          <span style="font-size:8.5px; font-weight:900; color:#ffffff;">離して発動</span>
+          <span style="font-size:8.5px; font-weight:900; color:#ffffff;">${skill.aimable ? "エイム中" : "離して発動"}</span>
         `;
       }
     } else if (battleSkillRuntime.isActive) {
@@ -1003,7 +1412,7 @@
       hudBtn.style.background = `radial-gradient(circle, ${skill.color} 0%, #090d16 85%)`;
       hudBtn.innerHTML = `
         <span style="font-size:17px; line-height:1;">${skill.icon}</span>
-        <span style="font-size:12px; font-weight:900; color:#ffffff;">${battleSkillRuntime.activeRemainSec.toFixed(1)}s</span>
+        <span style="font-size:11px; font-weight:900; color:#ffffff;">${skill.charId === "saital" ? "通常で召喚" : `${battleSkillRuntime.activeRemainSec.toFixed(1)}s`}</span>
       `;
     } else if (battleSkillRuntime.cooldownRemainSec > 0) {
       hudBtn.style.transform = "scale(1)";
@@ -1024,6 +1433,8 @@
         <span style="font-size:9px; font-weight:900; color:#fde047;">READY</span>
       `;
     }
+
+    renderSpecialSkillWorldEffects();
   }
 
   function frameLoop() {
