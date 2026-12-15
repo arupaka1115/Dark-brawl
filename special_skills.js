@@ -1,5 +1,5 @@
 // ============================================================================
-// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ解放/装備・バトル中秒数スキル
+// special_skills.js - コイン通貨・キャラ詳細HP上スペスキ解放/装備・バトル中秒数スキル完全版
 // ============================================================================
 (function installSpecialSkillSystem() {
   if (window._specialSkillSystemInstalled) return;
@@ -148,7 +148,46 @@
     return s;
   }
 
+  // バトル中の操作プレイヤーオブジェクトを確実に取得
+  function getBattlePlayerEntity() {
+    if (typeof gameState !== "undefined" && gameState) {
+      if (gameState.player) return gameState.player;
+      const list = gameState.players || gameState.brawlers || gameState.entities || [];
+      if (Array.isArray(list)) {
+        const p = list.find((b) => b && b.isPlayer);
+        if (p) return p;
+      }
+    }
+    if (window.gameState) {
+      if (window.gameState.player) return window.gameState.player;
+      const list = window.gameState.players || window.gameState.brawlers || window.gameState.entities || [];
+      if (Array.isArray(list)) {
+        const p = list.find((b) => b && b.isPlayer);
+        if (p) return p;
+      }
+    }
+    if (window.player) return window.player;
+    return null;
+  }
+
+  function getBattleAllEntities() {
+    const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+    if (!gs) return [];
+    if (Array.isArray(gs.players)) return gs.players;
+    if (Array.isArray(gs.brawlers)) return gs.brawlers;
+    if (Array.isArray(gs.entities)) return gs.entities;
+    return [];
+  }
+
+  function getBattleProjectilesArray() {
+    const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+    if (gs && Array.isArray(gs.projectiles)) return gs.projectiles;
+    return null;
+  }
+
   function getSelectedCharId() {
+    const bp = getBattlePlayerEntity();
+    if (bp && bp.role) return normalizeCharId(bp.role);
     if (window.selectedBrawlerId) return normalizeCharId(window.selectedBrawlerId);
     if (window.currentBrawler && window.currentBrawler.id) return normalizeCharId(window.currentBrawler.id);
     if (window.gameState && window.gameState.selectedChar) return normalizeCharId(window.gameState.selectedChar);
@@ -176,7 +215,8 @@
   }
 
   function isHomeLobbyVisible() {
-    if (window.gameState && (window.gameState.isPlaying || window.gameState.inMatch)) {
+    const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+    if (gs && (gs.isPlaying || gs.inMatch || gs.running || gs.active)) {
       return false;
     }
     const gameScreen = document.getElementById("gameScreen") || document.getElementById("battleScreen");
@@ -255,12 +295,11 @@
   }
 
   // ==========================================================================
-  // キャラ詳細画面の「体力 (HP)」カードの真上に最前面で配置
+  // キャラ詳細画面の「体力 (HP)」カードの真上に配置
   // ==========================================================================
   let lastDetailRenderKey = "";
 
   function isCharDetailScreenOpen() {
-    // 画面内の全要素から「一覧へ戻る」というテキストが実際に画面に見えているか判定
     const all = document.querySelectorAll("button, a, div, span");
     for (let i = 0; i < all.length; i++) {
       const el = all[i];
@@ -278,7 +317,6 @@
     return false;
   }
 
-  // 右側の「体力 (HP)」ボックスの正確な座標と幅を計測
   function measureHpBoxRect() {
     const all = document.querySelectorAll("div, section");
     let bestRect = null;
@@ -301,7 +339,6 @@
   }
 
   function detectDetailScreenCharId() {
-    // 右上の「〇〇を選択！」ボタンや上部ヘッダーの英字キャラ名から特定
     const all = document.querySelectorAll("button, div, span, h1, h2");
     for (let i = 0; i < all.length; i++) {
       const el = all[i];
@@ -350,7 +387,6 @@
       document.body.appendChild(card);
     }
 
-    // 「体力 (HP)」ボックスのすぐ上（画面右上側）に最前面 z-index でピタッと配置
     const cardLeft = hpRect ? Math.round(hpRect.left) : Math.round(window.innerWidth * 0.56);
     const cardWidth = hpRect ? Math.round(hpRect.width) : Math.round(window.innerWidth * 0.41);
     const cardTop = hpRect ? Math.max(82, Math.round(hpRect.top - 78)) : 122;
@@ -478,7 +514,7 @@
   }
 
   // ==========================================================================
-  // バトル中の秒数制スペシャルスキル発動 ＆ 効果エンジン
+  // バトル中の秒数制スペシャルスキル発動 ＆ 実戦闘エンジン（gameState直接連動）
   // ==========================================================================
   const battleSkillRuntime = {
     activeCharId: null,
@@ -487,7 +523,9 @@
     activeRemainSec: 0,
     cooldownRemainSec: 0,
     flameTickAcc: 0,
-    lastTickMs: performance.now()
+    lastTickMs: performance.now(),
+    titanLastHp: null,
+    viperSavedAlpha: null
   };
 
   window.activeSpecialSkillEffect = {
@@ -505,10 +543,22 @@
   };
 
   function resetBattleSkillRuntime() {
+    const p = getBattlePlayerEntity();
+    if (p) {
+      if (battleSkillRuntime.viperSavedAlpha !== null) {
+        p.alpha = battleSkillRuntime.viperSavedAlpha;
+        battleSkillRuntime.viperSavedAlpha = null;
+      }
+      p.isStealth = false;
+      p.stealthTimer = 0;
+      p.invisibleTimer = 0;
+      p.knockbackImmune = false;
+    }
     battleSkillRuntime.isActive = false;
     battleSkillRuntime.activeRemainSec = 0;
     battleSkillRuntime.cooldownRemainSec = 0;
     battleSkillRuntime.flameTickAcc = 0;
+    battleSkillRuntime.titanLastHp = null;
     syncGlobalSkillEffectFlags();
   }
 
@@ -528,40 +578,132 @@
     eff.damageReductionRatio = eff.titanArmorActive ? 0.60 : 0;
     eff.reflectRatio = eff.titanArmorActive ? 0.30 : 0;
     eff.knockbackImmune = eff.titanArmorActive;
+  }
 
-    const p = window.player || (window.gameState && window.gameState.player);
-    if (p) {
-      p.isStealth = eff.viperStealthActive;
-      p.knockbackImmune = eff.knockbackImmune;
-      p.damageReduction = eff.damageReductionRatio;
-      p.damageReflect = eff.reflectRatio;
-      if (eff.viperRapidFire || eff.blazeFlameActive) {
-        p.ammo = p.maxAmmo || 3;
-        p.reloadTimer = 0;
+  // ブレイズ：1発100ダメージの火炎弾を gameState.projectiles へ直接発射
+  function spawnBlazeInfernoFlame(p) {
+    const projs = getBattleProjectilesArray();
+    if (!p || !projs || p.dead) return;
+
+    const angle = (typeof p.facingAngle === "number") ? p.facingAngle : 0;
+    const spread = (Math.random() - 0.5) * 0.24;
+    const shotAngle = angle + spread;
+    const speed = 720;
+    const range = p.range || 380;
+    const life = range / speed;
+    const forwardX = Math.cos(shotAngle);
+    const forwardY = Math.sin(shotAngle);
+
+    // ゲージを徐々に消費（5秒間で緩やかに減り、0になったら自動補充して最後まで撃ち切れる）
+    if (typeof p.ammo === "number") {
+      p.ammo = Math.max(0.25, p.ammo - 0.045);
+    }
+    p.outOfCombatTimer = 0;
+
+    projs.push({
+      ownerId: p.id,
+      team: p.team,
+      type: "blaze_orb",
+      x: p.x + forwardX * 26,
+      y: p.y + forwardY * 26,
+      vx: forwardX * speed,
+      vy: forwardY * speed,
+      radius: 11,
+      damage: 100,
+      life: life,
+      maxLife: life,
+      color: "#f97316",
+      isSpecialFlame: true
+    });
+  }
+
+  // フレームごとの実戦闘効果適用（ブレイズ連射・ヴァイパー透明＆連射・タイタン軽減＆反射＆ノックバック無効）
+  function applyRealtimeCombatEffects(dt) {
+    const p = getBattlePlayerEntity();
+    if (!p || p.dead) return;
+
+    const skill = battleSkillRuntime.skill;
+    if (!battleSkillRuntime.isActive || !skill) return;
+
+    // 1. ブレイズ（インフェルノ・ラッシュ）：5秒間 1発100ダメージの火炎弾を大量連射
+    if (skill.charId === "blaze") {
+      battleSkillRuntime.flameTickAcc += dt;
+      while (battleSkillRuntime.flameTickAcc >= 0.075) {
+        battleSkillRuntime.flameTickAcc -= 0.075;
+        spawnBlazeInfernoFlame(p);
+      }
+    }
+
+    // 2. ヴァイパー（ヴェノム・ステルス）：3秒間 透明化 ＋ 攻撃の高速連射が可能
+    if (skill.charId === "viper") {
+      if (battleSkillRuntime.viperSavedAlpha === null) {
+        battleSkillRuntime.viperSavedAlpha = (typeof p.alpha === "number") ? p.alpha : 1;
+      }
+      p.alpha = 0.22; // 自分にはうっすら見え、敵からはステルス扱い
+      p.isStealth = true;
+      p.stealthTimer = Math.max(p.stealthTimer || 0, 0.2);
+      p.invisibleTimer = Math.max(p.invisibleTimer || 0, 0.2);
+      p.revealedTimer = 0; // 攻撃しても透明が解けない！
+
+      // 弾薬常時満タン＆攻撃クールダウンを極限短縮して連射可能に
+      p.ammo = p.maxAmmo || 3;
+      if (typeof p.attackCooldown === "number" && p.attackCooldown > 0.08) {
+        p.attackCooldown = 0.08;
+      }
+    }
+
+    // 3. タイタン（タイタニック・アーマー）：5秒間 60%軽減 ＋ 30%弾き返し ＋ ノックバック無効
+    if (skill.charId === "titan") {
+      p.knockbackImmune = true;
+      // ノックバックによる吹き飛び速度を毎フレーム即座に打ち消す
+      if (typeof p.kbVx === "number") p.kbVx = 0;
+      if (typeof p.kbVy === "number") p.kbVy = 0;
+      if (typeof p.knockbackX === "number") p.knockbackX = 0;
+      if (typeof p.knockbackY === "number") p.knockbackY = 0;
+
+      // HP減少量を検知して「60%軽減（減少分の60%を即回復）」＋「元のダメージの30%を近くの敵へ反射」
+      if (typeof p.hp === "number") {
+        if (battleSkillRuntime.titanLastHp !== null && p.hp < battleSkillRuntime.titanLastHp) {
+          const rawLoss = battleSkillRuntime.titanLastHp - p.hp;
+          const healBack = Math.round(rawLoss * 0.60);
+          const reflectDmg = Math.round(rawLoss * 0.30);
+
+          p.hp = Math.min(p.maxHp || 99999, p.hp + healBack);
+
+          if (reflectDmg > 0) {
+            const entities = getBattleAllEntities();
+            let nearestEnemy = null;
+            let bestDist = Infinity;
+            for (let i = 0; i < entities.length; i++) {
+              const ent = entities[i];
+              if (!ent || ent.dead || ent.id === p.id || ent.team === p.team) continue;
+              const d = Math.hypot((ent.x || 0) - (p.x || 0), (ent.y || 0) - (p.y || 0));
+              if (d < bestDist) {
+                bestDist = d;
+                nearestEnemy = ent;
+              }
+            }
+            if (nearestEnemy && typeof nearestEnemy.hp === "number") {
+              nearestEnemy.hp = Math.max(0, nearestEnemy.hp - reflectDmg);
+            }
+          }
+        }
+        battleSkillRuntime.titanLastHp = p.hp;
       }
     }
   }
-
-  window.applySpecialSkillIncomingDamage = function(rawDamage, attackerObj, targetObj) {
-    let dmg = Number(rawDamage) || 0;
-    if (window.activeSpecialSkillEffect.titanArmorActive) {
-      const reflected = Math.round(dmg * 0.30);
-      dmg = Math.round(dmg * 0.40);
-      if (attackerObj && typeof attackerObj.hp === "number" && reflected > 0) {
-        attackerObj.hp = Math.max(0, attackerObj.hp - reflected);
-      }
-    }
-    return dmg;
-  };
 
   function triggerSpecialSkillActivation() {
     if (!battleSkillRuntime.skill) return;
     if (battleSkillRuntime.isActive || battleSkillRuntime.cooldownRemainSec > 0) return;
 
+    const p = getBattlePlayerEntity();
     battleSkillRuntime.isActive = true;
     battleSkillRuntime.activeRemainSec = battleSkillRuntime.skill.durationSec;
     battleSkillRuntime.flameTickAcc = 0;
+    battleSkillRuntime.titanLastHp = (p && typeof p.hp === "number") ? p.hp : null;
     syncGlobalSkillEffectFlags();
+    applyRealtimeCombatEffects(0.016);
 
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -618,7 +760,7 @@
         position: fixed;
         right: 175px;
         bottom: 118px;
-        z-index: 9600;
+        z-index: 2147483000;
         width: 68px;
         height: 68px;
         border-radius: 999px;
@@ -644,26 +786,27 @@
     hudBtn.style.display = "flex";
 
     const nowMs = performance.now();
-    const dt = Math.min(0.5, Math.max(0, (nowMs - battleSkillRuntime.lastTickMs) / 1000));
+    const dt = Math.min(0.25, Math.max(0, (nowMs - battleSkillRuntime.lastTickMs) / 1000));
     battleSkillRuntime.lastTickMs = nowMs;
 
     if (battleSkillRuntime.isActive) {
       battleSkillRuntime.activeRemainSec -= dt;
-
-      if (skill.charId === "blaze") {
-        battleSkillRuntime.flameTickAcc += dt;
-        while (battleSkillRuntime.flameTickAcc >= 0.11) {
-          battleSkillRuntime.flameTickAcc -= 0.11;
-          if (typeof window.firePlayerBullet === "function") {
-            try { window.firePlayerBullet({ damage: 100, isSpecialFlame: true }); } catch (e) {}
-          }
-        }
-      }
+      applyRealtimeCombatEffects(dt);
 
       if (battleSkillRuntime.activeRemainSec <= 0) {
+        const p = getBattlePlayerEntity();
+        if (p && battleSkillRuntime.viperSavedAlpha !== null) {
+          p.alpha = battleSkillRuntime.viperSavedAlpha;
+          battleSkillRuntime.viperSavedAlpha = null;
+        }
+        if (p) {
+          p.isStealth = false;
+          p.knockbackImmune = false;
+        }
         battleSkillRuntime.isActive = false;
         battleSkillRuntime.activeRemainSec = 0;
         battleSkillRuntime.cooldownRemainSec = skill.cooldownSec;
+        battleSkillRuntime.titanLastHp = null;
         syncGlobalSkillEffectFlags();
       }
     } else if (battleSkillRuntime.cooldownRemainSec > 0) {
@@ -697,7 +840,8 @@
     }
   }
 
-  function mainTickLoop() {
+  // バトル中の滑らかな動作のため requestAnimationFrame で毎フレーム更新
+  function frameLoop() {
     const inLobby = isHomeLobbyVisible();
     const coinBadge = ensureCoinHudBadge();
     coinBadge.style.display = inLobby ? "flex" : "none";
@@ -706,8 +850,8 @@
     }
     syncCharDetailSpecialSkillCard();
     updateBattleSkillHud(!inLobby);
+    requestAnimationFrame(frameLoop);
   }
 
-  setTimeout(mainTickLoop, 200);
-  setInterval(mainTickLoop, 100);
+  requestAnimationFrame(frameLoop);
 })();
