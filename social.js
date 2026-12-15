@@ -3464,16 +3464,17 @@ let unlockedCharIcon = false;
     ctx.restore();
   }
 
-// 同レアリティ60% / 1個上20% / 2個上10% / エメラルド10個 10% で抽選
+// アイコン確率を下げ、100コイン・500コイン・高レア限定1000コイン・エメラルド10個を抽選
   function rollIconForSpecificRarity(baseRarityIdx) {
     const roll = Math.random() * 100;
+    const rObj = RARITIES[baseRarityIdx] || RARITIES[0];
+    const isHighRarity = baseRarityIdx >= 4; // レジェンダリー以上の高レアリティ判定
 
     // 10%：エメラルド10個
     if (roll < 10) {
       if (typeof window.addEmeraldBalance === "function") {
         window.addEmeraldBalance(10);
       }
-      const rObj = RARITIES[baseRarityIdx] || RARITIES[0];
       return {
         isEmerald: true,
         emeraldAmount: 10,
@@ -3483,19 +3484,53 @@ let unlockedCharIcon = false;
       };
     }
 
-    // 残り90%：同レア60% / 1個上20% / 2個上10%
+    // コイン抽選枠（アイコン確率を下げた分をここに割り当て）
+    let coinAmount = 0;
+    if (isHighRarity) {
+      // 高レアリティ時：15%で1000コイン、15%で500コイン、20%で100コイン（計50%がコイン）
+      if (roll < 25) {
+        coinAmount = 1000;
+      } else if (roll < 40) {
+        coinAmount = 500;
+      } else if (roll < 60) {
+        coinAmount = 100;
+      }
+    } else {
+      // 通常〜中レアリティ時：35%で100コイン、10%で500コイン（計45%がコイン）
+      if (roll < 45) {
+        coinAmount = 100;
+      } else if (roll < 55) {
+        coinAmount = 500;
+      }
+    }
+
+    if (coinAmount > 0) {
+      if (typeof window.addCoinBalance === "function") {
+        window.addCoinBalance(coinAmount);
+      }
+      return {
+        isCoin: true,
+        coinAmount: coinAmount,
+        rarityObj: rObj,
+        icon: { id: `coin_${coinAmount}`, name: `🪙 ${coinAmount} コイン`, rarity: rObj.id },
+        isNew: true
+      };
+    }
+
+    // 残り（40%〜45%）：アイコン抽選（同レア / 1個上 / 2個上）
+    const iconRoll = Math.random() * 100;
     let targetIdx = baseRarityIdx;
-    if (roll < 70) {
+    if (iconRoll < 65) {
       targetIdx = baseRarityIdx;
-    } else if (roll < 90) {
+    } else if (iconRoll < 90) {
       targetIdx = Math.min(RARITIES.length - 1, baseRarityIdx + 1);
     } else {
       targetIdx = Math.min(RARITIES.length - 1, baseRarityIdx + 2);
     }
 
-    const rObj = RARITIES[targetIdx] || RARITIES[0];
+    const iconRarityObj = RARITIES[targetIdx] || RARITIES[0];
     const pool = (typeof GACHA_ICONS_100 !== "undefined" ? GACHA_ICONS_100 : PIXEL_ICONS)
-      .filter((ic) => ic && !ic.charId && ic.rarity === rObj.id);
+      .filter((ic) => ic && !ic.charId && ic.rarity === iconRarityObj.id);
     const unowned = pool.filter((ic) => !state.unlockedIconIds.includes(ic.id));
     const candidates = unowned.length > 0 ? unowned : (pool.length > 0 ? pool : PIXEL_ICONS.filter((ic) => !ic.charId));
     const picked = candidates[Math.floor(Math.random() * candidates.length)] || PIXEL_ICONS[0];
@@ -3507,7 +3542,8 @@ let unlockedCharIcon = false;
 
     return {
       isEmerald: false,
-      rarityObj: rObj,
+      isCoin: false,
+      rarityObj: iconRarityObj,
       icon: picked,
       isNew
     };
