@@ -255,41 +255,43 @@
   }
 
   // ==========================================================================
-  // キャラ詳細画面の「体力 (HP)」カードの真上に直接配置（DOM構造に依存しない確実版）
+  // キャラ詳細画面の「体力 (HP)」カードの真上に最前面で配置
   // ==========================================================================
   let lastDetailRenderKey = "";
 
   function isCharDetailScreenOpen() {
-    const btns = document.querySelectorAll("button, div, span");
-    for (let i = 0; i < btns.length; i++) {
-      const el = btns[i];
+    // 画面内の全要素から「一覧へ戻る」というテキストが実際に画面に見えているか判定
+    const all = document.querySelectorAll("button, a, div, span");
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
       if (!el || el.id === "bsCharDetailSpecialSkillCard") continue;
-      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-      if (txt.includes("一覧へ戻る") && txt.length <= 25) {
-        const st = window.getComputedStyle(el);
-        if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0) {
-          const r = el.getBoundingClientRect();
-          if (r.width > 20 && r.height > 10) return true;
-        }
+      if (el.children.length > 2) continue;
+      const txt = (el.textContent || "").trim();
+      if (!txt.includes("一覧へ戻る")) continue;
+      const st = window.getComputedStyle(el);
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") === 0) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 10 && r.height > 10 && r.top >= 0 && r.top < 150) {
+        return true;
       }
     }
     return false;
   }
 
-  // 右側にある「体力 (HP)」ボックスの座標（left, top, width）を直接計測
+  // 右側の「体力 (HP)」ボックスの正確な座標と幅を計測
   function measureHpBoxRect() {
     const all = document.querySelectorAll("div, section");
     let bestRect = null;
     for (let i = 0; i < all.length; i++) {
       const el = all[i];
       if (!el || el.id === "bsCharDetailSpecialSkillCard") continue;
-      const txt = (el.textContent || "");
+      const txt = el.textContent || "";
       if (!txt.includes("体力") || !txt.includes("HP")) continue;
-      if (txt.includes("通常攻撃") || txt.includes("ウルト")) continue; // 親コンテナ全体は除外
+      if (txt.includes("通常攻撃") || txt.includes("ウルト")) continue;
       const st = window.getComputedStyle(el);
       if (st.display === "none" || st.visibility === "hidden") continue;
       const r = el.getBoundingClientRect();
-      if (r.left > window.innerWidth * 0.45 && r.width >= 240 && r.height >= 40 && r.height <= 130) {
+      if (r.left > window.innerWidth * 0.45 && r.width >= 200 && r.height >= 35 && r.height <= 140) {
         if (!bestRect || r.width > bestRect.width) {
           bestRect = r;
         }
@@ -299,21 +301,24 @@
   }
 
   function detectDetailScreenCharId() {
+    // 右上の「〇〇を選択！」ボタンや上部ヘッダーの英字キャラ名から特定
     const all = document.querySelectorAll("button, div, span, h1, h2");
     for (let i = 0; i < all.length; i++) {
       const el = all[i];
-      const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (el.children.length > 2) continue;
+      const txt = (el.textContent || "").trim();
       if (txt.includes("を選択") && txt.length <= 25) {
         const r = el.getBoundingClientRect();
-        if (r.width > 30 && r.top >= 0 && r.top < 140) {
+        if (r.width > 20 && r.top >= 0 && r.top < 140) {
           return normalizeCharId(txt);
         }
       }
     }
     for (let i = 0; i < all.length; i++) {
       const el = all[i];
+      if (el.children.length > 1) continue;
       const r = el.getBoundingClientRect();
-      if (r.left < window.innerWidth * 0.45 && r.top > 120 && r.top < 360 && r.height >= 20) {
+      if (r.top >= 0 && r.top < 120 && r.left > window.innerWidth * 0.3 && r.right < window.innerWidth * 0.7) {
         const cid = normalizeCharId(el.textContent);
         if (["blaze", "viper", "titan", "saital", "eric", "frost", "pom", "centaur", "rearn", "forever", "magnarts"].includes(cid)) {
           return cid;
@@ -345,24 +350,25 @@
       document.body.appendChild(card);
     }
 
-    // 体力(HP)ボックスのすぐ上に座標と横幅をぴったり合わせて配置
+    // 「体力 (HP)」ボックスのすぐ上（画面右上側）に最前面 z-index でピタッと配置
     const cardLeft = hpRect ? Math.round(hpRect.left) : Math.round(window.innerWidth * 0.56);
     const cardWidth = hpRect ? Math.round(hpRect.width) : Math.round(window.innerWidth * 0.41);
-    const cardBottomY = hpRect ? Math.max(82, Math.round(hpRect.top - 10)) : 195;
+    const cardTop = hpRect ? Math.max(82, Math.round(hpRect.top - 78)) : 122;
 
     card.style.cssText = `
       position: fixed;
       left: ${cardLeft}px;
+      top: ${cardTop}px;
       width: ${cardWidth}px;
-      bottom: ${Math.max(100, window.innerHeight - cardBottomY)}px;
-      z-index: 10060;
+      z-index: 2147483000;
       box-sizing: border-box;
-      background: rgba(15, 23, 42, 0.94);
-      border: 1.5px solid ${skill && st.unlocked[activeChar] ? skill.color : "rgba(148, 163, 184, 0.35)"};
+      background: rgba(15, 23, 42, 0.96);
+      border: 1.5px solid ${skill && st.unlocked[activeChar] ? skill.color : "rgba(148, 163, 184, 0.38)"};
       border-radius: 14px;
-      padding: 9px 14px;
+      padding: 8px 13px;
       color: #ffffff;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
+      pointer-events: auto;
     `;
 
     const renderKey = `${activeChar}_${coinBal}_${!!st.unlocked[activeChar]}_${!!st.equipped[activeChar]}`;
@@ -395,7 +401,7 @@
            color: ${canAfford ? "#090d16" : "#fca5a5"};
            font-weight: 900;
            font-size: 11px;
-           padding: 5px 12px;
+           padding: 4px 11px;
            border-radius: 9px;
            cursor: ${canAfford ? "pointer" : "not-allowed"};
            white-space: nowrap;
@@ -409,7 +415,7 @@
            color: #ffffff;
            font-weight: 900;
            font-size: 11px;
-           padding: 5px 12px;
+           padding: 4px 11px;
            border-radius: 9px;
            cursor: pointer;
            white-space: nowrap;
@@ -419,20 +425,20 @@
          </button>`;
 
     card.innerHTML = `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:3px;">
         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:15px;">${skill.icon}</span>
-          <span style="font-size:13px; font-weight:900; color:${skill.color};">${skill.name}</span>
-          <span style="font-size:10px; font-weight:800; color:#cbd5e1; background:rgba(255,255,255,0.08); padding:1px 7px; border-radius:999px;">
+          <span style="font-size:14px;">${skill.icon}</span>
+          <span style="font-size:12px; font-weight:900; color:${skill.color};">${skill.name}</span>
+          <span style="font-size:10px; font-weight:800; color:#cbd5e1; background:rgba(255,255,255,0.08); padding:1px 6px; border-radius:999px;">
             ${skill.durationSec}秒 / CT ${skill.cooldownSec}秒
           </span>
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div style="display:flex; align-items:center; gap:7px;">
           ${!isUnlocked ? `<span style="font-size:11px; font-weight:900; color:${canAfford ? "#fde047" : "#f87171"};">所持 🪙${coinBal}</span>` : ""}
           ${actionBtnHtml}
         </div>
       </div>
-      <div style="font-size:11px; line-height:1.38; color:#cbd5e1;">
+      <div style="font-size:10.5px; line-height:1.35; color:#cbd5e1;">
         ${skill.desc}
       </div>
     `;
