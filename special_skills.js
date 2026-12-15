@@ -8,7 +8,6 @@
   const COIN_STORAGE_KEY = "shadowBrawl_coinWallet_v1";
   const SKILL_STATE_KEY = "shadowBrawl_specialSkillsState_v1";
 
-  // 実装済み3キャラのスペシャルスキル定義（他8キャラは今後実装予定）
   const SPECIAL_SKILLS_DB = {
     blaze: {
       id: "blaze_inferno_rush",
@@ -67,7 +66,6 @@
     return `${SKILL_STATE_KEY}_${getCurrentUid()}`;
   }
 
-  // コイン所持数管理（初期値0、ダークアワードから100/500/1000コイン獲得）
   window.getCoinBalance = function() {
     try {
       const raw = localStorage.getItem(getCoinKey());
@@ -141,11 +139,24 @@
     const saved = localStorage.getItem("selectedBrawler") || localStorage.getItem("shadowBrawl_selectedChar");
     if (saved) return normalizeCharId(saved);
 
-    // 画面上のキャラ名表示から推測
+    // 画面中央のキャラ名表示から読み取る
     const bodyTxt = document.body ? document.body.innerText : "";
-    if (bodyTxt.includes("BLAZE") || bodyTxt.includes("ブレイズ")) return "blaze";
-    if (bodyTxt.includes("VIPER") || bodyTxt.includes("ヴァイパー")) return "viper";
-    if (bodyTxt.includes("TITAN") || bodyTxt.includes("タイタン")) return "titan";
+    const pairs = [
+      ["magnarts", "MAGNARTS"], ["magnarts", "マグナーツ"],
+      ["frost", "FROST"], ["frost", "フロスト"],
+      ["blaze", "BLAZE"], ["blaze", "ブレイズ"],
+      ["viper", "VIPER"], ["viper", "ヴァイパー"],
+      ["titan", "TITAN"], ["titan", "タイタン"],
+      ["saital", "SAITAL"], ["saital", "サイタル"],
+      ["eric", "ERIC"], ["eric", "エリック"],
+      ["pom", "POM"], ["pom", "ポム"],
+      ["centaur", "CENTAUR"], ["centaur", "ケンタウロス"],
+      ["rearn", "REARN"], ["rearn", "リアーン"],
+      ["forever", "FOREVER"], ["forever", "フォーエバー"]
+    ];
+    for (const [cid, kw] of pairs) {
+      if (bodyTxt.includes(kw)) return cid;
+    }
     return "frost";
   }
 
@@ -232,33 +243,59 @@
   }
 
   // ==========================================================================
-  // キャラ選択画面への「⚡ スペシャルスキル解放・装備」パネル自動組み込み
+  // キャラ選択モーダルが開いている時だけ「⚡ スペシャルスキル解放・装備」を表示
   // ==========================================================================
   let lastInjectedCharKey = "";
 
-  function injectSpecialSkillIntoCharSelect() {
-    // キャラ選択画面（モーダルまたはオーバーレイ）が開いているか探す
-    const modals = Array.from(document.querySelectorAll("div")).filter((el) => {
-      if (!el || el.id === "bsEmeraldShopModal" || el.id === "bsGameSettingsModal") return false;
+  function findOpenCharSelectModal() {
+    // すでに別モーダル（ショップ・設定・バックパック）が開いていたら除外
+    const shopM = document.getElementById("bsEmeraldShopModal");
+    if (shopM && shopM.style.display !== "none") return null;
+    const setM = document.getElementById("bsGameSettingsModal");
+    if (setM && setM.style.display !== "none") return null;
+
+    // キャラ選択画面は複数のキャラ名（例：ブレイズ と フロスト 等）が同時に並び、かつ「PLAY !」ボタンは画面に見えていない
+    const candidates = Array.from(document.querySelectorAll("div, section")).filter((el) => {
+      if (!el || el.id === "bsCharSelectSpecialSkillBox") return false;
       const st = window.getComputedStyle(el);
-      if (st.display === "none" || st.visibility === "hidden") return false;
+      if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity || "1") === 0) return false;
+      // モーダル（position: fixed または zIndex が高いオーバーレイ）に限定！ホーム画面本体を除外
+      if (st.position !== "fixed" && st.position !== "absolute") return false;
+      const z = parseInt(st.zIndex || "0", 10);
+      if (!Number.isFinite(z) || z < 10) return false;
+
       const r = el.getBoundingClientRect();
-      if (r.width < window.innerWidth * 0.65 || r.height < window.innerHeight * 0.65) return false;
+      if (r.width < window.innerWidth * 0.6 || r.height < window.innerHeight * 0.6) return false;
+
       const txt = el.innerText || "";
-      return (txt.includes("キャラ選択") || txt.includes("BRAWLERS") || txt.includes("選択中")) &&
-             (txt.includes("ブレイズ") || txt.includes("ヴァイパー") || txt.includes("タイタン") || txt.includes("フロスト"));
+      if (txt.includes("PLAY !") || txt.includes("PLAY!")) return false;
+
+      // キャラ一覧らしく、少なくとも3キャラ以上の名前が含まれていること
+      const names = ["ブレイズ", "ヴァイパー", "タイタン", "サイタル", "エリック", "フロスト", "ポム", "ケンタウロス", "リアーン", "フォーエバー", "マグナーツ"];
+      let hitCount = 0;
+      for (const n of names) {
+        if (txt.includes(n)) hitCount++;
+      }
+      return hitCount >= 3;
     });
 
-    if (modals.length === 0) {
+    return candidates.length > 0 ? candidates[candidates.length - 1] : null;
+  }
+
+  function injectSpecialSkillIntoCharSelect() {
+    const targetModal = findOpenCharSelectModal();
+    const existingBox = document.getElementById("bsCharSelectSpecialSkillBox");
+
+    // キャラ選択モーダルが閉じているときは即座に消す（ホーム画面には絶対出さない）
+    if (!targetModal) {
+      if (existingBox) existingBox.remove();
       lastInjectedCharKey = "";
       return;
     }
 
-    const targetModal = modals[modals.length - 1];
     const modalTxt = targetModal.innerText || "";
-
-    // 現在キャラ選択画面でフォーカスされているキャラを特定
     let activeChar = getSelectedCharId();
+
     const charKeywords = [
       ["blaze", "ブレイズ"],
       ["viper", "ヴァイパー"],
@@ -284,7 +321,7 @@
     const skill = SPECIAL_SKILLS_DB[activeChar];
     const renderKey = `${activeChar}_${coinBal}_${!!st.unlocked[activeChar]}_${!!st.equipped[activeChar]}`;
 
-    let box = targetModal.querySelector("#bsCharSelectSpecialSkillBox");
+    let box = existingBox;
     if (box && lastInjectedCharKey === renderKey) return;
     lastInjectedCharKey = renderKey;
 
@@ -292,19 +329,22 @@
       box = document.createElement("div");
       box.id = "bsCharSelectSpecialSkillBox";
       box.style.cssText = `
-        margin: 12px auto;
-        max-width: 560px;
-        width: calc(100% - 24px);
-        background: linear-gradient(180deg, rgba(30,41,59,0.96) 0%, rgba(15,23,42,0.98) 100%);
+        position: fixed;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        max-width: 580px;
+        width: calc(100% - 28px);
+        background: linear-gradient(180deg, rgba(15,23,42,0.97) 0%, rgba(2,6,23,0.99) 100%);
         border: 2px solid #eab308;
         border-radius: 16px;
         padding: 12px 14px;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.85);
         color: #ffffff;
         box-sizing: border-box;
-        z-index: 50;
+        z-index: 10050;
       `;
-      targetModal.appendChild(box);
+      document.body.appendChild(box);
     }
 
     if (!skill) {
@@ -407,18 +447,14 @@
     lastTickMs: performance.now()
   };
 
-  // ゲーム本体から参照できる現在のスペスキ状態フラグ
   window.activeSpecialSkillEffect = {
     isActive: false,
     skillId: null,
     charId: null,
-    // ブレイズ：アンバー風火炎放射（1発100ダメージ高速連射）
     blazeFlameActive: false,
     blazeFlameDamage: 100,
-    // ヴァイパー：3秒間透明＋連射可能
     viperStealthActive: false,
     viperRapidFire: false,
-    // タイタン：5秒間60%軽減＋30%弾き返し＋ノックバック無効
     titanArmorActive: false,
     damageReductionRatio: 0,
     reflectRatio: 0,
@@ -450,30 +486,24 @@
     eff.reflectRatio = eff.titanArmorActive ? 0.30 : 0;
     eff.knockbackImmune = eff.titanArmorActive;
 
-    // プレイヤーオブジェクトがグローバルに存在する場合の直接ステータス連動
     const p = window.player || (window.gameState && window.gameState.player);
     if (p) {
       p.isStealth = eff.viperStealthActive;
       p.knockbackImmune = eff.knockbackImmune;
       p.damageReduction = eff.damageReductionRatio;
       p.damageReflect = eff.reflectRatio;
-      if (eff.viperRapidFire) {
-        p.ammo = p.maxAmmo || 3;
-        p.reloadTimer = 0;
-      }
-      if (eff.blazeFlameActive) {
+      if (eff.viperRapidFire || eff.blazeFlameActive) {
         p.ammo = p.maxAmmo || 3;
         p.reloadTimer = 0;
       }
     }
   }
 
-  // タイタンの60%軽減＆30%反射ダメージ計算ヘルパー（ゲーム本体から呼べる＆フック連動）
   window.applySpecialSkillIncomingDamage = function(rawDamage, attackerObj, targetObj) {
     let dmg = Number(rawDamage) || 0;
     if (window.activeSpecialSkillEffect.titanArmorActive) {
       const reflected = Math.round(dmg * 0.30);
-      dmg = Math.round(dmg * 0.40); // 60%軽減 → 受けるのは40%
+      dmg = Math.round(dmg * 0.40);
       if (attackerObj && typeof attackerObj.hp === "number" && reflected > 0) {
         attackerObj.hp = Math.max(0, attackerObj.hp - reflected);
       }
@@ -490,7 +520,6 @@
     battleSkillRuntime.flameTickAcc = 0;
     syncGlobalSkillEffectFlags();
 
-    // 発動SE（軽快なパワーアップ音）
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
@@ -510,7 +539,6 @@
     } catch (e) {}
   }
 
-  // バトル画面右下に丸型の「⚡」スペスキボタンを表示・更新
   function updateBattleSkillHud(inBattle) {
     let hudBtn = document.getElementById("bsBattleSpecialSkillBtn");
 
@@ -572,7 +600,6 @@
 
     hudBtn.style.display = "flex";
 
-    // タイマー進行（0.1秒刻み）
     const nowMs = performance.now();
     const dt = Math.min(0.5, Math.max(0, (nowMs - battleSkillRuntime.lastTickMs) / 1000));
     battleSkillRuntime.lastTickMs = nowMs;
@@ -580,7 +607,6 @@
     if (battleSkillRuntime.isActive) {
       battleSkillRuntime.activeRemainSec -= dt;
 
-      // ブレイズ発動中はアンバーのように高速で火炎弾（1発100ダメージ）を自動連続発射
       if (skill.charId === "blaze") {
         battleSkillRuntime.flameTickAcc += dt;
         while (battleSkillRuntime.flameTickAcc >= 0.11) {
@@ -601,7 +627,6 @@
       battleSkillRuntime.cooldownRemainSec = Math.max(0, battleSkillRuntime.cooldownRemainSec - dt);
     }
 
-    // ボタンの見た目更新
     if (battleSkillRuntime.isActive) {
       hudBtn.style.borderColor = skill.color;
       hudBtn.style.boxShadow = `0 0 24px ${skill.glow}, 0 4px 0 #090d16`;
@@ -629,7 +654,6 @@
     }
   }
 
-  // 全体の定期同期ループ（0.1秒間隔でタイマー＆画面状態をスムーズ更新）
   function mainTickLoop() {
     const inLobby = isHomeLobbyVisible();
     const coinBadge = ensureCoinHudBadge();
@@ -637,6 +661,9 @@
     if (inLobby) {
       updateCoinHudUI();
       injectSpecialSkillIntoCharSelect();
+    } else {
+      const box = document.getElementById("bsCharSelectSpecialSkillBox");
+      if (box) box.remove();
     }
     updateBattleSkillHud(!inLobby);
   }
