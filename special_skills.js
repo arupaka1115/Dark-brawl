@@ -1,5 +1,5 @@
 // ============================================================================
-// special_skills.js - 8キャラ対応（凍結Y位置上方補正・エリック範囲適正化・ケンタウロス2回・ポム20%/CT42s）
+// special_skills.js - 9キャラ対応（ブレイズオート追尾/専用エイム線・レアーン5発化＆5Wayエイム線追加版）
 // ============================================================================
 (function installSpecialSkillSystem() {
   if (window._specialSkillSystemInstalled) return;
@@ -22,7 +22,7 @@
       color: "#f97316",
       glow: "rgba(249, 115, 22, 0.75)",
       icon: "🔥",
-      desc: "5秒間、通常攻撃のエイム方向にリロードを徐々に消費しながら1発100ダメージの火炎弾を連続発射する。（CT: 26秒）"
+      desc: "5秒間、専用エイム線を表示しリロードを徐々に消費しながら火炎弾を連続発射する。エイム操作中はその方向へ、操作しなければ自動で最寄りの敵を追尾する。（CT: 26秒）"
     },
     viper: {
       id: "viper_venom_stealth",
@@ -128,6 +128,21 @@
       glow: "rgba(245, 158, 11, 0.85)",
       icon: "🐎",
       desc: "最大2回まで使用可能。毎秒8mの速度で約15m高速ダッシュする。（2回使用後 CT: 29秒）"
+    },
+    rearn: {
+      id: "rearn_prism_barrage",
+      charId: "rearn",
+      charName: "レアーン",
+      name: "プリズム・バラージ",
+      cost: 1000,
+      durationSec: 5,
+      cooldownSec: 22,
+      maxCharges: 1,
+      aimable: false,
+      color: "#06b6d4",
+      glow: "rgba(6, 182, 212, 0.85)",
+      icon: "💠",
+      desc: "5秒間、エイム線が5Wayプリズムラインに変化し、通常攻撃で発射する玉が2つから5つに増加する。（CT: 22秒）"
     }
   };
 
@@ -223,7 +238,7 @@
     if (s.includes("frost") || s.includes("フロスト")) return "frost";
     if (s.includes("pom") || s.includes("ポム") || s.includes("リル")) return "pom";
     if (s.includes("centaur") || s.includes("ケンタウロス")) return "centaur";
-    if (s.includes("rearn") || s.includes("リアーン")) return "rearn";
+    if (s.includes("rearn") || s.includes("リアーン") || s.includes("レアーン")) return "rearn";
     if (s.includes("forever") || s.includes("フォーエバー")) return "forever";
     if (s.includes("magnarts") || s.includes("マグナーツ")) return "magnarts";
     return s;
@@ -285,7 +300,7 @@
       ["eric", "ERIC"], ["eric", "エリック"],
       ["pom", "POM"], ["pom", "ポム"],
       ["centaur", "CENTAUR"], ["centaur", "ケンタウロス"],
-      ["rearn", "REARN"], ["rearn", "リアーン"],
+      ["rearn", "REARN"], ["rearn", "リアーン"], ["rearn", "レアーン"],
       ["forever", "FOREVER"], ["forever", "フォーエバー"]
     ];
     for (const [cid, kw] of pairs) {
@@ -801,8 +816,11 @@
   // ==========================================================================
   const aimStickState = {
     isAiming: false,
+    hasMoved: false,
     aimAngle: null,
     pointerId: null,
+    startX: 0,
+    startY: 0,
     justReleasedShot: false
   };
 
@@ -810,6 +828,7 @@
     if (e.target && e.target.id === "bsBattleSpecialSkillBtn") return;
     if (e.clientX > window.innerWidth * 0.5 && e.clientY > window.innerHeight * 0.45) {
       aimStickState.isAiming = true;
+      aimStickState.hasMoved = false;
       aimStickState.pointerId = e.pointerId;
       aimStickState.startX = e.clientX;
       aimStickState.startY = e.clientY;
@@ -821,6 +840,7 @@
       const dx = e.clientX - aimStickState.startX;
       const dy = e.clientY - aimStickState.startY;
       if (Math.hypot(dx, dy) > 8) {
+        aimStickState.hasMoved = true;
         aimStickState.aimAngle = Math.atan2(dy, dx);
       }
     }
@@ -829,6 +849,7 @@
   window.addEventListener("pointerup", (e) => {
     if (e.pointerId === aimStickState.pointerId) {
       aimStickState.isAiming = false;
+      aimStickState.hasMoved = false;
       aimStickState.pointerId = null;
       aimStickState.justReleasedShot = true;
     }
@@ -837,9 +858,83 @@
   window.addEventListener("pointercancel", (e) => {
     if (e.pointerId === aimStickState.pointerId) {
       aimStickState.isAiming = false;
+      aimStickState.hasMoved = false;
       aimStickState.pointerId = null;
     }
   }, true);
+
+  // ==========================================================================
+  // ブレイズの現在ターゲット角度計算（エイム動かしていればその方向、動かさなければオートで最寄りの敵を追尾）
+  // ==========================================================================
+  function getBlazeActiveAimAngle(p) {
+    if (!p) return 0;
+
+    // 1. スティックを動かしてエイム線を出している場合は、その出した方向へ撃つ
+    if (aimStickState.isAiming && aimStickState.hasMoved && typeof aimStickState.aimAngle === "number") {
+      p.facingAngle = aimStickState.aimAngle;
+      return aimStickState.aimAngle;
+    }
+
+    // 2. スティックを動かしていない場合はオートで一番近い敵を追尾する
+    const entities = getBattleAllEntities();
+    let nearestEnemy = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < entities.length; i++) {
+      const ent = entities[i];
+      if (!ent || ent.dead || ent.id === p.id || ent.team === p.team) continue;
+      const d = Math.hypot((ent.x || 0) - (p.x || 0), (ent.y || 0) - (p.y || 0));
+      if (d < bestDist) {
+        bestDist = d;
+        nearestEnemy = ent;
+      }
+    }
+
+    if (nearestEnemy) {
+      const autoAng = Math.atan2(nearestEnemy.y - p.y, nearestEnemy.x - p.x);
+      p.facingAngle = autoAng;
+      return autoAng;
+    }
+
+    return (typeof p.facingAngle === "number") ? p.facingAngle : 0;
+  }
+
+  // ==========================================================================
+  // レアーン（プリズム・バラージ）：スペスキ発動中の通常攻撃で弾が2発→5発に増加
+  // ==========================================================================
+  const rearnSeenProjectiles = new WeakSet();
+
+  function processRearnPrismBarrage(p, isRearnActive) {
+    const projs = getBattleProjectilesArray();
+    if (!p || !Array.isArray(projs)) return;
+
+    const currentLen = projs.length;
+    for (let i = 0; i < currentLen; i++) {
+      const pr = projs[i];
+      if (!pr || pr.dead || rearnSeenProjectiles.has(pr)) continue;
+      rearnSeenProjectiles.add(pr);
+
+      if (!isRearnActive || pr.ownerId !== p.id || pr.isRearnExtraShot) continue;
+
+      // 元の2発から合計5発になるよう、扇状に3発の追加プリズム弾を生成
+      const baseAngle = Math.atan2(pr.vy || 0, pr.vx || 1);
+      const speed = Math.hypot(pr.vx || 0, pr.vy || 0) || 740;
+      const extraOffsets = [-0.24, 0, 0.24];
+
+      for (let k = 0; k < extraOffsets.length; k++) {
+        const ang = baseAngle + extraOffsets[k];
+        const cloned = Object.assign({}, pr, {
+          x: p.x + Math.cos(ang) * 24,
+          y: p.y + Math.sin(ang) * 24,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          color: k === 1 ? "#22d3ee" : "#a855f7",
+          isRearnExtraShot: true
+        });
+        rearnSeenProjectiles.add(cloned);
+        projs.push(cloned);
+      }
+    }
+  }
 
   // ==========================================================================
   // サイタルの「魔導書」：自律移動 ＋ 緑色の小さな玉で味方を500回復
@@ -1188,7 +1283,7 @@
   // ==========================================================================
   // エリック（クロス・テンペスト）：適正サイズの2つの長方形X軌道・遠さ指定
   // ==========================================================================
-  const ERIC_SCALE = 2.0; // おかしいほど広かった5倍を適正な2.0倍へ修正
+  const ERIC_SCALE = 2.0;
   const ericCrossState = {
     active: false,
     timer: 0,
@@ -1204,8 +1299,8 @@
   const ericTrailParticles = [];
 
   function computeEricCrossRects(cx, cy, baseAngle) {
-    const halfLen = 110 * ERIC_SCALE * 0.5;  // 全長 220px
-    const halfWidth = 22 * ERIC_SCALE * 0.5; // 幅 44px
+    const halfLen = 110 * ERIC_SCALE * 0.5;
+    const halfWidth = 22 * ERIC_SCALE * 0.5;
 
     const buildRect = (angle) => {
       const cos = Math.cos(angle);
@@ -1429,8 +1524,82 @@
     const p = getBattlePlayerEntity();
     const entities = getBattleAllEntities();
     const sprite = getGrimoirePixelSprite();
+    const activeSk = battleSkillRuntime.isActive ? battleSkillRuntime.skill : null;
 
-    // 0. フロストの氷結波動＆凍結状態の敵氷塊エフェクト描画（キャラ本体に重ねるよう上方向オフセット補正）
+    // 0. ブレイズ発動中の専用火炎エイム線（手動エイム方向またはオート追尾ターゲット方向）
+    if (p && !p.dead && activeSk && activeSk.charId === "blaze") {
+      const ang = getBlazeActiveAimAngle(p);
+      const range = (Number(p.range) || 380);
+      const pScreen = worldToScreenPos(p.x, p.y - 10);
+      const tipScreen = worldToScreenPos(p.x + Math.cos(ang) * range, p.y - 10 + Math.sin(ang) * range);
+
+      ctx.save();
+      // 扇形の火炎放射予測ゾーン
+      const spread = 0.24;
+      const leftScreen = worldToScreenPos(p.x + Math.cos(ang - spread) * range, p.y - 10 + Math.sin(ang - spread) * range);
+      const rightScreen = worldToScreenPos(p.x + Math.cos(ang + spread) * range, p.y - 10 + Math.sin(ang + spread) * range);
+
+      ctx.beginPath();
+      ctx.moveTo(pScreen.x, pScreen.y);
+      ctx.lineTo(leftScreen.x, leftScreen.y);
+      ctx.lineTo(rightScreen.x, rightScreen.y);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(249, 115, 22, 0.18)";
+      ctx.fill();
+
+      // 中心の火炎エイムレーザー線
+      ctx.setLineDash([10, 6]);
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(pScreen.x, pScreen.y);
+      ctx.lineTo(tipScreen.x, tipScreen.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // ターゲット先端マーカー
+      ctx.beginPath();
+      ctx.arc(tipScreen.x, tipScreen.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#f97316";
+      ctx.fill();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 0.2. レアーン発動中の専用5Wayプリズムエイム線（5方向に広がるエイムライン）
+    if (p && !p.dead && activeSk && activeSk.charId === "rearn") {
+      const baseAng = (aimStickState.isAiming && aimStickState.hasMoved && typeof aimStickState.aimAngle === "number")
+        ? aimStickState.aimAngle
+        : (typeof p.facingAngle === "number" ? p.facingAngle : 0);
+      const range = (Number(p.range) || 420);
+      const pScreen = worldToScreenPos(p.x, p.y - 10);
+      const offsets = [-0.24, -0.12, 0, 0.12, 0.24];
+
+      ctx.save();
+      for (let k = 0; k < offsets.length; k++) {
+        const a = baseAng + offsets[k];
+        const endSp = worldToScreenPos(p.x + Math.cos(a) * range, p.y - 10 + Math.sin(a) * range);
+
+        ctx.strokeStyle = k % 2 === 0 ? "rgba(34, 211, 238, 0.85)" : "rgba(192, 132, 252, 0.85)";
+        ctx.lineWidth = k === 2 ? 3.5 : 2.5;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.moveTo(pScreen.x, pScreen.y);
+        ctx.lineTo(endSp.x, endSp.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(endSp.x, endSp.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = k % 2 === 0 ? "#22d3ee" : "#c084fc";
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 0.4. フロストの氷結波動＆凍結状態の敵氷塊エフェクト描画
     for (let i = 0; i < frostNovaWaves.length; i++) {
       const w = frostNovaWaves[i];
       const progress = 1 - (w.life / w.maxLife);
@@ -1450,7 +1619,6 @@
     for (const [enemyId, fState] of frozenEnemiesMap.entries()) {
       const enemy = entities.find((e) => e && e.id === enemyId && !e.dead);
       if (!enemy) continue;
-      // キャラの足元から胴体・頭中心へ22px上へ移動
       const sp = worldToScreenPos(enemy.x, enemy.y - 22);
       const r = 21 * Math.max(0.8, sp.zoom);
       ctx.save();
@@ -1744,7 +1912,8 @@
     titanArmorActive: false,
     damageReductionRatio: 0,
     reflectRatio: 0,
-    knockbackImmune: false
+    knockbackImmune: false,
+    rearnPrismActive: false
   };
 
   function resetBattleSkillRuntime() {
@@ -1794,6 +1963,7 @@
     eff.viperStealthActive = !!(sk && sk.charId === "viper");
     eff.viperRapidFire = !!(sk && sk.charId === "viper");
     eff.titanArmorActive = !!(sk && sk.charId === "titan");
+    eff.rearnPrismActive = !!(sk && sk.charId === "rearn");
 
     eff.damageReductionRatio = eff.titanArmorActive ? 0.60 : 0;
     eff.reflectRatio = eff.titanArmorActive ? 0.30 : 0;
@@ -1804,23 +1974,13 @@
     const projs = getBattleProjectilesArray();
     if (!p || !projs || p.dead) return;
 
-    const ammoCostPerFlame = 0.085;
+    // 徐々にリロードを消費（1発あたり 0.08 ゲージ消費）
+    const ammoCostPerFlame = 0.08;
     if (typeof p.ammo === "number" && p.ammo < ammoCostPerFlame) {
       return;
     }
 
-    const gs = getGameStateObj();
-    let angle = (typeof p.facingAngle === "number") ? p.facingAngle : 0;
-    if (aimStickState.isAiming && typeof aimStickState.aimAngle === "number") {
-      angle = aimStickState.aimAngle;
-      p.facingAngle = angle;
-    } else if (gs && typeof gs.aimAngle === "number") {
-      angle = gs.aimAngle;
-      p.facingAngle = angle;
-    } else if (typeof p.aimAngle === "number") {
-      angle = p.aimAngle;
-      p.facingAngle = angle;
-    }
+    const angle = getBlazeActiveAimAngle(p);
 
     if (typeof p.ammo === "number") {
       p.ammo = Math.max(0, p.ammo - ammoCostPerFlame);
@@ -1828,9 +1988,9 @@
     p.outOfCombatTimer = 0;
     p.revealedTimer = 1.5;
 
-    const spread = (Math.random() - 0.5) * 0.20;
+    const spread = (Math.random() - 0.5) * 0.16;
     const shotAngle = angle + spread;
-    const speed = 720;
+    const speed = 740;
     const range = p.range || 380;
     const life = range / speed;
     const forwardX = Math.cos(shotAngle);
@@ -1858,20 +2018,18 @@
     if (!p || p.dead) return;
 
     const skill = battleSkillRuntime.skill;
+    const isRearnActive = !!(battleSkillRuntime.isActive && skill && skill.charId === "rearn");
+    processRearnPrismBarrage(p, isRearnActive);
+
     if (!battleSkillRuntime.isActive || !skill) return;
 
-    // 1. ブレイズ
+    // 1. ブレイズ：エイム線を出している間はその方向へ、動かさなければオートで最寄りの敵を追尾しながらリロードを徐々に消費して発射
     if (skill.charId === "blaze") {
-      p.attackCooldown = 0.15;
-      const isFiringInput = aimStickState.isAiming || !!p.isAiming || !!p.isAttacking;
-      if (isFiringInput) {
-        battleSkillRuntime.flameTickAcc += dt;
-        while (battleSkillRuntime.flameTickAcc >= 0.075) {
-          battleSkillRuntime.flameTickAcc -= 0.075;
-          spawnBlazeAimedFlame(p);
-        }
-      } else {
-        battleSkillRuntime.flameTickAcc = 0.075;
+      p.attackCooldown = 0.14;
+      battleSkillRuntime.flameTickAcc += dt;
+      while (battleSkillRuntime.flameTickAcc >= 0.085) {
+        battleSkillRuntime.flameTickAcc -= 0.085;
+        spawnBlazeAimedFlame(p);
       }
     }
 
@@ -1967,7 +2125,7 @@
     battleSkillRuntime.chargesLeft = Math.max(0, battleSkillRuntime.chargesLeft - 1);
     battleSkillRuntime.isActive = true;
     battleSkillRuntime.activeRemainSec = skill.durationSec;
-    battleSkillRuntime.flameTickAcc = 0.075;
+    battleSkillRuntime.flameTickAcc = 0.085;
     battleSkillRuntime.titanLastHp = (p && typeof p.hp === "number") ? p.hp : null;
     battleSkillRuntime.saitalPrevAmmo = (p && typeof p.ammo === "number") ? p.ammo : null;
     aimStickState.justReleasedShot = false;
@@ -1983,6 +2141,8 @@
       triggerPomUltPartialCharge(p);
     } else if (skill.charId === "centaur") {
       startCentaurGallopDash(p);
+    } else if (skill.charId === "rearn" && p) {
+      spawnFloatingCombatText(p.x, p.y - 12, "💠 プリズム5連射！", "info");
     }
 
     syncGlobalSkillEffectFlags();
@@ -2174,10 +2334,14 @@
           battleSkillRuntime.cooldownRemainSec = skill.cooldownSec;
         }
       }
-    } else if (battleSkillRuntime.cooldownRemainSec > 0) {
-      battleSkillRuntime.cooldownRemainSec = Math.max(0, battleSkillRuntime.cooldownRemainSec - dt);
-      if (battleSkillRuntime.cooldownRemainSec === 0) {
-        battleSkillRuntime.chargesLeft = maxCharges;
+    } else {
+      const p = getBattlePlayerEntity();
+      if (p) processRearnPrismBarrage(p, false);
+      if (battleSkillRuntime.cooldownRemainSec > 0) {
+        battleSkillRuntime.cooldownRemainSec = Math.max(0, battleSkillRuntime.cooldownRemainSec - dt);
+        if (battleSkillRuntime.cooldownRemainSec === 0) {
+          battleSkillRuntime.chargesLeft = maxCharges;
+        }
       }
     }
 
