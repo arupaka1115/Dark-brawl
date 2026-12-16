@@ -451,6 +451,264 @@ const BRAWLER_ROSTER = [
         `
     }
 ];
+// ============================================================================
+// blaze_motions.js - ブレイズ（王族の骸骨王）バトル専用モーション描画
+// ============================================================================
+(function installBlazeBattleMotion() {
+  if (window._blazeBattleMotionInstalled) return;
+  window._blazeBattleMotionInstalled = true;
 
+  function getGameStateObj() {
+    if (typeof gameState !== "undefined" && gameState) return gameState;
+    if (window.gameState) return window.gameState;
+    return null;
+  }
+
+  function getBattlePlayerEntity() {
+    const gs = getGameStateObj();
+    if (gs) {
+      if (gs.player) return gs.player;
+      const list = gs.players || gs.brawlers || gs.entities || [];
+      if (Array.isArray(list)) {
+        const p = list.find((b) => b && b.isPlayer);
+        if (p) return p;
+      }
+    }
+    if (window.player) return window.player;
+    return null;
+  }
+
+  function isBattleActive() {
+    const gs = getGameStateObj();
+    const p = getBattlePlayerEntity();
+    if (!gs || !p) return false;
+    if (gs.isLobby || gs.isBattleCard || gs.showBattleCard || gs.gameOver || gs.isGameOver || gs.resultShown) {
+      return false;
+    }
+    return typeof p.x === "number" && typeof p.hp === "number";
+  }
+
+  function getOrCreateOverlay() {
+    let ov = document.getElementById("bsBlazeBattleMotionOverlay");
+    if (!ov) {
+      ov = document.createElement("canvas");
+      ov.id = "bsBlazeBattleMotionOverlay";
+      ov.style.cssText = `
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 2147482400;
+      `;
+      document.body.appendChild(ov);
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(window.innerWidth * dpr);
+    const h = Math.round(window.innerHeight * dpr);
+    if (ov.width !== w || ov.height !== h) {
+      ov.width = w;
+      ov.height = h;
+    }
+    return ov;
+  }
+
+  function worldToScreen(wx, wy) {
+    const gs = getGameStateObj();
+    const p = getBattlePlayerEntity();
+    const mainCanvas = document.querySelector("canvas:not(#bsSpecialSkillOverlayCanvas):not(#bsBlazeBattleMotionOverlay)");
+    const cam = (gs && (gs.camera || gs.cam)) || null;
+
+    if (mainCanvas) {
+      const rect = mainCanvas.getBoundingClientRect();
+      const cw = rect.width || window.innerWidth;
+      const ch = rect.height || window.innerHeight;
+      const zoom = (cam && typeof cam.zoom === "number") ? cam.zoom : 1;
+
+      if (cam && typeof cam.x === "number" && typeof cam.y === "number") {
+        const isCenterCam = p && Math.hypot(cam.x - p.x, cam.y - p.y) < Math.max(cw, ch) * 0.48;
+        if (isCenterCam) {
+          return { x: rect.left + cw * 0.5 + (wx - cam.x) * zoom, y: rect.top + ch * 0.5 + (wy - cam.y) * zoom, zoom };
+        }
+        return { x: rect.left + (wx - cam.x) * zoom, y: rect.top + (wy - cam.y) * zoom, zoom };
+      }
+      if (p && typeof p.x === "number" && typeof p.y === "number") {
+        return { x: rect.left + cw * 0.5 + (wx - p.x) * zoom, y: rect.top + ch * 0.5 + (wy - p.y) * zoom, zoom };
+      }
+    }
+    return { x: wx, y: wy, zoom: 1 };
+  }
+
+  // バトル中の王族の骸骨王モーション描画
+  function drawSkeletonKingBattle(ctx, cx, cy, scale, state) {
+    const t = state.timeSec;
+    const dirX = Math.cos(state.facingAngle) >= 0 ? 1 : -1;
+    const isMoving = state.isMoving;
+    const isAttacking = state.isAttacking;
+    const isSpecial = state.isSpecialActive;
+
+    const runWave = isMoving ? Math.sin(t * 16) : 0;
+    const bobY = isMoving ? Math.abs(runWave) * -3.5 : Math.sin(t * 6) * 2;
+    const lean = isMoving ? dirX * 0.22 : (isAttacking || isSpecial ? dirX * 0.14 : 0);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    // スペスキ中の炎オーラ
+    if (isSpecial) {
+      ctx.strokeStyle = "rgba(249, 115, 22, 0.9)";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 20, 23 + Math.sin(t * 18) * 3, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 移動中の炎残像トレイル
+    if (isMoving) {
+      for (let k = 1; k <= 3; k++) {
+        ctx.fillStyle = `rgba(220, 38, 38, ${0.26 - k * 0.06})`;
+        ctx.beginPath();
+        ctx.arc(-dirX * k * 8, bobY + 2, 11 - k * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.save();
+    ctx.translate(0, bobY);
+    ctx.rotate(lean);
+
+    // なびく赤い王族マント
+    const capeSway = isMoving ? -dirX * 7 + Math.sin(t * 18) * 3 : Math.sin(t * 5) * 2.5;
+    ctx.fillStyle = "#dc2626";
+    ctx.strokeStyle = "#991b1b";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-11, -6);
+    ctx.lineTo(11, -6);
+    ctx.lineTo(15 + capeSway, 18);
+    ctx.lineTo(-15 + capeSway, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 肋骨アーマー
+    ctx.fillStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.roundRect(-6, -4, 12, 14, 3);
+    ctx.fill();
+
+    // 骸骨の頭部
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, -14, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 赤い瞳（攻撃・スペスキ時は強く発光）
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(-4 + dirX * 1.5, -15, 2.8, 0, Math.PI * 2);
+    ctx.arc(4 + dirX * 1.5, -15, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isSpecial ? "#facc15" : "#ef4444";
+    ctx.beginPath();
+    ctx.arc(-4 + dirX * 1.5, -15, 1.7, 0, Math.PI * 2);
+    ctx.arc(4 + dirX * 1.5, -15, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 黄金の王冠
+    ctx.fillStyle = "#facc15";
+    ctx.strokeStyle = "#b45309";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-10, -23);
+    ctx.lineTo(-8, -31);
+    ctx.lineTo(-4, -26);
+    ctx.lineTo(0, -33);
+    ctx.lineTo(4, -26);
+    ctx.lineTo(8, -31);
+    ctx.lineTo(10, -23);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 攻撃・スペスキ時のソウルファイア突き出し
+    if (isAttacking || isSpecial) {
+      const thrust = 18 + Math.sin(t * 25) * 3;
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath();
+      ctx.arc(dirX * thrust, -4, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(dirX * thrust, -4, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  let prevX = null;
+  let prevY = null;
+
+  function loop() {
+    const nowSec = performance.now() / 1000;
+    const ov = getOrCreateOverlay();
+    const ctx = ov.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    if (isBattleActive()) {
+      const gs = getGameStateObj();
+      const entities = (gs && (gs.players || gs.brawlers || gs.entities)) || [];
+      const list = Array.isArray(entities) && entities.length > 0 ? entities : [getBattlePlayerEntity()].filter(Boolean);
+
+      for (let i = 0; i < list.length; i++) {
+        const ent = list[i];
+        if (!ent || ent.dead) continue;
+        const isBlaze = String(ent.role || ent.id || ent.name || "").toLowerCase().includes("blaze");
+        if (!isBlaze) continue;
+
+        let isMoving = Math.hypot(ent.vx || 0, ent.vy || 0) > 1;
+        if (ent.isPlayer) {
+          if (prevX !== null && prevY !== null && Math.hypot(ent.x - prevX, ent.y - prevY) > 0.35) {
+            isMoving = true;
+          }
+          prevX = ent.x;
+          prevY = ent.y;
+        }
+
+        const isSpecialActive = !!(
+          ent.isPlayer &&
+          window.activeSpecialSkillEffect &&
+          window.activeSpecialSkillEffect.isActive &&
+          window.activeSpecialSkillEffect.charId === "blaze"
+        );
+
+        const sp = worldToScreen(ent.x, ent.y - 6);
+        drawSkeletonKingBattle(ctx, sp.x, sp.y, Math.max(0.85, sp.zoom), {
+          timeSec: nowSec,
+          facingAngle: typeof ent.facingAngle === "number" ? ent.facingAngle : 0,
+          isMoving,
+          isAttacking: !!(ent.isAttacking || ent.isAiming || isSpecialActive),
+          isSpecialActive
+        });
+      }
+    } else {
+      prevX = null;
+      prevY = null;
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
 window.CATEGORIES = CATEGORIES;
 window.BRAWLER_ROSTER = BRAWLER_ROSTER;
