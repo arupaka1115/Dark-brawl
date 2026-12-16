@@ -247,111 +247,325 @@
       targetCtx.restore();
       return;
     }
-                    if (ent.role === "blaze") {
+     if (ent.role === "blaze") {
                 // ====================================================================
-                // ブレイズ（アタックディーラー）：赤いマント＆黄色い王冠の骸骨王
+                // ブレイズ（王族の骸骨王）：ホーム＆選択画面共通 / バトル中 別モーション
                 // ====================================================================
-                const flutter = Math.sin(ent.capePhase) * 3.5;
+                const nowSec = performance.now() * 0.001;
+                const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+                const isLobbyOrSelect = Boolean(
+                    ent.isPreview ||
+                    ent.isLobby ||
+                    !gs ||
+                    gs.isLobby ||
+                    gs.isBattleCard ||
+                    gs.showBattleCard ||
+                    typeof ent.hp !== "number"
+                );
+
                 const lookX = cosA * 5.5;
                 const lookY = sinA * 2.5;
 
-                // 後ろ向きの場合は骸骨ボディを先に描き、手前に赤いマントを描画
-                if (!isFacingBack) {
-                    // なびく深紅の赤いマント（背面）
-                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
+                // --------------------------------------------------------------------
+                // 【A】ホーム画面 ＆ キャラ選択画面（共通）：王族の浮遊・王冠輝き・瞳脈動モーション
+                // --------------------------------------------------------------------
+                if (isLobbyOrSelect) {
+                    // drawBrawlerModelOnly冒頭のwalkAnimバウンスを打ち消して滑らかな浮遊にする
+                    targetCtx.translate(0, -bobY);
+
+                    const floatY = Math.sin(nowSec * 2.5) * 3.5;
+                    const capeWave = Math.sin(nowSec * 3.2) * 4.0;
+                    const eyePulse = 1.0 + Math.sin(nowSec * 4.6) * 0.35;
+                    const auraAlpha = 0.25 + Math.sin(nowSec * 2.5) * 0.16;
+
+                    // 足元のソウルファイア・リングオーラ
+                    targetCtx.strokeStyle = `rgba(249, 115, 22, ${auraAlpha})`;
+                    targetCtx.lineWidth = 1.8;
                     targetCtx.beginPath();
-                    targetCtx.moveTo(-13, -18);
-                    targetCtx.lineTo(13, -18);
-                    targetCtx.lineTo(18 + flutter, 7);
-                    targetCtx.lineTo(0, 4 + flutter * 0.5);
-                    targetCtx.lineTo(-18 - flutter, 7);
+                    targetCtx.ellipse(0, 7, 17 + Math.sin(nowSec * 2.5) * 2.2, 7.5, 0, 0, Math.PI * 2);
+                    targetCtx.stroke();
+
+                    targetCtx.save();
+                    targetCtx.translate(0, floatY - 2.5);
+
+                    if (!isFacingBack) {
+                        // 優雅に波打つ深紅の王族マント（背面）
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-13, -18);
+                        targetCtx.lineTo(13, -18);
+                        targetCtx.lineTo(19 + capeWave, 8);
+                        targetCtx.lineTo(0, 4.5 + capeWave * 0.45);
+                        targetCtx.lineTo(-19 - capeWave, 8);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-10, -18);
+                        targetCtx.lineTo(10, -18);
+                        targetCtx.lineTo(14 + capeWave * 0.65, 6);
+                        targetCtx.lineTo(-14 - capeWave * 0.65, 6);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                    }
+
+                    // 骸骨の肋骨ボディ
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#e2e8f0";
+                    targetCtx.beginPath();
+                    targetCtx.roundRect(-7, -16, 14, 14, 4);
+                    targetCtx.fill();
+
+                    if (isFacingBack) {
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-13, -18);
+                        targetCtx.lineTo(13, -18);
+                        targetCtx.lineTo(19 + capeWave, 8);
+                        targetCtx.lineTo(0, 4.5 + capeWave * 0.45);
+                        targetCtx.lineTo(-19 - capeWave, 8);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                    }
+
+                    // 骸骨の頭蓋骨
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f8fafc";
+                    targetCtx.beginPath();
+                    targetCtx.arc(lookX * 0.35, -26 + lookY * 0.35, 12, 0, Math.PI * 2);
+                    targetCtx.fill();
+                    targetCtx.strokeStyle = "#cbd5e1";
+                    targetCtx.lineWidth = 1.2;
+                    targetCtx.stroke();
+
+                    if (!isFacingBack) {
+                        // 顎パーツ
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
+                        targetCtx.beginPath();
+                        targetCtx.roundRect(-6 + lookX * 0.5, -19 + lookY * 0.5, 12, 6, 2);
+                        targetCtx.fill();
+
+                        // 眼窩と脈動する赤い瞳
+                        targetCtx.fillStyle = "#0f172a";
+                        targetCtx.beginPath();
+                        targetCtx.arc(-4 + lookX, -27 + lookY, 3.1, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX, -27 + lookY, 3.1, 0, Math.PI * 2);
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = "#ef4444";
+                        targetCtx.beginPath();
+                        targetCtx.arc(-4 + lookX, -27 + lookY, 1.5 * eyePulse, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX, -27 + lookY, 1.5 * eyePulse, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+
+                    // 輝く黄金の王冠
+                    targetCtx.save();
+                    targetCtx.translate(lookX * 0.35, -36 + lookY * 0.35);
+                    targetCtx.shadowColor = "rgba(250, 204, 21, 0.8)";
+                    targetCtx.shadowBlur = 6 + Math.sin(nowSec * 4) * 3;
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
+                    targetCtx.strokeStyle = "#a16207";
+                    targetCtx.lineWidth = 1.3;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-10, 2);
+                    targetCtx.lineTo(-11, -7);
+                    targetCtx.lineTo(-5, -2);
+                    targetCtx.lineTo(0, -9);
+                    targetCtx.lineTo(5, -2);
+                    targetCtx.lineTo(11, -7);
+                    targetCtx.lineTo(10, 2);
                     targetCtx.closePath();
                     targetCtx.fill();
+                    targetCtx.stroke();
+                    targetCtx.shadowBlur = 0;
 
-                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
+                    if (!isFacingBack) {
+                        targetCtx.fillStyle = "#ef4444";
+                        targetCtx.beginPath();
+                        targetCtx.arc(0, -1.5, 1.9, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+                    targetCtx.restore();
+
+                    // 周囲を旋回する小さな魂の火の粉（2粒）
+                    for (let i = 0; i < 2; i++) {
+                        const ang = nowSec * 2.2 + i * Math.PI;
+                        const ex = Math.cos(ang) * 16;
+                        const ey = -14 + Math.sin(nowSec * 3.5 + i * 2) * 8;
+                        targetCtx.fillStyle = i === 0 ? "rgba(251, 146, 60, 0.9)" : "rgba(250, 204, 21, 0.9)";
+                        targetCtx.beginPath();
+                        targetCtx.arc(ex, ey, 1.8, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+
+                    targetCtx.restore();
+
+                // --------------------------------------------------------------------
+                // 【B】バトル中：前傾疾走・炎残像・ウルトダッシュ火球戦闘モーション
+                // --------------------------------------------------------------------
+                } else {
+                    const moveSpeed = Math.hypot(ent.vx || 0, ent.vy || 0);
+                    const isDashing = (ent.dashTimer && ent.dashTimer > 0);
+                    const isMoving = isDashing || moveSpeed > 0.35;
+                    const isSpecialActive = Boolean(
+                        ent.isPlayer &&
+                        window.activeSpecialSkillEffect &&
+                        window.activeSpecialSkillEffect.isActive &&
+                        window.activeSpecialSkillEffect.charId === "blaze"
+                    );
+                    const isAttacking = Boolean(
+                        isDashing ||
+                        isSpecialActive ||
+                        (ent.attackAnim && ent.attackAnim > 0) ||
+                        (ent.shootTimer && ent.shootTimer > 0)
+                    );
+
+                    const leanAngle = isDashing ? (cosA * 0.32) : (isMoving ? (cosA * 0.18) : 0);
+                    const flutter = Math.sin((ent.capePhase || nowSec * 10) * (isMoving ? 1.8 : 1.0)) * (isMoving ? 5.8 : 3.2);
+
+                    // スペスキ発動中は足元に炎オーラリング
+                    if (isSpecialActive) {
+                        targetCtx.strokeStyle = "rgba(249, 115, 22, 0.9)";
+                        targetCtx.lineWidth = 2.5;
+                        targetCtx.beginPath();
+                        targetCtx.ellipse(0, 7, 21 + Math.sin(nowSec * 18) * 2.5, 8, 0, 0, Math.PI * 2);
+                        targetCtx.stroke();
+                    }
+
+                    // 移動中・ウルトダッシュ中の炎残像トレイル
+                    if (isDashing || isMoving) {
+                        const trailCount = isDashing ? 4 : 2;
+                        for (let k = 1; k <= trailCount; k++) {
+                            const alpha = (isDashing ? 0.38 : 0.22) - k * 0.06;
+                            if (alpha <= 0) continue;
+                            targetCtx.fillStyle = isDashing
+                                ? `rgba(249, 115, 22, ${alpha})`
+                                : `rgba(220, 38, 38, ${alpha})`;
+                            targetCtx.beginPath();
+                            targetCtx.arc(-cosA * k * 7.5, -sinA * k * 7.5 - 10, 12 - k * 1.8, 0, Math.PI * 2);
+                            targetCtx.fill();
+                        }
+                    }
+
+                    targetCtx.save();
+                    targetCtx.rotate(leanAngle);
+
+                    if (!isFacingBack) {
+                        const backPullX = -cosA * (isMoving ? 6.5 : 1.5);
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-13, -18);
+                        targetCtx.lineTo(13, -18);
+                        targetCtx.lineTo(19 + flutter + backPullX, 7);
+                        targetCtx.lineTo(backPullX, 4 + flutter * 0.5);
+                        targetCtx.lineTo(-19 - flutter + backPullX, 7);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-10, -18);
+                        targetCtx.lineTo(10, -18);
+                        targetCtx.lineTo(14 + flutter * 0.6 + backPullX * 0.7, 5);
+                        targetCtx.lineTo(-14 - flutter * 0.6 + backPullX * 0.7, 5);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                    }
+
+                    // 骸骨の肋骨ボディ
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#e2e8f0";
                     targetCtx.beginPath();
-                    targetCtx.moveTo(-10, -18);
-                    targetCtx.lineTo(10, -18);
-                    targetCtx.lineTo(13 + flutter * 0.6, 5);
-                    targetCtx.lineTo(-13 - flutter * 0.6, 5);
+                    targetCtx.roundRect(-7, -16, 14, 14, 4);
+                    targetCtx.fill();
+
+                    if (isFacingBack) {
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-13, -18);
+                        targetCtx.lineTo(13, -18);
+                        targetCtx.lineTo(19 + flutter, 7);
+                        targetCtx.lineTo(0, 4 + flutter * 0.5);
+                        targetCtx.lineTo(-19 - flutter, 7);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                    }
+
+                    // 骸骨の頭蓋骨
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f8fafc";
+                    targetCtx.beginPath();
+                    targetCtx.arc(lookX * 0.4, -26 + lookY * 0.4, 12, 0, Math.PI * 2);
+                    targetCtx.fill();
+                    targetCtx.strokeStyle = "#cbd5e1";
+                    targetCtx.lineWidth = 1.2;
+                    targetCtx.stroke();
+
+                    if (!isFacingBack) {
+                        // 顎パーツ
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
+                        targetCtx.beginPath();
+                        targetCtx.roundRect(-6 + lookX * 0.55, -19 + lookY * 0.55, 12, 6, 2);
+                        targetCtx.fill();
+
+                        // 眼窩と燃える瞳（ダッシュ・スペスキ中は黄金発光）
+                        targetCtx.fillStyle = "#0f172a";
+                        targetCtx.beginPath();
+                        targetCtx.arc(-4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = (isDashing || isSpecialActive) ? "#facc15" : "#ef4444";
+                        targetCtx.beginPath();
+                        targetCtx.arc(-4 + lookX, -27 + lookY, (isDashing || isSpecialActive) ? 2.1 : 1.7, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX, -27 + lookY, (isDashing || isSpecialActive) ? 2.1 : 1.7, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+
+                    // 黄色い王冠
+                    targetCtx.save();
+                    targetCtx.translate(lookX * 0.4, -36 + lookY * 0.4);
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
+                    targetCtx.strokeStyle = "#a16207";
+                    targetCtx.lineWidth = 1.3;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-10, 2);
+                    targetCtx.lineTo(-11, -7);
+                    targetCtx.lineTo(-5, -2);
+                    targetCtx.lineTo(0, -9);
+                    targetCtx.lineTo(5, -2);
+                    targetCtx.lineTo(11, -7);
+                    targetCtx.lineTo(10, 2);
                     targetCtx.closePath();
                     targetCtx.fill();
+                    targetCtx.stroke();
+
+                    if (!isFacingBack) {
+                        targetCtx.fillStyle = "#ef4444";
+                        targetCtx.beginPath();
+                        targetCtx.arc(0, -1.5, 1.8, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+                    targetCtx.restore();
+
+                    // 攻撃・ウルトダッシュ・スペスキ時の前方ソウルファイア球
+                    if (isAttacking) {
+                        const fx = cosA * 18;
+                        const fy = -12 + sinA * 12;
+                        const flameR = (isDashing || isSpecialActive ? 8.0 : 5.5) + Math.sin(nowSec * 28) * 1.5;
+                        targetCtx.fillStyle = "rgba(249, 115, 22, 0.85)";
+                        targetCtx.beginPath();
+                        targetCtx.arc(fx, fy, flameR, 0, Math.PI * 2);
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = "#fef08a";
+                        targetCtx.beginPath();
+                        targetCtx.arc(fx, fy, flameR * 0.48, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+
+                    targetCtx.restore();
                 }
 
-                // 骸骨の肋骨ボディ
-                targetCtx.fillStyle = isFlashing ? "#ffffff" : "#e2e8f0";
-                targetCtx.beginPath();
-                targetCtx.roundRect(-7, -16, 14, 14, 4);
-                targetCtx.fill();
-
-                if (isFacingBack) {
-                    // 後ろ向き時は赤いマントが背中を覆う
-                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(-13, -18);
-                    targetCtx.lineTo(13, -18);
-                    targetCtx.lineTo(18 + flutter, 7);
-                    targetCtx.lineTo(0, 4 + flutter * 0.5);
-                    targetCtx.lineTo(-18 - flutter, 7);
-                    targetCtx.closePath();
-                    targetCtx.fill();
-                }
-
-                // 骸骨の頭蓋骨
-                targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f8fafc";
-                targetCtx.beginPath();
-                targetCtx.arc(lookX * 0.35, -26 + lookY * 0.35, 12, 0, Math.PI * 2);
-                targetCtx.fill();
-                targetCtx.strokeStyle = "#cbd5e1";
-                targetCtx.lineWidth = 1.2;
-                targetCtx.stroke();
-
-                if (!isFacingBack) {
-                    // 顎パーツ
-                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
-                    targetCtx.beginPath();
-                    targetCtx.roundRect(-6 + lookX * 0.5, -19 + lookY * 0.5, 12, 6, 2);
-                    targetCtx.fill();
-
-                    // 眼窩と燃える赤い瞳
-                    targetCtx.fillStyle = "#0f172a";
-                    targetCtx.beginPath();
-                    targetCtx.arc(-4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
-                    targetCtx.arc(4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
-                    targetCtx.fill();
-
-                    targetCtx.fillStyle = "#ef4444";
-                    targetCtx.beginPath();
-                    targetCtx.arc(-4 + lookX, -27 + lookY, 1.6, 0, Math.PI * 2);
-                    targetCtx.arc(4 + lookX, -27 + lookY, 1.6, 0, Math.PI * 2);
-                    targetCtx.fill();
-                }
-
-                // 黄色い王冠
-                targetCtx.save();
-                targetCtx.translate(lookX * 0.35, -36 + lookY * 0.35);
-                targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
-                targetCtx.strokeStyle = "#a16207";
-                targetCtx.lineWidth = 1.3;
-                targetCtx.beginPath();
-                targetCtx.moveTo(-10, 2);
-                targetCtx.lineTo(-11, -7);
-                targetCtx.lineTo(-5, -2);
-                targetCtx.lineTo(0, -9);
-                targetCtx.lineTo(5, -2);
-                targetCtx.lineTo(11, -7);
-                targetCtx.lineTo(10, 2);
-                targetCtx.closePath();
-                targetCtx.fill();
-                targetCtx.stroke();
-
-                if (!isFacingBack) {
-                    targetCtx.fillStyle = "#ef4444";
-                    targetCtx.beginPath();
-                    targetCtx.arc(0, -1.5, 1.8, 0, Math.PI * 2);
-                    targetCtx.fill();
-                }
-                targetCtx.restore();
+            } else if (ent.role === "viper") {
 
             } else if (ent.role === "viper") {
                 // ====================================================================
