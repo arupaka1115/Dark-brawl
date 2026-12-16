@@ -267,29 +267,51 @@
                 const lookY = sinA * 2.5;
 
                 // --------------------------------------------------------------------
-                // 【A】ホーム画面 ＆ キャラ選択画面（共通）：王族の浮遊・王冠輝き・瞳脈動モーション
+                // 【A】ホーム画面 ＆ キャラ選択画面（共通）：右手「っは！」→ 左手掲げ炎 → 高笑いモーション
                 // --------------------------------------------------------------------
                 if (isLobbyOrSelect) {
-                    // drawBrawlerModelOnly冒頭のwalkAnimバウンスを打ち消して滑らかな浮遊にする
+                    // 既存のwalkAnimバウンスを打ち消してモーション専用の上下動にする
                     targetCtx.translate(0, -bobY);
 
-                    const floatY = Math.sin(nowSec * 2.5) * 3.5;
-                    const capeWave = Math.sin(nowSec * 3.2) * 4.0;
-                    const eyePulse = 1.0 + Math.sin(nowSec * 4.6) * 0.35;
-                    const auraAlpha = 0.25 + Math.sin(nowSec * 2.5) * 0.16;
+                    // 4.2秒周期の演技サイクル (0.0 ~ 1.0)
+                    const cycle = (nowSec % 4.2) / 4.2;
 
-                    // 足元のソウルファイア・リングオーラ
-                    targetCtx.strokeStyle = `rgba(249, 115, 22, ${auraAlpha})`;
-                    targetCtx.lineWidth = 1.8;
-                    targetCtx.beginPath();
-                    targetCtx.ellipse(0, 7, 17 + Math.sin(nowSec * 2.5) * 2.2, 7.5, 0, 0, Math.PI * 2);
-                    targetCtx.stroke();
+                    // ステップ1：右手を「っは！」と勢いよく上へ突き出す (0.08 ~ 0.85)
+                    let rightArmRaise = 0;
+                    if (cycle >= 0.08 && cycle < 0.22) {
+                        const p = (cycle - 0.08) / 0.14;
+                        rightArmRaise = 1 - Math.pow(1 - p, 3); // 素早く振り上げ
+                    } else if (cycle >= 0.22 && cycle < 0.82) {
+                        rightArmRaise = 1.0;
+                    } else if (cycle >= 0.82 && cycle < 0.94) {
+                        rightArmRaise = 1 - (cycle - 0.82) / 0.12;
+                    }
+
+                    // ステップ2：続いて左手を上へかざして炎を出す (0.28 ~ 0.88)
+                    let leftArmRaise = 0;
+                    if (cycle >= 0.28 && cycle < 0.44) {
+                        const p = (cycle - 0.28) / 0.16;
+                        leftArmRaise = 1 - Math.pow(1 - p, 2.5);
+                    } else if (cycle >= 0.44 && cycle < 0.84) {
+                        leftArmRaise = 1.0;
+                    } else if (cycle >= 0.84 && cycle < 0.96) {
+                        leftArmRaise = 1 - (cycle - 0.84) / 0.12;
+                    }
+
+                    // ステップ3：炎を出したあとに顎を動かして「ハッハッハ！」と笑う (0.45 ~ 0.85)
+                    const isLaughing = (cycle >= 0.45 && cycle < 0.85);
+                    const laughWave = isLaughing ? Math.abs(Math.sin(nowSec * 22)) : 0;
+                    const jawOpenY = laughWave * 3.6;
+                    const bodyShakeY = isLaughing ? (-laughWave * 1.8) : (Math.sin(nowSec * 2.5) * 1.5);
+                    const headTilt = isLaughing ? (Math.sin(nowSec * 22) * 0.07) : (-rightArmRaise * 0.04);
+
+                    const capeWave = Math.sin(nowSec * 3.5) * 3.5 + (isLaughing ? laughWave * 2.5 : 0);
 
                     targetCtx.save();
-                    targetCtx.translate(0, floatY - 2.5);
+                    targetCtx.translate(0, bodyShakeY);
 
+                    // 背面マント（前向き時）
                     if (!isFacingBack) {
-                        // 優雅に波打つ深紅の王族マント（背面）
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
                         targetCtx.beginPath();
                         targetCtx.moveTo(-13, -18);
@@ -316,6 +338,86 @@
                     targetCtx.roundRect(-7, -16, 14, 14, 4);
                     targetCtx.fill();
 
+                    // 右腕（画面左側）：「っは！」と勢いよく上へ突き出す骨アーム
+                    targetCtx.save();
+                    targetCtx.translate(-9, -13);
+                    // 下向き(0.35rad)から上向き(-2.65rad)へ回転
+                    targetCtx.rotate(0.35 - rightArmRaise * 3.0);
+                    targetCtx.strokeStyle = isFlashing ? "#ffffff" : "#f8fafc";
+                    targetCtx.lineWidth = 3.2;
+                    targetCtx.lineCap = "round";
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(0, 0);
+                    targetCtx.lineTo(0, 12 + rightArmRaise * 2.5);
+                    targetCtx.stroke();
+                    // 骨の手首・指先
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
+                    targetCtx.beginPath();
+                    targetCtx.arc(0, 13 + rightArmRaise * 2.5, 2.6, 0, Math.PI * 2);
+                    targetCtx.fill();
+                    targetCtx.restore();
+
+                    // 左腕（画面右側）：続いて上にかざし、手のひらの上に炎を出す
+                    targetCtx.save();
+                    targetCtx.translate(9, -13);
+                    // 下向き(-0.35rad)から上向き(2.55rad)へ回転
+                    targetCtx.rotate(-0.35 + leftArmRaise * 2.9);
+                    targetCtx.strokeStyle = isFlashing ? "#ffffff" : "#f8fafc";
+                    targetCtx.lineWidth = 3.2;
+                    targetCtx.lineCap = "round";
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(0, 0);
+                    targetCtx.lineTo(0, 12 + leftArmRaise * 2.0);
+                    targetCtx.stroke();
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
+                    targetCtx.beginPath();
+                    targetCtx.arc(0, 13 + leftArmRaise * 2.0, 2.6, 0, Math.PI * 2);
+                    targetCtx.fill();
+                    targetCtx.restore();
+
+                    // 左手の上にかざした炎エフェクト（leftArmRaise > 0.55 で点火）
+                    if (leftArmRaise > 0.55 && !isFacingBack) {
+                        const flameIntensity = Math.min(1, (leftArmRaise - 0.55) / 0.45);
+                        const fx = 16;
+                        const fy = -29 + Math.sin(nowSec * 12) * 1.2;
+                        const baseR = (6.5 + Math.sin(nowSec * 22) * 1.5) * flameIntensity;
+
+                        // 外側の炎オーラ
+                        targetCtx.fillStyle = "rgba(249, 115, 22, 0.35)";
+                        targetCtx.beginPath();
+                        targetCtx.arc(fx, fy, baseR + 4.5, 0, Math.PI * 2);
+                        targetCtx.fill();
+
+                        // 燃え上がる炎の舌（3本）
+                        for (let f = -1; f <= 1; f++) {
+                            const tongueH = (9 + Math.sin(nowSec * 26 + f * 2) * 3) * flameIntensity;
+                            targetCtx.fillStyle = f === 0 ? "#facc15" : "#f97316";
+                            targetCtx.beginPath();
+                            targetCtx.moveTo(fx + f * 3 - 2.5, fy + 2);
+                            targetCtx.lineTo(fx + f * 2 + Math.sin(nowSec * 18 + f) * 2, fy - tongueH);
+                            targetCtx.lineTo(fx + f * 3 + 2.5, fy + 2);
+                            targetCtx.closePath();
+                            targetCtx.fill();
+                        }
+
+                        // 中心の白熱コア
+                        targetCtx.fillStyle = "#fef9c3";
+                        targetCtx.beginPath();
+                        targetCtx.arc(fx, fy + 1, baseR * 0.45, 0, Math.PI * 2);
+                        targetCtx.fill();
+
+                        // 舞い上がる火の粉パーティクル
+                        for (let p = 0; p < 3; p++) {
+                            const py = fy - 6 - ((nowSec * 24 + p * 8) % 16);
+                            const px = fx + Math.sin(nowSec * 10 + p * 2.1) * 5;
+                            targetCtx.fillStyle = p % 2 === 0 ? "#fb923c" : "#fde047";
+                            targetCtx.beginPath();
+                            targetCtx.arc(px, py, 1.3 * flameIntensity, 0, Math.PI * 2);
+                            targetCtx.fill();
+                        }
+                    }
+
+                    // 後ろ向き時のマント（背中全体を覆う）
                     if (isFacingBack) {
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
                         targetCtx.beginPath();
@@ -328,41 +430,64 @@
                         targetCtx.fill();
                     }
 
+                    // 頭部グループ（高笑い時に少し反り返って揺れる）
+                    targetCtx.save();
+                    targetCtx.translate(lookX * 0.35, -26 + lookY * 0.35);
+                    targetCtx.rotate(headTilt);
+
                     // 骸骨の頭蓋骨
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f8fafc";
                     targetCtx.beginPath();
-                    targetCtx.arc(lookX * 0.35, -26 + lookY * 0.35, 12, 0, Math.PI * 2);
+                    targetCtx.arc(0, 0, 12, 0, Math.PI * 2);
                     targetCtx.fill();
                     targetCtx.strokeStyle = "#cbd5e1";
                     targetCtx.lineWidth = 1.2;
                     targetCtx.stroke();
 
+                    // 前向き時のみ：顎（首パーツ）・笑い口・眼窩・赤い瞳を描画（後ろ向き時は消す）
                     if (!isFacingBack) {
-                        // 顎パーツ
+                        // 笑い声に合わせて開く口の中の暗がり
+                        if (jawOpenY > 0.4) {
+                            targetCtx.fillStyle = "#0f172a";
+                            targetCtx.beginPath();
+                            targetCtx.roundRect(-4.5 + lookX * 0.15, 6.5, 9, 3.5 + jawOpenY, 1.5);
+                            targetCtx.fill();
+                        }
+
+                        // 下顎（首パーツ）— 高笑い時に上下にカタカタ動く
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
                         targetCtx.beginPath();
-                        targetCtx.roundRect(-6 + lookX * 0.5, -19 + lookY * 0.5, 12, 6, 2);
+                        targetCtx.roundRect(-6 + lookX * 0.15, 7 + jawOpenY, 12, 5.5, 2);
                         targetCtx.fill();
+                        targetCtx.strokeStyle = "#cbd5e1";
+                        targetCtx.lineWidth = 0.9;
+                        targetCtx.stroke();
 
-                        // 眼窩と脈動する赤い瞳
+                        // 眼窩（高笑い時はニヤッと細まる）
                         targetCtx.fillStyle = "#0f172a";
-                        targetCtx.beginPath();
-                        targetCtx.arc(-4 + lookX, -27 + lookY, 3.1, 0, Math.PI * 2);
-                        targetCtx.arc(4 + lookX, -27 + lookY, 3.1, 0, Math.PI * 2);
-                        targetCtx.fill();
+                        if (isLaughing) {
+                            targetCtx.beginPath();
+                            targetCtx.ellipse(-4 + lookX * 0.65, -1 + lookY * 0.65, 3.2, 2.0, -0.18, 0, Math.PI * 2);
+                            targetCtx.ellipse(4 + lookX * 0.65, -1 + lookY * 0.65, 3.2, 2.0, 0.18, 0, Math.PI * 2);
+                            targetCtx.fill();
+                        } else {
+                            targetCtx.beginPath();
+                            targetCtx.arc(-4 + lookX * 0.65, -1 + lookY * 0.65, 3.0, 0, Math.PI * 2);
+                            targetCtx.arc(4 + lookX * 0.65, -1 + lookY * 0.65, 3.0, 0, Math.PI * 2);
+                            targetCtx.fill();
+                        }
 
-                        targetCtx.fillStyle = "#ef4444";
+                        // 燃える赤い瞳（炎をかざしている間は黄金〜赤く輝く）
+                        targetCtx.fillStyle = leftArmRaise > 0.6 ? "#facc15" : "#ef4444";
                         targetCtx.beginPath();
-                        targetCtx.arc(-4 + lookX, -27 + lookY, 1.5 * eyePulse, 0, Math.PI * 2);
-                        targetCtx.arc(4 + lookX, -27 + lookY, 1.5 * eyePulse, 0, Math.PI * 2);
+                        targetCtx.arc(-4 + lookX * 0.65, -1 + lookY * 0.65, 1.6, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX * 0.65, -1 + lookY * 0.65, 1.6, 0, Math.PI * 2);
                         targetCtx.fill();
                     }
 
-                    // 輝く黄金の王冠
+                    // 黄色い王冠
                     targetCtx.save();
-                    targetCtx.translate(lookX * 0.35, -36 + lookY * 0.35);
-                    targetCtx.shadowColor = "rgba(250, 204, 21, 0.8)";
-                    targetCtx.shadowBlur = 6 + Math.sin(nowSec * 4) * 3;
+                    targetCtx.translate(0, -10);
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
                     targetCtx.strokeStyle = "#a16207";
                     targetCtx.lineWidth = 1.3;
@@ -377,28 +502,18 @@
                     targetCtx.closePath();
                     targetCtx.fill();
                     targetCtx.stroke();
-                    targetCtx.shadowBlur = 0;
 
+                    // 王冠正面の赤い宝石も前向き時のみ表示
                     if (!isFacingBack) {
                         targetCtx.fillStyle = "#ef4444";
                         targetCtx.beginPath();
-                        targetCtx.arc(0, -1.5, 1.9, 0, Math.PI * 2);
+                        targetCtx.arc(0, -1.5, 1.8, 0, Math.PI * 2);
                         targetCtx.fill();
                     }
                     targetCtx.restore();
 
-                    // 周囲を旋回する小さな魂の火の粉（2粒）
-                    for (let i = 0; i < 2; i++) {
-                        const ang = nowSec * 2.2 + i * Math.PI;
-                        const ex = Math.cos(ang) * 16;
-                        const ey = -14 + Math.sin(nowSec * 3.5 + i * 2) * 8;
-                        targetCtx.fillStyle = i === 0 ? "rgba(251, 146, 60, 0.9)" : "rgba(250, 204, 21, 0.9)";
-                        targetCtx.beginPath();
-                        targetCtx.arc(ex, ey, 1.8, 0, Math.PI * 2);
-                        targetCtx.fill();
-                    }
-
-                    targetCtx.restore();
+                    targetCtx.restore(); // 頭部グループ終了
+                    targetCtx.restore(); // ロビー全体終了
 
                 // --------------------------------------------------------------------
                 // 【B】バトル中：前傾疾走・炎残像・ウルトダッシュ火球戦闘モーション
@@ -422,15 +537,6 @@
 
                     const leanAngle = isDashing ? (cosA * 0.32) : (isMoving ? (cosA * 0.18) : 0);
                     const flutter = Math.sin((ent.capePhase || nowSec * 10) * (isMoving ? 1.8 : 1.0)) * (isMoving ? 5.8 : 3.2);
-
-                    // スペスキ発動中は足元に炎オーラリング
-                    if (isSpecialActive) {
-                        targetCtx.strokeStyle = "rgba(249, 115, 22, 0.9)";
-                        targetCtx.lineWidth = 2.5;
-                        targetCtx.beginPath();
-                        targetCtx.ellipse(0, 7, 21 + Math.sin(nowSec * 18) * 2.5, 8, 0, 0, Math.PI * 2);
-                        targetCtx.stroke();
-                    }
 
                     // 移動中・ウルトダッシュ中の炎残像トレイル
                     if (isDashing || isMoving) {
@@ -499,14 +605,13 @@
                     targetCtx.lineWidth = 1.2;
                     targetCtx.stroke();
 
+                    // 前向き時のみ：顎（首パーツ）・眼窩・瞳を描画（後ろ向き時は消す）
                     if (!isFacingBack) {
-                        // 顎パーツ
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
                         targetCtx.beginPath();
                         targetCtx.roundRect(-6 + lookX * 0.55, -19 + lookY * 0.55, 12, 6, 2);
                         targetCtx.fill();
 
-                        // 眼窩と燃える瞳（ダッシュ・スペスキ中は黄金発光）
                         targetCtx.fillStyle = "#0f172a";
                         targetCtx.beginPath();
                         targetCtx.arc(-4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
