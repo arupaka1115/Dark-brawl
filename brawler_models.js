@@ -269,7 +269,7 @@
                 const lookX = cosA * 5.5;
                 const lookY = sinA * 2.5;
 
-                // 骸骨の腕（上腕＋肘曲げ前腕）と5本指（1本ずつ縁取り付きでクッキリ分離）を描画する関数
+                // 骸骨の腕（上腕＋肘曲げ前腕）と、5本すべての指を外側に大きく広げて描画する関数
                 const drawSkeletonArm5Fingers = (
                     shoulderX,
                     shoulderY,
@@ -288,7 +288,7 @@
 
                     const boneMain = flash ? "#ffffff" : "#f8fafc";
                     const boneSub = flash ? "#ffffff" : "#cbd5e1";
-                    const boneOutline = flash ? "#ffffff" : "#1e293b";
+                    const boneOutline = flash ? "#ffffff" : "#0f172a";
 
                     // 肩関節
                     targetCtx.fillStyle = boneSub;
@@ -342,7 +342,7 @@
                     targetCtx.lineTo(0, forearmLen);
                     targetCtx.stroke();
 
-                    // 手首・手の甲（幅を広げて5本指が重ならないように配置）
+                    // 手首・手の甲
                     targetCtx.translate(0, forearmLen);
                     targetCtx.rotate(handAngle);
 
@@ -350,62 +350,52 @@
                     targetCtx.strokeStyle = boneOutline;
                     targetCtx.lineWidth = 0.9;
                     targetCtx.beginPath();
-                    targetCtx.roundRect(-4.6, -1.6, 9.2, 4.2, 1.6);
+                    targetCtx.roundRect(-4.2, -1.5, 8.4, 3.6, 1.5);
                     targetCtx.fill();
                     targetCtx.stroke();
 
-                    // 4本の指（人差し指・中指・薬指・小指）を放射状に広げて縁取り付きで1本ずつ描画
-                    const fingerBaseX = flipThumb ? [3.3, 1.1, -1.1, -3.3] : [-3.3, -1.1, 1.1, 3.3];
-                    const fingerAngles = flipThumb
-                        ? [0.46 * spread, 0.16 * spread, -0.16 * spread, -0.48 * spread]
-                        : [-0.46 * spread, -0.16 * spread, 0.16 * spread, 0.48 * spread];
-                    const fingerLengths = [5.4, 6.3, 5.7, 4.6];
+                    // 5本すべての指（親指・人差し指・中指・薬指・小指）を放射状に大きく外側へ広げる
+                    // flipThumb=true（右手）は親指が内側(+X)、小指が外側(-X)
+                    // flipThumb=false（左手）は親指が内側(-X)、小指が外側(+X)
+                    const allFingers = flipThumb
+                        ? [
+                            { bx: 4.0, by: 0.4, ang: 1.05 * spread, len: 4.6 },  // 親指（内側へ大きく開く）
+                            { bx: 3.1, by: 1.8, ang: 0.56 * spread, len: 5.8 },  // 人差し指
+                            { bx: 1.0, by: 2.0, ang: 0.16 * spread, len: 6.6 },  // 中指
+                            { bx: -1.3, by: 1.9, ang: -0.26 * spread, len: 6.0 }, // 薬指
+                            { bx: -3.5, by: 1.4, ang: -0.68 * spread, len: 4.9 }  // 小指（外側へ大きく開く）
+                        ]
+                        : [
+                            { bx: -4.0, by: 0.4, ang: -1.05 * spread, len: 4.6 }, // 親指（内側へ大きく開く）
+                            { bx: -3.1, by: 1.8, ang: -0.56 * spread, len: 5.8 }, // 人差し指
+                            { bx: -1.0, by: 2.0, ang: -0.16 * spread, len: 6.6 }, // 中指
+                            { bx: 1.3, by: 1.9, ang: 0.26 * spread, len: 6.0 },   // 薬指
+                            { bx: 3.5, by: 1.4, ang: 0.68 * spread, len: 4.9 }    // 小指（外側へ大きく開く）
+                        ];
 
-                    for (let i = 0; i < 4; i++) {
+                    for (let i = 0; i < allFingers.length; i++) {
+                        const f = allFingers[i];
                         targetCtx.save();
-                        targetCtx.translate(fingerBaseX[i], 2.2);
-                        targetCtx.rotate(fingerAngles[i]);
+                        targetCtx.translate(f.bx, f.by);
+                        targetCtx.rotate(f.ang);
 
-                        // 指の輪郭（隣と重なっても1本ずつクッキリ見える）
+                        // 指と指の境界が潰れないよう細くシャープな黒縁＋白骨で描画
                         targetCtx.strokeStyle = boneOutline;
-                        targetCtx.lineWidth = 2.2;
+                        targetCtx.lineWidth = 1.75;
                         targetCtx.beginPath();
                         targetCtx.moveTo(0, 0);
-                        targetCtx.lineTo(0, fingerLengths[i]);
+                        targetCtx.lineTo(0, f.len);
                         targetCtx.stroke();
 
-                        // 指の白い骨
                         targetCtx.strokeStyle = boneMain;
-                        targetCtx.lineWidth = 1.15;
+                        targetCtx.lineWidth = 0.95;
                         targetCtx.beginPath();
                         targetCtx.moveTo(0, 0);
-                        targetCtx.lineTo(0, fingerLengths[i]);
+                        targetCtx.lineTo(0, f.len);
                         targetCtx.stroke();
 
                         targetCtx.restore();
                     }
-
-                    // 5本目：親指（手の横から大きく外側へ開いて独立させる）
-                    const thumbDir = flipThumb ? 1 : -1;
-                    targetCtx.save();
-                    targetCtx.translate(thumbDir * 4.4, 0.6);
-                    targetCtx.rotate(thumbDir * (0.72 + 0.32 * spread));
-
-                    targetCtx.strokeStyle = boneOutline;
-                    targetCtx.lineWidth = 2.2;
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(0, 0);
-                    targetCtx.lineTo(0, 4.4);
-                    targetCtx.stroke();
-
-                    targetCtx.strokeStyle = boneMain;
-                    targetCtx.lineWidth = 1.15;
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(0, 0);
-                    targetCtx.lineTo(0, 4.4);
-                    targetCtx.stroke();
-
-                    targetCtx.restore();
 
                     targetCtx.restore();
                 };
@@ -482,8 +472,8 @@
                     // 右腕＆5本指（画面左側 x = -12 の外側から上腕を出し、肘で少し内側へ曲げる）
                     const rightShoulderX = -12.0 - rightArmRaise * 1.8;
                     const rightShoulderY = -14;
-                    const rightUpperAngle = 0.22 + rightArmRaise * 1.92; // 上腕は外側斜め上へ開く
-                    const rightElbowBend = rightArmRaise * 0.48;         // 肘のところで少し内側（頭側・上向き）へクイッと曲げる
+                    const rightUpperAngle = 0.22 + rightArmRaise * 1.92;
+                    const rightElbowBend = rightArmRaise * 0.48;
                     drawSkeletonArm5Fingers(
                         rightShoulderX,
                         rightShoulderY,
@@ -492,7 +482,7 @@
                         rightElbowBend,
                         6.8 + rightArmRaise * 1.2,
                         0,
-                        0.85 + rightArmRaise * 0.35,
+                        0.95 + rightArmRaise * 0.25,
                         true,
                         isFlashing
                     );
@@ -589,12 +579,12 @@
 
                     targetCtx.restore(); // 頭部終了
 
-                    // 左腕＆5本指（体の前方・少し外側に出し、肘を少し曲げて5本指を真上に突き出して炎を出す）
+                    // 左腕＆5本指（体の前方・少し外側に出し、肘を少し曲げて5本指を真上に広げて炎を出す）
                     const leftShoulderX = 11.5 + leftArmCast * 2.5;
                     const leftShoulderY = -13.5 - leftArmCast * 1.2;
                     const leftUpperAngle = -0.22 - leftArmCast * 0.72;
                     const leftElbowBend = -leftArmCast * 0.35;
-                    const leftHandAngle = -leftArmCast * 2.07; // 合計 -3.14rad（5本指が真上向き！）
+                    const leftHandAngle = -leftArmCast * 2.07;
                     const leftUpperLen = 6.2;
                     const leftForearmLen = 6.2 + leftArmCast * 1.0;
 
@@ -606,12 +596,12 @@
                         leftElbowBend,
                         leftForearmLen,
                         leftHandAngle,
-                        0.95 + leftArmCast * 0.25,
+                        1.0 + leftArmCast * 0.22,
                         false,
                         isFlashing
                     );
 
-                    // 突き出した5本指のすぐ上に灯る炎エフェクト
+                    // 広げた5本指のすぐ上に灯る炎エフェクト
                     if (leftArmCast > 0.55 && !isFacingBack) {
                         const flameIntensity = Math.min(1, (leftArmCast - 0.55) / 0.45);
                         const elbowX = leftShoulderX - Math.sin(leftUpperAngle) * leftUpperLen;
@@ -620,8 +610,8 @@
                         const wristX = elbowX - Math.sin(forearmAng) * leftForearmLen;
                         const wristY = elbowY + Math.cos(forearmAng) * leftForearmLen;
                         const totalHandAngle = forearmAng + leftHandAngle;
-                        const fireX = wristX - Math.sin(totalHandAngle) * 10.5;
-                        const fireY = wristY + Math.cos(totalHandAngle) * 10.5 - 2.0 + Math.sin(nowSec * 12) * 1.0;
+                        const fireX = wristX - Math.sin(totalHandAngle) * 11.5;
+                        const fireY = wristY + Math.cos(totalHandAngle) * 11.5 - 2.0 + Math.sin(nowSec * 12) * 1.0;
                         const baseR = (6.0 + Math.sin(nowSec * 22) * 1.4) * flameIntensity;
 
                         // 外側の炎オーラ
