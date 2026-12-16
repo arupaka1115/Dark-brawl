@@ -5419,6 +5419,7 @@
             const sel = getSelectedBrawlerData();
             const previewEnt = {
                 role: sel.id,
+                isPreview: true, 
                 radius: 22,
                 facingAngle: gameState.time * 1.15,
                 walkAnim: gameState.time * 2.5,
