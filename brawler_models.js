@@ -359,18 +359,18 @@
                     // flipThumb=false（左手）は親指が内側(-X)、小指が外側(+X)
                     const allFingers = flipThumb
                         ? [
-                            { bx: 4.0, by: 0.4, ang: 1.05 * spread, len: 4.6 },  // 親指（内側へ大きく開く）
-                            { bx: 3.1, by: 1.8, ang: 0.56 * spread, len: 5.8 },  // 人差し指
-                            { bx: 1.0, by: 2.0, ang: 0.16 * spread, len: 6.6 },  // 中指
-                            { bx: -1.3, by: 1.9, ang: -0.26 * spread, len: 6.0 }, // 薬指
-                            { bx: -3.5, by: 1.4, ang: -0.68 * spread, len: 4.9 }  // 小指（外側へ大きく開く）
+                            { bx: 4.0, by: 0.4, ang: 0 * spread, len: 4.6 },  // 親指（内側へ大きく開く）
+                            { bx: 3.1, by: 1.8, ang: -0.56 * spread, len: 5.8 },  // 人差し指
+                            { bx: 1.0, by: 2.0, ang: 0 * spread, len: 6.6 },  // 中指
+                            { bx: -1.3, by: 1.9, ang: 0.26 * spread, len: 6.0 }, // 薬指
+                            { bx: -3.5, by: 1.4, ang: 0.68 * spread, len: 4.9 }  // 小指（外側へ大きく開く）
                         ]
                         : [
-                            { bx: -4.0, by: 0.4, ang: -1.05 * spread, len: 4.6 }, // 親指（内側へ大きく開く）
-                            { bx: -3.1, by: 1.8, ang: -0.56 * spread, len: 5.8 }, // 人差し指
-                            { bx: -1.0, by: 2.0, ang: -0.16 * spread, len: 6.6 }, // 中指
-                            { bx: 1.3, by: 1.9, ang: 0.26 * spread, len: 6.0 },   // 薬指
-                            { bx: 3.5, by: 1.4, ang: 0.68 * spread, len: 4.9 }    // 小指（外側へ大きく開く）
+                            { bx: -4.0, by: 0.4, ang: 0 * spread, len: 4.6 }, // 親指（内側へ大きく開く）
+                            { bx: -3.1, by: 1.8, ang: 0.26 * spread, len: 5.8 }, // 人差し指
+                            { bx: -1.0, by: 2.0, ang: 0 * spread, len: 6.6 }, // 中指
+                            { bx: 1.3, by: 1.9, ang: -0.62 * spread, len: 6.0 },   // 薬指
+                            { bx: 3.5, by: 1.4, ang: -0.68 * spread, len: 4.9 }    // 小指（外側へ大きく開く）
                         ];
 
                     for (let i = 0; i < allFingers.length; i++) {
