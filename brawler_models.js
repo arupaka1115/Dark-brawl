@@ -254,16 +254,12 @@
                 const nowSec = performance.now() * 0.001;
                 const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
 
-                // バトルプレイ中だけバトル用モーション（それ以外のホーム・選択・プロフィール・カード等はすべて演技モーション）
+                // gameState.status でバトル中を確実に判定（ホーム・選択・プロフィール・顔アップ等はすべて演技モーション）
+                const status = gs ? gs.status : "";
                 const isInBattlePlay = Boolean(
-                    gs &&
-                    gs.isPlaying === true &&
-                    !gs.isLobby &&
-                    !gs.isBattleCard &&
-                    !gs.showBattleCard &&
-                    !gs.gameOver &&
                     ent.isPreview !== true &&
-                    ent.isLobby !== true
+                    ent.isLobby !== true &&
+                    (status === "playing" || status === "battle" || status === "active")
                 );
 
                 const lookX = cosA * 5.5;
