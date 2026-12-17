@@ -264,7 +264,6 @@
                 // 【A】ホーム・キャラ選択・プロフィール画面（演技モーション）
                 // --------------------------------------------------------------------
                 if (!isInBattlePlay) {
-                    return; // ← この1行を一時的に足す
                     const drawSkeletonArm5Fingers = (
                         shoulderX, shoulderY, upperArmAngle, upperArmLen,
                         elbowBend, forearmLen, handAngle, spread, flipThumb, flash
