@@ -247,10 +247,10 @@
       targetCtx.restore();
       return;
     }
-    if (ent.role === "blaze") {
-                if (isInBattlePlay && !window._blazeBattleTrace) {
-                    window._blazeBattleTrace = true;
-                    alert("バトル中の呼び出し元:\n" + new Error().stack);
+   if (ent.role === "blaze") {
+                if (!window._blazeTraceDone) {
+                    window._blazeTraceDone = true;
+                    alert("呼び出し元:\n" + new Error().stack);
                 }
                 // ====================================================================
                 // ブレイズ（王族の骸骨王）：ホーム・選択・プロフィール共通 / バトル中 別モーション
