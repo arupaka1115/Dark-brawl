@@ -254,13 +254,15 @@
                 const nowSec = performance.now() * 0.001;
                 const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
 
-                // バトル中のキャラクター（ent.isPreview がなく、移動・HP等を持っている実戦エンティティ）だけバトル用にする
                 const isLobbyOrSelect = Boolean(
                     ent.isPreview === true ||
                     ent.isLobby === true ||
                     (gs && (gs.isLobby === true || gs.isBattleCard === true || gs.showBattleCard === true || gs.gameOver === true))
                 );
                 const isInBattlePlay = !isLobbyOrSelect;
+
+                const lookX = cosA * 5.5;
+                const lookY = sinA * 2.5;
 
                 // 骸骨の腕（上腕＋肘曲げ前腕）と、5本すべての指を外側に大きく広げて描画する関数
                 const drawSkeletonArm5Fingers = (
@@ -347,23 +349,21 @@
                     targetCtx.fill();
                     targetCtx.stroke();
 
-                    // 5本すべての指（親指・人差し指・中指・薬指・小指）を放射状に大きく外側へ広げる
-                    // flipThumb=true（右手）は親指が内側(+X)、小指が外側(-X)
-                    // flipThumb=false（左手）は親指が内側(-X)、小指が外側(+X)
+                    // 5本すべての指（親指・人差し指・中指・薬指・小指）を外側へ大きく広げる
                     const allFingers = flipThumb
                         ? [
-                            { bx: 4.0, by: 0.4, ang: 0 * spread, len: 4.6 },  // 親指（内側へ大きく開く）
-                            { bx: 3.1, by: 1.8, ang: -0.36 * spread, len: 5.8 },  // 人差し指
-                            { bx: 1.0, by: 2.0, ang: 0 * spread, len: 6.6 },  // 中指
-                            { bx: -1.3, by: 1.9, ang: 0.26 * spread, len: 6.0 }, // 薬指
-                            { bx: -3.5, by: 1.4, ang: 0.43 * spread, len: 4.9 }  // 小指（外側へ大きく開く）
+                            { bx: 4.0, by: 0.4, ang: -1.05 * spread, len: 4.6 },
+                            { bx: 3.1, by: 1.8, ang: -0.56 * spread, len: 5.8 },
+                            { bx: 1.0, by: 2.0, ang: -0.16 * spread, len: 6.6 },
+                            { bx: -1.3, by: 1.9, ang: 0.26 * spread, len: 6.0 },
+                            { bx: -3.5, by: 1.4, ang: 0.68 * spread, len: 4.9 }
                         ]
                         : [
-                            { bx: -4.0, by: 0.4, ang: 0 * spread, len: 4.6 }, // 親指（内側へ大きく開く）
-                            { bx: -3.1, by: 1.8, ang: 0.26 * spread, len: 5.8 }, // 人差し指
-                            { bx: -1.0, by: 2.0, ang: 0 * spread, len: 6.6 }, // 中指
-                            { bx: 1.3, by: 1.9, ang: -0.38 * spread, len: 6.0 },   // 薬指
-                            { bx: 3.5, by: 1.4, ang: -0.42 * spread, len: 4.9 }    // 小指（外側へ大きく開く）
+                            { bx: -4.0, by: 0.4, ang: 1.05 * spread, len: 4.6 },
+                            { bx: -3.1, by: 1.8, ang: 0.56 * spread, len: 5.8 },
+                            { bx: -1.0, by: 2.0, ang: 0.16 * spread, len: 6.6 },
+                            { bx: 1.3, by: 1.9, ang: -0.26 * spread, len: 6.0 },
+                            { bx: 3.5, by: 1.4, ang: -0.68 * spread, len: 4.9 }
                         ];
 
                     for (let i = 0; i < allFingers.length; i++) {
@@ -372,7 +372,6 @@
                         targetCtx.translate(f.bx, f.by);
                         targetCtx.rotate(f.ang);
 
-                        // 指と指の境界が潰れないよう細くシャープな黒縁＋白骨で描画
                         targetCtx.strokeStyle = boneOutline;
                         targetCtx.lineWidth = 1.75;
                         targetCtx.beginPath();
@@ -394,14 +393,13 @@
                 };
 
                 // --------------------------------------------------------------------
-                // 【A】ホーム・キャラ選択・プロフィール画面：右手肘曲げ突き出し→左手5本指炎→高笑い
+                // 【A】ホーム・キャラ選択・プロフィール画面
                 // --------------------------------------------------------------------
-                if (isLobbyOrSelect) {
+                if (!isInBattlePlay) {
                     targetCtx.translate(0, -bobY);
 
                     const cycle = (nowSec % 4.2) / 4.2;
 
-                    // 1. 右手（画面左）：外側から上げつつ、肘のところで少し内側に曲げて「っは！」と突き出す
                     let rightArmRaise = 0;
                     if (cycle >= 0.06 && cycle < 0.20) {
                         const p = (cycle - 0.06) / 0.14;
@@ -412,7 +410,6 @@
                         rightArmRaise = 1 - (cycle - 0.82) / 0.12;
                     }
 
-                    // 2. 左手（画面右）：体の少し前（外側寄り）に出し、5本指を上に突き出して火を出す
                     let leftArmCast = 0;
                     if (cycle >= 0.26 && cycle < 0.42) {
                         const p = (cycle - 0.26) / 0.16;
@@ -423,7 +420,6 @@
                         leftArmCast = 1 - (cycle - 0.84) / 0.12;
                     }
 
-                    // 3. 炎を出したあとに顎を大きく動かして高笑いする
                     const isLaughing = (cycle >= 0.44 && cycle < 0.84);
                     const laughWave = isLaughing ? Math.abs(Math.sin(nowSec * 22)) : 0;
                     const jawOpenY = laughWave * 3.8;
@@ -434,7 +430,6 @@
                     targetCtx.save();
                     targetCtx.translate(0, bodyShakeY);
 
-                    // 背面マント（前向き時）
                     if (!isFacingBack) {
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
                         targetCtx.beginPath();
@@ -456,13 +451,12 @@
                         targetCtx.fill();
                     }
 
-                    // 骸骨の肋骨ボディ
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#e2e8f0";
                     targetCtx.beginPath();
                     targetCtx.roundRect(-7, -16, 14, 14, 4);
                     targetCtx.fill();
 
-                    // 右腕＆5本指（画面左側 x = -12 の外側から上腕を出し、肘で少し内側へ曲げる）
+                    // 右腕＆5本指（画面左側）
                     const rightShoulderX = -12.0 - rightArmRaise * 1.8;
                     const rightShoulderY = -14;
                     const rightUpperAngle = 0.22 + rightArmRaise * 1.92;
@@ -480,7 +474,6 @@
                         isFlashing
                     );
 
-                    // 後ろ向き時のマント
                     if (isFacingBack) {
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
                         targetCtx.beginPath();
@@ -498,7 +491,6 @@
                     targetCtx.translate(lookX * 0.35, -26 + lookY * 0.35);
                     targetCtx.rotate(headTilt);
 
-                    // 骸骨の頭蓋骨
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f8fafc";
                     targetCtx.beginPath();
                     targetCtx.arc(0, 0, 12, 0, Math.PI * 2);
@@ -507,7 +499,6 @@
                     targetCtx.lineWidth = 1.2;
                     targetCtx.stroke();
 
-                    // 前向き時のみ：顎（首パーツ）・笑い口・眼窩・瞳を描画（後ろ向き時は消す）
                     if (!isFacingBack) {
                         if (jawOpenY > 0.4) {
                             targetCtx.fillStyle = "#0f172a";
@@ -544,7 +535,6 @@
                         targetCtx.fill();
                     }
 
-                    // 黄色い王冠
                     targetCtx.save();
                     targetCtx.translate(0, -10);
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
@@ -572,7 +562,7 @@
 
                     targetCtx.restore(); // 頭部終了
 
-                    // 左腕＆5本指（体の前方・少し外側に出し、肘を少し曲げて5本指を真上に広げて炎を出す）
+                    // 左腕＆5本指（画面右側）
                     const leftShoulderX = 11.5 + leftArmCast * 2.5;
                     const leftShoulderY = -13.5 - leftArmCast * 1.2;
                     const leftUpperAngle = -0.22 - leftArmCast * 0.72;
@@ -594,7 +584,7 @@
                         isFlashing
                     );
 
-                    // 広げた5本指のすぐ上に灯る炎エフェクト
+                    // 左手の炎エフェクト
                     if (leftArmCast > 0.55 && !isFacingBack) {
                         const flameIntensity = Math.min(1, (leftArmCast - 0.55) / 0.45);
                         const elbowX = leftShoulderX - Math.sin(leftUpperAngle) * leftUpperLen;
@@ -607,13 +597,11 @@
                         const fireY = wristY + Math.cos(totalHandAngle) * 11.5 - 2.0 + Math.sin(nowSec * 12) * 1.0;
                         const baseR = (6.0 + Math.sin(nowSec * 22) * 1.4) * flameIntensity;
 
-                        // 外側の炎オーラ
                         targetCtx.fillStyle = "rgba(249, 115, 22, 0.35)";
                         targetCtx.beginPath();
                         targetCtx.arc(fireX, fireY, baseR + 4.0, 0, Math.PI * 2);
                         targetCtx.fill();
 
-                        // 燃え上がる炎の舌（3本）
                         for (let f = -1; f <= 1; f++) {
                             const tongueH = (8.5 + Math.sin(nowSec * 26 + f * 2) * 2.8) * flameIntensity;
                             targetCtx.fillStyle = f === 0 ? "#facc15" : "#f97316";
@@ -625,13 +613,11 @@
                             targetCtx.fill();
                         }
 
-                        // 中心の白熱コア
                         targetCtx.fillStyle = "#fef9c3";
                         targetCtx.beginPath();
                         targetCtx.arc(fireX, fireY + 1, baseR * 0.45, 0, Math.PI * 2);
                         targetCtx.fill();
 
-                        // 舞い上がる火の粉パーティクル
                         for (let p = 0; p < 3; p++) {
                             const py = fireY - 5 - ((nowSec * 24 + p * 8) % 15);
                             const px = fireX + Math.sin(nowSec * 10 + p * 2.1) * 4.5;
