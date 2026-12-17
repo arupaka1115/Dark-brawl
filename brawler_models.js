@@ -254,16 +254,6 @@
                 const nowSec = performance.now() * 0.001;
                 const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
 
-                const isInBattlePlay = Boolean(
-                    gs &&
-                    gs.isPlaying === true &&
-                    !gs.isLobby &&
-                    !gs.isBattleCard &&
-                    !gs.showBattleCard &&
-                    !gs.gameOver &&
-                    ent.isPreview !== true &&
-                    ent.isLobby !== true
-                );
                 // バトル中のキャラクター（ent.isPreview がなく、移動・HP等を持っている実戦エンティティ）だけバトル用にする
                 const isLobbyOrSelect = Boolean(
                     ent.isPreview === true ||
