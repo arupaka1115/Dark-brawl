@@ -261,13 +261,7 @@
                     ent.isLobby !== true &&
                     (status === "playing" || status === "battle" || status === "active")
                 );
-           if (isInBattlePlay && ent.isPlayer) {
-                    window._blazeDrawCount = (window._blazeDrawCount || 0) + 1;
-                    if (window._blazeDrawCount === 2 && !window._blazeSecondTrace) {
-                        window._blazeSecondTrace = true;
-                        alert("【2回目】の呼び出し元:\n" + new Error().stack);
-                    }
-                }
+
 
                 const lookX = cosA * 5.5;
                 const lookY = sinA * 2.5;
