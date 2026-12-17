@@ -4410,11 +4410,16 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, stageW, stageH);
 
-        if (typeof drawBrawlerModelOnly === "function") {
+if (typeof drawBrawlerModelOnly === "function") {
           // 足元を stageH * 0.80 に配置し、頭上の王冠・帽子まで余白内に完全表示
           drawBrawlerModelOnly(ctx, previewEnt, stageW / 2, stageH * 0.80, 2.15);
         }
         ctx.restore();
+
+        requestAnimationFrame(renderLoop);
+      }
+      renderLoop();
+    }, 50); // ← もしこの上が setTimeout(() => { ... ならここも閉じます
 
     return `
       <div style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible; position:relative;">
