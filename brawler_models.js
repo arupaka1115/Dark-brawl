@@ -254,17 +254,22 @@
                 const nowSec = performance.now() * 0.001;
                 const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
 
-                const isLobbyOrSelect = Boolean(
-                    ent.isPreview === true ||
-                    ent.isLobby === true ||
-                    (gs && (gs.isLobby === true || gs.isBattleCard === true || gs.showBattleCard === true || gs.gameOver === true))
+                // バトルプレイ中だけバトル用モーション（それ以外のホーム・選択・プロフィール・カード等はすべて演技モーション）
+                const isInBattlePlay = Boolean(
+                    gs &&
+                    gs.isPlaying === true &&
+                    !gs.isLobby &&
+                    !gs.isBattleCard &&
+                    !gs.showBattleCard &&
+                    !gs.gameOver &&
+                    ent.isPreview !== true &&
+                    ent.isLobby !== true
                 );
-                const isInBattlePlay = !isLobbyOrSelect;
 
                 const lookX = cosA * 5.5;
                 const lookY = sinA * 2.5;
 
-                // 骸骨の腕（上腕＋肘曲げ前腕）と、5本すべての指を外側に大きく広げて描画する関数
+                // 骸骨の腕（上腕＋肘曲げ前腕）と、5本指を上方向へ少しだけ放射状に広げて描画する関数
                 const drawSkeletonArm5Fingers = (
                     shoulderX,
                     shoulderY,
@@ -345,25 +350,25 @@
                     targetCtx.strokeStyle = boneOutline;
                     targetCtx.lineWidth = 0.9;
                     targetCtx.beginPath();
-                    targetCtx.roundRect(-4.2, -1.5, 8.4, 3.6, 1.5);
+                    targetCtx.roundRect(-4.6, -1.5, 9.2, 3.6, 1.5);
                     targetCtx.fill();
                     targetCtx.stroke();
 
-                    // 5本すべての指（親指・人差し指・中指・薬指・小指）を外側へ大きく広げる
+                    // 5本すべての指（上方向へ伸ばしつつ、ほんの少しだけ放射状に広げる）
                     const allFingers = flipThumb
                         ? [
-                            { bx: 4.0, by: 0.4, ang: -1.05 * spread, len: 4.6 },
-                            { bx: 3.1, by: 1.8, ang: -0.56 * spread, len: 5.8 },
-                            { bx: 1.0, by: 2.0, ang: -0.16 * spread, len: 6.6 },
-                            { bx: -1.3, by: 1.9, ang: 0.26 * spread, len: 6.0 },
-                            { bx: -3.5, by: 1.4, ang: 0.68 * spread, len: 4.9 }
+                            { bx: 4.1, by: 0.9, ang: -0.34 * spread, len: 4.4 },  // 親指
+                            { bx: 2.8, by: 1.9, ang: -0.16 * spread, len: 5.9 },  // 人差し指
+                            { bx: 0.8, by: 2.0, ang: -0.04 * spread, len: 6.7 },  // 中指
+                            { bx: -1.4, by: 1.9, ang: 0.08 * spread, len: 6.1 },  // 薬指
+                            { bx: -3.5, by: 1.6, ang: 0.22 * spread, len: 4.9 }   // 小指
                         ]
                         : [
-                            { bx: -4.0, by: 0.4, ang: 1.05 * spread, len: 4.6 },
-                            { bx: -3.1, by: 1.8, ang: 0.56 * spread, len: 5.8 },
-                            { bx: -1.0, by: 2.0, ang: 0.16 * spread, len: 6.6 },
-                            { bx: 1.3, by: 1.9, ang: -0.26 * spread, len: 6.0 },
-                            { bx: 3.5, by: 1.4, ang: -0.68 * spread, len: 4.9 }
+                            { bx: -4.1, by: 0.9, ang: 0.34 * spread, len: 4.4 },  // 親指
+                            { bx: -2.8, by: 1.9, ang: 0.16 * spread, len: 5.9 },  // 人差し指
+                            { bx: -0.8, by: 2.0, ang: 0.04 * spread, len: 6.7 },  // 中指
+                            { bx: 1.4, by: 1.9, ang: -0.08 * spread, len: 6.1 },  // 薬指
+                            { bx: 3.5, by: 1.6, ang: -0.22 * spread, len: 4.9 }   // 小指
                         ];
 
                     for (let i = 0; i < allFingers.length; i++) {
@@ -373,14 +378,14 @@
                         targetCtx.rotate(f.ang);
 
                         targetCtx.strokeStyle = boneOutline;
-                        targetCtx.lineWidth = 1.75;
+                        targetCtx.lineWidth = 1.65;
                         targetCtx.beginPath();
                         targetCtx.moveTo(0, 0);
                         targetCtx.lineTo(0, f.len);
                         targetCtx.stroke();
 
                         targetCtx.strokeStyle = boneMain;
-                        targetCtx.lineWidth = 0.95;
+                        targetCtx.lineWidth = 0.9;
                         targetCtx.beginPath();
                         targetCtx.moveTo(0, 0);
                         targetCtx.lineTo(0, f.len);
@@ -469,7 +474,7 @@
                         rightElbowBend,
                         6.8 + rightArmRaise * 1.2,
                         0,
-                        0.95 + rightArmRaise * 0.25,
+                        1.0,
                         true,
                         isFlashing
                     );
@@ -579,7 +584,7 @@
                         leftElbowBend,
                         leftForearmLen,
                         leftHandAngle,
-                        1.0 + leftArmCast * 0.22,
+                        1.0,
                         false,
                         isFlashing
                     );
