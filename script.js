@@ -5393,9 +5393,12 @@
         }
 
         function renderHomeMenuStage() {
+            // バトル中（プレイ中）は絶対にホーム画面のステージ＆プレビューを描かない
+            if (gameState.isPlaying && !gameState.isLobby) return;
+
             ctx.fillStyle = "#09080f";
             ctx.fillRect(0, 0, viewWidth, viewHeight);
-
+            // （以下そのまま）
             const cx = viewWidth / 2;
             const cy = viewHeight * 0.53;
 
