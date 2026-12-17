@@ -261,11 +261,6 @@
                     ent.isLobby !== true &&
                     (status === "playing" || status === "battle" || status === "active")
                 );
-                if (ent.role === "blaze") {
-                if (isInBattlePlay && !window._blazeBattleTrace) {
-                    window._blazeBattleTrace = true;
-                    alert("バトル中の呼び出し元:\n" + new Error().stack);
-                }
 
                 const lookX = cosA * 5.5;
                 const lookY = sinA * 2.5;
