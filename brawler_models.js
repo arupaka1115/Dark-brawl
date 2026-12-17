@@ -248,155 +248,139 @@
       return;
     }
    if (ent.role === "blaze") {
-                // ====================================================================
-                // ブレイズ（王族の骸骨王）：ホーム・選択・プロフィール共通 / バトル中 別モーション
-                // ====================================================================
                 const nowSec = performance.now() * 0.001;
                 const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
-
-                // gameState.status でバトル中を確実に判定（ホーム・選択・プロフィール・顔アップ等はすべて演技モーション）
                 const status = gs ? gs.status : "";
-                const isInBattlePlay = true;
-                
+                const isInBattlePlay = Boolean(
+                    ent.isPreview !== true &&
+                    ent.isLobby !== true &&
+                    (status === "playing" || status === "battle" || status === "active")
+                );
+
                 const lookX = cosA * 5.5;
                 const lookY = sinA * 2.5;
 
-                // 骸骨の腕（上腕＋肘曲げ前腕）と、5本指を上方向へ少しだけ放射状に広げて描画する関数
-                const drawSkeletonArm5Fingers = (
-                    shoulderX,
-                    shoulderY,
-                    upperArmAngle,
-                    upperArmLen,
-                    elbowBend,
-                    forearmLen,
-                    handAngle,
-                    spread,
-                    flipThumb,
-                    flash
-                ) => {
-                    targetCtx.save();
-                    targetCtx.translate(shoulderX, shoulderY);
-                    targetCtx.rotate(upperArmAngle);
-
-                    const boneMain = flash ? "#ffffff" : "#f8fafc";
-                    const boneSub = flash ? "#ffffff" : "#cbd5e1";
-                    const boneOutline = flash ? "#ffffff" : "#0f172a";
-
-                    // 肩関節
-                    targetCtx.fillStyle = boneSub;
-                    targetCtx.strokeStyle = boneOutline;
-                    targetCtx.lineWidth = 0.8;
-                    targetCtx.beginPath();
-                    targetCtx.arc(0, 0, 2.3, 0, Math.PI * 2);
-                    targetCtx.fill();
-                    targetCtx.stroke();
-
-                    // 上腕（肩 → 肘）
-                    targetCtx.lineCap = "round";
-                    targetCtx.strokeStyle = boneOutline;
-                    targetCtx.lineWidth = 3.8;
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(0, 0);
-                    targetCtx.lineTo(0, upperArmLen);
-                    targetCtx.stroke();
-
-                    targetCtx.strokeStyle = boneMain;
-                    targetCtx.lineWidth = 2.4;
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(0, 0);
-                    targetCtx.lineTo(0, upperArmLen);
-                    targetCtx.stroke();
-
-                    // 肘関節に移動して elbowBend だけ曲げる
-                    targetCtx.translate(0, upperArmLen);
-                    targetCtx.fillStyle = boneSub;
-                    targetCtx.strokeStyle = boneOutline;
-                    targetCtx.lineWidth = 0.8;
-                    targetCtx.beginPath();
-                    targetCtx.arc(0, 0, 2.0, 0, Math.PI * 2);
-                    targetCtx.fill();
-                    targetCtx.stroke();
-
-                    targetCtx.rotate(elbowBend);
-
-                    // 前腕（肘 → 手首）
-                    targetCtx.strokeStyle = boneOutline;
-                    targetCtx.lineWidth = 3.5;
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(0, 0);
-                    targetCtx.lineTo(0, forearmLen);
-                    targetCtx.stroke();
-
-                    targetCtx.strokeStyle = boneMain;
-                    targetCtx.lineWidth = 2.2;
-                    targetCtx.beginPath();
-                    targetCtx.moveTo(0, 0);
-                    targetCtx.lineTo(0, forearmLen);
-                    targetCtx.stroke();
-
-                    // 手首・手の甲
-                    targetCtx.translate(0, forearmLen);
-                    targetCtx.rotate(handAngle);
-
-                    targetCtx.fillStyle = boneMain;
-                    targetCtx.strokeStyle = boneOutline;
-                    targetCtx.lineWidth = 0.9;
-                    targetCtx.beginPath();
-                    targetCtx.roundRect(-4.6, -1.5, 9.2, 3.6, 1.5);
-                    targetCtx.fill();
-                    targetCtx.stroke();
-
-                    // 5本すべての指（上方向へ伸ばしつつ、ほんの少しだけ放射状に広げる）
-                    const allFingers = flipThumb
-                        ? [
-                            { bx: 4.1, by: 0.9, ang: -0.34 * spread, len: 4.4 },  // 親指
-                            { bx: 2.8, by: 1.9, ang: -0.16 * spread, len: 5.9 },  // 人差し指
-                            { bx: 0.8, by: 2.0, ang: -0.04 * spread, len: 6.7 },  // 中指
-                            { bx: -1.4, by: 1.9, ang: 0.08 * spread, len: 6.1 },  // 薬指
-                            { bx: -3.5, by: 1.6, ang: 0.22 * spread, len: 4.9 }   // 小指
-                        ]
-                        : [
-                            { bx: -4.1, by: 0.9, ang: 0.34 * spread, len: 4.4 },  // 親指
-                            { bx: -2.8, by: 1.9, ang: 0.16 * spread, len: 5.9 },  // 人差し指
-                            { bx: -0.8, by: 2.0, ang: 0.04 * spread, len: 6.7 },  // 中指
-                            { bx: 1.4, by: 1.9, ang: -0.08 * spread, len: 6.1 },  // 薬指
-                            { bx: 3.5, by: 1.6, ang: -0.22 * spread, len: 4.9 }   // 小指
-                        ];
-
-                    for (let i = 0; i < allFingers.length; i++) {
-                        const f = allFingers[i];
+                // --------------------------------------------------------------------
+                // 【A】ホーム・キャラ選択・プロフィール画面（演技モーション）
+                // --------------------------------------------------------------------
+                if (!isInBattlePlay) {
+                    const drawSkeletonArm5Fingers = (
+                        shoulderX, shoulderY, upperArmAngle, upperArmLen,
+                        elbowBend, forearmLen, handAngle, spread, flipThumb, flash
+                    ) => {
                         targetCtx.save();
-                        targetCtx.translate(f.bx, f.by);
-                        targetCtx.rotate(f.ang);
+                        targetCtx.translate(shoulderX, shoulderY);
+                        targetCtx.rotate(upperArmAngle);
 
+                        const boneMain = flash ? "#ffffff" : "#f8fafc";
+                        const boneSub = flash ? "#ffffff" : "#cbd5e1";
+                        const boneOutline = flash ? "#ffffff" : "#0f172a";
+
+                        targetCtx.fillStyle = boneSub;
                         targetCtx.strokeStyle = boneOutline;
-                        targetCtx.lineWidth = 1.65;
+                        targetCtx.lineWidth = 0.8;
+                        targetCtx.beginPath();
+                        targetCtx.arc(0, 0, 2.3, 0, Math.PI * 2);
+                        targetCtx.fill();
+                        targetCtx.stroke();
+
+                        targetCtx.lineCap = "round";
+                        targetCtx.strokeStyle = boneOutline;
+                        targetCtx.lineWidth = 3.8;
                         targetCtx.beginPath();
                         targetCtx.moveTo(0, 0);
-                        targetCtx.lineTo(0, f.len);
+                        targetCtx.lineTo(0, upperArmLen);
                         targetCtx.stroke();
 
                         targetCtx.strokeStyle = boneMain;
-                        targetCtx.lineWidth = 0.9;
+                        targetCtx.lineWidth = 2.4;
                         targetCtx.beginPath();
                         targetCtx.moveTo(0, 0);
-                        targetCtx.lineTo(0, f.len);
+                        targetCtx.lineTo(0, upperArmLen);
                         targetCtx.stroke();
 
+                        targetCtx.translate(0, upperArmLen);
+                        targetCtx.fillStyle = boneSub;
+                        targetCtx.strokeStyle = boneOutline;
+                        targetCtx.lineWidth = 0.8;
+                        targetCtx.beginPath();
+                        targetCtx.arc(0, 0, 2.0, 0, Math.PI * 2);
+                        targetCtx.fill();
+                        targetCtx.stroke();
+
+                        targetCtx.rotate(elbowBend);
+
+                        targetCtx.strokeStyle = boneOutline;
+                        targetCtx.lineWidth = 3.5;
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(0, 0);
+                        targetCtx.lineTo(0, forearmLen);
+                        targetCtx.stroke();
+
+                        targetCtx.strokeStyle = boneMain;
+                        targetCtx.lineWidth = 2.2;
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(0, 0);
+                        targetCtx.lineTo(0, forearmLen);
+                        targetCtx.stroke();
+
+                        targetCtx.translate(0, forearmLen);
+                        targetCtx.rotate(handAngle);
+
+                        targetCtx.fillStyle = boneMain;
+                        targetCtx.strokeStyle = boneOutline;
+                        targetCtx.lineWidth = 0.9;
+                        targetCtx.beginPath();
+                        targetCtx.roundRect(-4.6, -1.5, 9.2, 3.6, 1.5);
+                        targetCtx.fill();
+                        targetCtx.stroke();
+
+                        const allFingers = flipThumb
+                            ? [
+                                { bx: 4.1, by: 0.9, ang: -0.34 * spread, len: 4.4 },
+                                { bx: 2.8, by: 1.9, ang: -0.16 * spread, len: 5.9 },
+                                { bx: 0.8, by: 2.0, ang: -0.04 * spread, len: 6.7 },
+                                { bx: -1.4, by: 1.9, ang: 0.08 * spread, len: 6.1 },
+                                { bx: -3.5, by: 1.6, ang: 0.22 * spread, len: 4.9 }
+                            ]
+                            : [
+                                { bx: -4.1, by: 0.9, ang: 0.34 * spread, len: 4.4 },
+                                { bx: -2.8, by: 1.9, ang: 0.16 * spread, len: 5.9 },
+                                { bx: -0.8, by: 2.0, ang: 0.04 * spread, len: 6.7 },
+                                { bx: 1.4, by: 1.9, ang: -0.08 * spread, len: 6.1 },
+                                { bx: 3.5, by: 1.6, ang: -0.22 * spread, len: 4.9 }
+                            ];
+
+                        for (let i = 0; i < allFingers.length; i++) {
+                            const f = allFingers[i];
+                            targetCtx.save();
+                            targetCtx.translate(f.bx, f.by);
+                            targetCtx.rotate(f.ang);
+
+                            targetCtx.strokeStyle = boneOutline;
+                            targetCtx.lineWidth = 1.65;
+                            targetCtx.beginPath();
+                            targetCtx.moveTo(0, 0);
+                            targetCtx.lineTo(0, f.len);
+                            targetCtx.stroke();
+
+                            targetCtx.strokeStyle = boneMain;
+                            targetCtx.lineWidth = 0.9;
+                            targetCtx.beginPath();
+                            targetCtx.moveTo(0, 0);
+                            targetCtx.lineTo(0, f.len);
+                            targetCtx.stroke();
+
+                            targetCtx.restore();
+                        }
+
                         targetCtx.restore();
-                    }
+                    };
 
-                    targetCtx.restore();
-                };
-
-                // --------------------------------------------------------------------
-                // 【A】ホーム・キャラ選択・プロフィール画面
-                // --------------------------------------------------------------------
-                if (!isInBattlePlay) {
+                    targetCtx.save();
                     targetCtx.translate(0, -bobY);
 
                     const cycle = (nowSec % 4.2) / 4.2;
-
                     let rightArmRaise = 0;
                     if (cycle >= 0.06 && cycle < 0.20) {
                         const p = (cycle - 0.06) / 0.14;
@@ -424,7 +408,6 @@
                     const headTilt = isLaughing ? (Math.sin(nowSec * 22) * 0.06) : (-rightArmRaise * 0.03);
                     const capeWave = Math.sin(nowSec * 3.5) * 3.5 + (isLaughing ? laughWave * 2.5 : 0);
 
-                    targetCtx.save();
                     targetCtx.translate(0, bodyShakeY);
 
                     if (!isFacingBack) {
@@ -453,22 +436,11 @@
                     targetCtx.roundRect(-7, -16, 14, 14, 4);
                     targetCtx.fill();
 
-                    // 右腕＆5本指（画面左側）
-                    const rightShoulderX = -12.0 - rightArmRaise * 1.8;
-                    const rightShoulderY = -14;
-                    const rightUpperAngle = 0.22 + rightArmRaise * 1.92;
-                    const rightElbowBend = rightArmRaise * 0.48;
                     drawSkeletonArm5Fingers(
-                        rightShoulderX,
-                        rightShoulderY,
-                        rightUpperAngle,
-                        6.8,
-                        rightElbowBend,
-                        6.8 + rightArmRaise * 1.2,
-                        0,
-                        1.0,
-                        true,
-                        isFlashing
+                        -12.0 - rightArmRaise * 1.8, -14,
+                        0.22 + rightArmRaise * 1.92, 6.8,
+                        rightArmRaise * 0.48, 6.8 + rightArmRaise * 1.2,
+                        0, 1.0, true, isFlashing
                     );
 
                     if (isFacingBack) {
@@ -483,7 +455,6 @@
                         targetCtx.fill();
                     }
 
-                    // 頭部グループ
                     targetCtx.save();
                     targetCtx.translate(lookX * 0.35, -26 + lookY * 0.35);
                     targetCtx.rotate(headTilt);
@@ -556,10 +527,8 @@
                         targetCtx.fill();
                     }
                     targetCtx.restore();
+                    targetCtx.restore();
 
-                    targetCtx.restore(); // 頭部終了
-
-                    // 左腕＆5本指（画面右側）
                     const leftShoulderX = 11.5 + leftArmCast * 2.5;
                     const leftShoulderY = -13.5 - leftArmCast * 1.2;
                     const leftUpperAngle = -0.22 - leftArmCast * 0.72;
@@ -569,19 +538,12 @@
                     const leftForearmLen = 6.2 + leftArmCast * 1.0;
 
                     drawSkeletonArm5Fingers(
-                        leftShoulderX,
-                        leftShoulderY,
-                        leftUpperAngle,
-                        leftUpperLen,
-                        leftElbowBend,
-                        leftForearmLen,
-                        leftHandAngle,
-                        1.0,
-                        false,
-                        isFlashing
+                        leftShoulderX, leftShoulderY,
+                        leftUpperAngle, leftUpperLen,
+                        leftElbowBend, leftForearmLen,
+                        leftHandAngle, 1.0, false, isFlashing
                     );
 
-                    // 左手の炎エフェクト
                     if (leftArmCast > 0.55 && !isFacingBack) {
                         const flameIntensity = Math.min(1, (leftArmCast - 0.55) / 0.45);
                         const elbowX = leftShoulderX - Math.sin(leftUpperAngle) * leftUpperLen;
@@ -614,68 +576,24 @@
                         targetCtx.beginPath();
                         targetCtx.arc(fireX, fireY + 1, baseR * 0.45, 0, Math.PI * 2);
                         targetCtx.fill();
-
-                        for (let p = 0; p < 3; p++) {
-                            const py = fireY - 5 - ((nowSec * 24 + p * 8) % 15);
-                            const px = fireX + Math.sin(nowSec * 10 + p * 2.1) * 4.5;
-                            targetCtx.fillStyle = p % 2 === 0 ? "#fb923c" : "#fde047";
-                            targetCtx.beginPath();
-                            targetCtx.arc(px, py, 1.25 * flameIntensity, 0, Math.PI * 2);
-                            targetCtx.fill();
-                        }
                     }
 
                     targetCtx.restore();
 
                 // --------------------------------------------------------------------
-                // 【B】バトル中：前傾疾走・炎残像・ウルトダッシュ火球戦闘モーション
+                // 【B】バトル中：残像・分裂ゼロのシンプル＆クリーン版
                 // --------------------------------------------------------------------
                 } else {
-                    const moveSpeed = Math.hypot(ent.vx || 0, ent.vy || 0);
-                    const isDashing = (ent.dashTimer && ent.dashTimer > 0);
-                    const isMoving = isDashing || moveSpeed > 0.35;
-                    const isSpecialActive = Boolean(
-                        ent.isPlayer &&
-                        window.activeSpecialSkillEffect &&
-                        window.activeSpecialSkillEffect.isActive &&
-                        window.activeSpecialSkillEffect.charId === "blaze"
-                    );
-                    const isAttacking = Boolean(
-                        isDashing ||
-                        isSpecialActive ||
-                        (ent.attackAnim && ent.attackAnim > 0) ||
-                        (ent.shootTimer && ent.shootTimer > 0)
-                    );
-
-                    const leanAngle = isDashing ? (cosA * 0.32) : (isMoving ? (cosA * 0.18) : 0);
-                    const flutter = Math.sin((ent.capePhase || nowSec * 10) * (isMoving ? 1.8 : 1.0)) * (isMoving ? 5.8 : 3.2);
-
-                    if (isDashing || isMoving) {
-                        const trailCount = isDashing ? 4 : 2;
-                        for (let k = 1; k <= trailCount; k++) {
-                            const alpha = (isDashing ? 0.38 : 0.22) - k * 0.06;
-                            if (alpha <= 0) continue;
-                            targetCtx.fillStyle = isDashing
-                                ? `rgba(249, 115, 22, ${alpha})`
-                                : `rgba(220, 38, 38, ${alpha})`;
-                            targetCtx.beginPath();
-                            targetCtx.arc(-cosA * k * 7.5, -sinA * k * 7.5 - 10, 12 - k * 1.8, 0, Math.PI * 2);
-                            targetCtx.fill();
-                        }
-                    }
-
-                    targetCtx.save();
-                    targetCtx.rotate(leanAngle);
+                    const flutter = Math.sin((ent.capePhase || nowSec * 8)) * 3.0;
 
                     if (!isFacingBack) {
-                        const backPullX = -cosA * (isMoving ? 6.5 : 1.5);
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
                         targetCtx.beginPath();
                         targetCtx.moveTo(-13, -18);
                         targetCtx.lineTo(13, -18);
-                        targetCtx.lineTo(19 + flutter + backPullX, 7);
-                        targetCtx.lineTo(backPullX, 4 + flutter * 0.5);
-                        targetCtx.lineTo(-19 - flutter + backPullX, 7);
+                        targetCtx.lineTo(19 + flutter, 7);
+                        targetCtx.lineTo(0, 4 + flutter * 0.4);
+                        targetCtx.lineTo(-19 - flutter, 7);
                         targetCtx.closePath();
                         targetCtx.fill();
 
@@ -683,12 +601,13 @@
                         targetCtx.beginPath();
                         targetCtx.moveTo(-10, -18);
                         targetCtx.lineTo(10, -18);
-                        targetCtx.lineTo(14 + flutter * 0.6 + backPullX * 0.7, 5);
-                        targetCtx.lineTo(-14 - flutter * 0.6 + backPullX * 0.7, 5);
+                        targetCtx.lineTo(14 + flutter * 0.6, 5);
+                        targetCtx.lineTo(-14 - flutter * 0.6, 5);
                         targetCtx.closePath();
                         targetCtx.fill();
                     }
 
+                    // 胴体
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#e2e8f0";
                     targetCtx.beginPath();
                     targetCtx.roundRect(-7, -16, 14, 14, 4);
@@ -700,12 +619,13 @@
                         targetCtx.moveTo(-13, -18);
                         targetCtx.lineTo(13, -18);
                         targetCtx.lineTo(19 + flutter, 7);
-                        targetCtx.lineTo(0, 4 + flutter * 0.5);
+                        targetCtx.lineTo(0, 4 + flutter * 0.4);
                         targetCtx.lineTo(-19 - flutter, 7);
                         targetCtx.closePath();
                         targetCtx.fill();
                     }
 
+                    // 頭部
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f8fafc";
                     targetCtx.beginPath();
                     targetCtx.arc(lookX * 0.4, -26 + lookY * 0.4, 12, 0, Math.PI * 2);
@@ -726,13 +646,14 @@
                         targetCtx.arc(4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
                         targetCtx.fill();
 
-                        targetCtx.fillStyle = (isDashing || isSpecialActive) ? "#facc15" : "#ef4444";
+                        targetCtx.fillStyle = "#ef4444";
                         targetCtx.beginPath();
-                        targetCtx.arc(-4 + lookX, -27 + lookY, (isDashing || isSpecialActive) ? 2.1 : 1.7, 0, Math.PI * 2);
-                        targetCtx.arc(4 + lookX, -27 + lookY, (isDashing || isSpecialActive) ? 2.1 : 1.7, 0, Math.PI * 2);
+                        targetCtx.arc(-4 + lookX, -27 + lookY, 1.7, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX, -27 + lookY, 1.7, 0, Math.PI * 2);
                         targetCtx.fill();
                     }
 
+                    // 王冠
                     targetCtx.save();
                     targetCtx.translate(lookX * 0.4, -36 + lookY * 0.4);
                     targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
@@ -756,23 +677,6 @@
                         targetCtx.arc(0, -1.5, 1.8, 0, Math.PI * 2);
                         targetCtx.fill();
                     }
-                    targetCtx.restore();
-
-                    if (isAttacking) {
-                        const fx = cosA * 18;
-                        const fy = -12 + sinA * 12;
-                        const flameR = (isDashing || isSpecialActive ? 8.0 : 5.5) + Math.sin(nowSec * 28) * 1.5;
-                        targetCtx.fillStyle = "rgba(249, 115, 22, 0.85)";
-                        targetCtx.beginPath();
-                        targetCtx.arc(fx, fy, flameR, 0, Math.PI * 2);
-                        targetCtx.fill();
-
-                        targetCtx.fillStyle = "#fef08a";
-                        targetCtx.beginPath();
-                        targetCtx.arc(fx, fy, flameR * 0.48, 0, Math.PI * 2);
-                        targetCtx.fill();
-                    }
-
                     targetCtx.restore();
                 }
 
