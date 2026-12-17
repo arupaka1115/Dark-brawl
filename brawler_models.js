@@ -257,12 +257,7 @@
                 // gameState.status でバトル中を確実に判定（ホーム・選択・プロフィール・顔アップ等はすべて演技モーション）
                 const status = gs ? gs.status : "";
                 const isInBattlePlay = true
-                    ent.isPreview !== true &&
-                    ent.isLobby !== true &&
-                    (status === "playing" || status === "battle" || status === "active")
-                );
-
-
+                
                 const lookX = cosA * 5.5;
                 const lookY = sinA * 2.5;
 
