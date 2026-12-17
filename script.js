@@ -5504,11 +5504,6 @@
                     }
                 }
             }
-
-            if (!window._entCountChecked && gameState.status === "playing") {
-    window._entCountChecked = true;
-    alert("entities数: " + gameState.entities.length + "\n" + gameState.entities.map(e => `${e.name}(${e.role}, isPlayer:${e.isPlayer})`).join("\n"));
-}
                 for (const ent of gameState.entities) {
                 if (ent.dead) continue;
                 renderables.push({
