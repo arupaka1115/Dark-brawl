@@ -250,11 +250,15 @@
    if (ent.role === "blaze") {
                 const nowSec = performance.now() * 0.001;
                 const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
-                const status = gs ? gs.status : "";
-                const isInBattlePlay = Boolean(
-                    ent.isPreview !== true &&
-                    ent.isLobby !== true &&
-                    (status === "playing" || status === "battle" || status === "active")
+                const status = gs ? String(gs.status || "").toLowerCase() : "";
+                const isInBattlePlay = !(
+                    ent.isPreview === true ||
+                    ent.isLobby === true ||
+                    status === "home" ||
+                    status === "lobby" ||
+                    status === "menu" ||
+                    status === "select" ||
+                    status === "profile"
                 );
 
                 const lookX = cosA * 5.5;
