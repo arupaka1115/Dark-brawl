@@ -264,10 +264,13 @@
                     ent.isPreview !== true &&
                     ent.isLobby !== true
                 );
-                const isLobbyOrSelect = !isInBattlePlay;
-
-                const lookX = cosA * 5.5;
-                const lookY = sinA * 2.5;
+                // バトル中のキャラクター（ent.isPreview がなく、移動・HP等を持っている実戦エンティティ）だけバトル用にする
+                const isLobbyOrSelect = Boolean(
+                    ent.isPreview === true ||
+                    ent.isLobby === true ||
+                    (gs && (gs.isLobby === true || gs.isBattleCard === true || gs.showBattleCard === true || gs.gameOver === true))
+                );
+                const isInBattlePlay = !isLobbyOrSelect;
 
                 // 骸骨の腕（上腕＋肘曲げ前腕）と、5本すべての指を外側に大きく広げて描画する関数
                 const drawSkeletonArm5Fingers = (
