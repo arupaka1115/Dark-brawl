@@ -4377,10 +4377,11 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
       canvas.width = Math.floor(stageW * dpr);
       canvas.height = Math.floor(stageH * dpr);
 
-      // drawBrawlerModelOnly が参照するキャラクター状態オブジェクト
+// drawBrawlerModelOnly が参照するキャラクター状態オブジェクト
       const previewEnt = {
         id: roleId,
         role: roleId,
+        isPreview: true, // ← 追加：プレビュー用であることを明示
         facingAngle: Math.PI / 2,
         capePhase: 0,
         walkAnim: 0,
@@ -4391,6 +4392,14 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
       let t = 0;
       function renderLoop() {
         if (!document.body.contains(canvas)) return;
+
+        // バトル中はプレビューを描画しない（クローン防止）
+        const gs = (typeof gameState !== "undefined" && gameState) ? gameState : window.gameState;
+        if (gs && (gs.status === "playing" || gs.status === "battle" || gs.status === "active")) {
+          requestAnimationFrame(renderLoop);
+          return;
+        }
+
         t += 0.04;
         previewEnt.capePhase += 0.08;
         previewEnt.walkAnim += 0.05;
@@ -4406,11 +4415,6 @@ function getBrawlerMainSvgHtml(brawler, sizePx = 190) {
           drawBrawlerModelOnly(ctx, previewEnt, stageW / 2, stageH * 0.80, 2.15);
         }
         ctx.restore();
-
-        requestAnimationFrame(renderLoop);
-      }
-      renderLoop();
-    }, 0);
 
     return `
       <div style="width:${sizePx}px; height:${sizePx}px; display:flex; align-items:center; justify-content:center; overflow:visible; position:relative;">
