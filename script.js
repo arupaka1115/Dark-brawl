@@ -5,16 +5,16 @@ const SfxManager = {
     ctx: null,
     buffer: null,
     isLoaded: false,
-    // ★ここに実際の音声ファイルのパスを入れる
+    lastError: "",
+    // index.html・script.js と同じ階層の音声ファイル
     filePath: "./ブレイズ効果音.mp3",
 
-    // ★10種類の効果音の「開始秒(start)」と「長さ・秒(duration)」を指定
-    // （あとで正確な秒数に書き換えればOK）
+    // 10種類の効果音の「開始秒(start)」と「長さ・秒(duration)」
     clips: {
-        attack_blaze: { start: 0.0,  duration: 0.5 }, // 例: 0.0秒から0.5秒間
+        attack_blaze: { start: 0.0,  duration: 0.5 },
         ult_blaze:    { start: 1.0,  duration: 1.2 },
-        detail_open:  { start: 2.5,  duration: 0.4 }, // 詳細画面を開いた時
-        tap_blaze:    { start: 3.2,  duration: 0.6 }, // ホーム・詳細でタップ時
+        detail_open:  { start: 2.5,  duration: 0.4 },
+        tap_blaze:    { start: 3.2,  duration: 0.6 },
         se_5:         { start: 4.0,  duration: 0.5 },
         se_6:         { start: 5.0,  duration: 0.5 },
         se_7:         { start: 6.0,  duration: 0.5 },
@@ -25,22 +25,29 @@ const SfxManager = {
 
     // 初回タップ時に呼ぶ（スマホ・iPadの音声ロック解除のため）
     async init() {
-        if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            this.ctx = new AudioCtx();
-        }
-        if (this.ctx.state === "suspended") {
-            await this.ctx.resume();
-        }
-        if (!this.isLoaded) {
-            try {
-                const res = await fetch(this.filePath);
+        this.lastError = "";
+        try {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === "suspended") {
+                await this.ctx.resume();
+            }
+            if (!this.isLoaded) {
+                // 日本語ファイル名をURLエンコードして読み込む
+                const url = encodeURI(this.filePath);
+                const res = await fetch(url);
+                if (!res.ok) {
+                    throw new Error(`HTTPエラー ${res.status} (${url})`);
+                }
                 const arrayBuffer = await res.arrayBuffer();
                 this.buffer = await this.ctx.decodeAudioData(arrayBuffer);
                 this.isLoaded = true;
-            } catch (err) {
-                console.warn("効果音の読み込みに失敗しました:", err);
             }
+        } catch (err) {
+            this.lastError = err && err.message ? err.message : String(err);
+            console.warn("効果音の読み込みに失敗しました:", err);
         }
     },
 
@@ -49,7 +56,6 @@ const SfxManager = {
         const clip = this.clips[name];
         if (!clip || !this.buffer || !this.ctx) return;
 
-        // 念のためロックされていたら解除
         if (this.ctx.state === "suspended") {
             this.ctx.resume();
         }
@@ -62,7 +68,6 @@ const SfxManager = {
         source.connect(gainNode);
         gainNode.connect(this.ctx.destination);
 
-        // start(今すぐ, 開始秒, 再生する長さ秒)
         source.start(0, clip.start, clip.duration);
     }
 };
@@ -77,8 +82,11 @@ window.addEventListener("pointerdown", () => {
 // ※秒数が決まって不要になったら、このブロックごと削除してOK
 // ==========================================
 (function createSfxTester() {
-    window.addEventListener("load", () => {
+    const mount = () => {
+        if (document.getElementById("sfx-tester-panel")) return;
+
         const panel = document.createElement("div");
+        panel.id = "sfx-tester-panel";
         panel.style.cssText = `
             position: fixed;
             bottom: 16px;
@@ -101,7 +109,7 @@ window.addEventListener("pointerdown", () => {
                 <button id="sfx-toggle-btn" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:2px 6px; cursor:pointer;">_</button>
             </div>
             <div id="sfx-body">
-                <div style="margin-bottom:6px; color:#cbd5e1;" id="sfx-status">状態: 未読み込み（画面をタップ or 読込）</div>
+                <div style="margin-bottom:6px; color:#cbd5e1; word-break:break-all;" id="sfx-status">状態: 未読み込み</div>
                 <button id="sfx-load-btn" style="width:100%; background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px; margin-bottom:8px; cursor:pointer; font-weight:bold;">音声を読み込む</button>
 
                 <div style="display:flex; gap:6px; margin-bottom:6px;">
@@ -124,7 +132,7 @@ window.addEventListener("pointerdown", () => {
 
                 <button id="sfx-copy-btn" style="width:100%; background:#f59e0b; color:#0f172a; border:none; border-radius:6px; padding:5px; cursor:pointer; font-weight:bold;">📋 この秒数をコピー</button>
                 <div style="margin-top:6px; font-size:10px; color:#94a3b8; word-break:break-all;">
-                    対象: ${typeof SfxManager !== "undefined" ? SfxManager.filePath : "SfxManager未定義"}
+                    対象: ${SfxManager.filePath}
                 </div>
             </div>
         `;
@@ -137,32 +145,24 @@ window.addEventListener("pointerdown", () => {
         const bodyEl = panel.querySelector("#sfx-body");
         let currentSource = null;
 
-        // 折りたたみボタン
         panel.querySelector("#sfx-toggle-btn").addEventListener("click", () => {
             bodyEl.style.display = bodyEl.style.display === "none" ? "block" : "none";
         });
 
-        // 読み込みボタン
         panel.querySelector("#sfx-load-btn").addEventListener("click", async () => {
-            if (typeof SfxManager === "undefined") {
-                statusEl.textContent = "エラー: SfxManager が見つかりません";
-                return;
-            }
             statusEl.textContent = "読み込み中...";
             await SfxManager.init();
             if (SfxManager.isLoaded && SfxManager.buffer) {
                 statusEl.textContent = `読込完了！全体: ${SfxManager.buffer.duration.toFixed(2)}秒`;
             } else {
-                statusEl.textContent = "読込失敗（ファイル名/パスを確認）";
+                statusEl.textContent = `読込失敗: ${SfxManager.lastError || "不明なエラー"}`;
             }
         });
 
-        // 指定した範囲だけ再生
         panel.querySelector("#sfx-play-btn").addEventListener("click", async () => {
-            if (typeof SfxManager === "undefined") return;
             await SfxManager.init();
             if (!SfxManager.buffer) {
-                statusEl.textContent = "先に「音声を読み込む」を押してください";
+                statusEl.textContent = `失敗: ${SfxManager.lastError || "先に読み込んでください"}`;
                 return;
             }
             if (currentSource) {
@@ -179,11 +179,12 @@ window.addEventListener("pointerdown", () => {
             statusEl.textContent = `再生中: ${start.toFixed(2)}秒〜 (${dur.toFixed(2)}秒間)`;
         });
 
-        // ファイル全体を頭から再生（どこにどの音があるか確認用）
         panel.querySelector("#sfx-play-all-btn").addEventListener("click", async () => {
-            if (typeof SfxManager === "undefined") return;
             await SfxManager.init();
-            if (!SfxManager.buffer) return;
+            if (!SfxManager.buffer) {
+                statusEl.textContent = `失敗: ${SfxManager.lastError || "先に読み込んでください"}`;
+                return;
+            }
             if (currentSource) {
                 try { currentSource.stop(); } catch (e) {}
             }
@@ -195,7 +196,6 @@ window.addEventListener("pointerdown", () => {
             statusEl.textContent = `全体再生中 (計 ${SfxManager.buffer.duration.toFixed(2)}秒)`;
         });
 
-        // コピーボタン
         panel.querySelector("#sfx-copy-btn").addEventListener("click", () => {
             const start = (parseFloat(startInput.value) || 0).toFixed(2);
             const dur = (parseFloat(durInput.value) || 0.5).toFixed(2);
@@ -203,9 +203,14 @@ window.addEventListener("pointerdown", () => {
             navigator.clipboard?.writeText(text);
             statusEl.textContent = `コピー完了: ${text}`;
         });
-    });
-})();
+    };
 
+    if (document.readyState === "loading") {
+        window.addEventListener("DOMContentLoaded", mount);
+    } else {
+        mount();
+    }
+})();
         // ----------------------------------------------------------------------------
         // 5. キャラクター生成・戦闘ロジック（ブレイズ・ヴァイパー・タイタン ＆ AIブロウラー）
         // ----------------------------------------------------------------------------
