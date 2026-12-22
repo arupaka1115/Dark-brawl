@@ -5493,16 +5493,6 @@
             const startRow = Math.max(0, Math.floor((gameState.camera.y - viewHeight / 2) / TILE_SIZE) - 1);
             const endRow = Math.min(MAP_ROWS - 1, Math.ceil((gameState.camera.y + viewHeight / 2) / TILE_SIZE) + 1);
 
-            for (let r = startRow; r <= endRow; r++) {
-                for (let c = startCol; c <= endCol; c++) {
-                    const tile = gameState.map[r][c];
-                    if (tile === 1 || tile === 2 || tile === 3 || tile === 5) {
-                        renderables.push({
-                            sortY: (r + 1) * TILE_SIZE,
-                            draw: () => drawTile25D(r, c, tile)
-                        });
-                    }
-                }
             if (!window._blazeListShown && gameState.status === "playing") {
                 const blazes = gameState.entities.filter(e => e.role === "blaze");
                 if (blazes.length > 0) {
