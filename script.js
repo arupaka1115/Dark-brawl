@@ -6,7 +6,7 @@ const SfxManager = {
     buffer: null,
     isLoaded: false,
     // ★ここに実際の音声ファイルのパスを入れる
-    filePath: "ブレイズ効果音.mp3",
+    filePath: "./ブレイズ効果音.mp3",
 
     // ★10種類の効果音の「開始秒(start)」と「長さ・秒(duration)」を指定
     // （あとで正確な秒数に書き換えればOK）
