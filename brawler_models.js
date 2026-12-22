@@ -268,7 +268,7 @@
                 // 【A】ホーム・キャラ選択・プロフィール画面（演技モーション）
                 // --------------------------------------------------------------------
                 if (!isInBattlePlay) {
-                    if (!window._shown) { window._shown = true; alert("原因: status=" + status + " / isPreview=" + ent.isPreview + " / isLobby=" + ent.isLobby + "\n" + new Error().stack); }
+                    if (status !== "menu" && !window._shown) { window._shown = true; alert("原因: status=" + status + " / isPreview=" + ent.isPreview + " / isLobby=" + ent.isLobby + "\n" + new Error().stack); }
                     const drawSkeletonArm5Fingers = (
                         shoulderX, shoulderY, upperArmAngle, upperArmLen,
                         elbowBend, forearmLen, handAngle, spread, flipThumb, flash
