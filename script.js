@@ -5506,8 +5506,9 @@
             }const drawnPlayer = new Set();
             for (const ent of gameState.entities) {
                 if (ent.dead) continue;
-                if (ent.isPlayer && drawnPlayer.has("player")) continue;
-                if (ent.isPlayer) drawnPlayer.add("player");
+                if (ent.role === "blaze") {
+                    console.log("BLAZE:", ent.id, "isPlayer=", ent.isPlayer, "team=", ent.team, "x=", Math.round(ent.x), "y=", Math.round(ent.y));
+                }
                 renderables.push({
                     sortY: ent.y + ent.radius * 0.5,
                     draw: () => drawBrawler25D(ent)
