@@ -5503,6 +5503,13 @@
                         });
                     }
                 }
+            if (!window._blazeListShown && gameState.status === "playing") {
+                const blazes = gameState.entities.filter(e => e.role === "blaze");
+                if (blazes.length > 0) {
+                    window._blazeListShown = true;
+                    alert("ブレイズの数: " + blazes.length + "\n" + blazes.map((e, i) => `${i+1}: id=${e.id}, isPlayer=${e.isPlayer}, team=${e.team}, x=${Math.round(e.x)}, y=${Math.round(e.y)}`).join("\n"));
+                }
+            }
             }const drawnPlayer = new Set();
             for (const ent of gameState.entities) {
                 if (ent.dead) continue;
