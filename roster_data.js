@@ -705,10 +705,10 @@ const BRAWLER_ROSTER = [
       prevY = null;
     }
 
-    requestAnimationFrame(loop);
+    // requestAnimationFrame(loop);
   }
 
-  requestAnimationFrame(loop);
+ // requestAnimationFrame(loop);
 })();
 window.CATEGORIES = CATEGORIES;
 window.BRAWLER_ROSTER = BRAWLER_ROSTER;
