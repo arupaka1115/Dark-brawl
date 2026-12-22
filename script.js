@@ -5500,7 +5500,6 @@
                     alert("ブレイズの数: " + blazes.length + "\n" + blazes.map((e, i) => `${i+1}: id=${e.id}, isPlayer=${e.isPlayer}, team=${e.team}, x=${Math.round(e.x)}, y=${Math.round(e.y)}`).join("\n"));
                 }
             }
-            }
             for (const ent of gameState.entities) {
                 if (ent.dead) continue;
                 if (!ent.isPlayer) continue; // ← これを一時的に追加してください
