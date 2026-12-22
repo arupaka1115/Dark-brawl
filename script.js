@@ -5492,17 +5492,21 @@
             const endCol = Math.min(MAP_COLS - 1, Math.ceil((gameState.camera.x + viewWidth / 2) / TILE_SIZE) + 1);
             const startRow = Math.max(0, Math.floor((gameState.camera.y - viewHeight / 2) / TILE_SIZE) - 1);
             const endRow = Math.min(MAP_ROWS - 1, Math.ceil((gameState.camera.y + viewHeight / 2) / TILE_SIZE) + 1);
-
-            if (!window._blazeListShown && gameState.status === "playing") {
-                const blazes = gameState.entities.filter(e => e.role === "blaze");
-                if (blazes.length > 0) {
-                    window._blazeListShown = true;
-                    alert("ブレイズの数: " + blazes.length + "\n" + blazes.map((e, i) => `${i+1}: id=${e.id}, isPlayer=${e.isPlayer}, team=${e.team}, x=${Math.round(e.x)}, y=${Math.round(e.y)}`).join("\n"));
+            
+                for (let r = startRow; r <= endRow; r++) {
+                for (let c = startCol; c <= endCol; c++) {
+                    const tile = gameState.map[r][c];
+                    if (tile === 1 || tile === 2 || tile === 3 || tile === 5) {
+                        renderables.push({
+                            sortY: (r + 1) * TILE_SIZE,
+                            draw: () => drawTile25D(r, c, tile)
+                        });
+                    }
                 }
             }
+
             for (const ent of gameState.entities) {
                 if (ent.dead) continue;
-                if (!ent.isPlayer) continue; // ← これを一時的に追加してください
                 renderables.push({
                     sortY: ent.y + ent.radius * 0.5,
                     draw: () => drawBrawler25D(ent)
