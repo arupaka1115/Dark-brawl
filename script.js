@@ -7,7 +7,7 @@ const SfxManager = {
     isLoaded: false,
     lastError: "",
     // index.html・script.js と同じ階層の音声ファイル
-    filePath: "./ブレイズ効果音.mp3",
+    filePath: "./blaze_sfx.mp3",
 
     // 10種類の効果音の「開始秒(start)」と「長さ・秒(duration)」
     clips: {
