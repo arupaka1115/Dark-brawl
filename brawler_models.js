@@ -588,7 +588,6 @@
                 // 【B】バトル中：残像・分裂ゼロのシンプル＆クリーン版
                 // --------------------------------------------------------------------
                 } else {
-                    if (!window._shownBattle) { window._shownBattle = true; alert("バトル描画元:\n" + new Error().stack); }
                     const flutter = Math.sin((ent.capePhase || nowSec * 8)) * 3.0;
                     if (!isFacingBack) {
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
