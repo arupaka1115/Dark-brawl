@@ -268,7 +268,6 @@
                 // 【A】ホーム・キャラ選択・プロフィール画面（演技モーション）
                 // --------------------------------------------------------------------
                 if (!isInBattlePlay) {
-                    if (status !== "menu" && !window._shown) { window._shown = true; alert("原因: status=" + status + " / isPreview=" + ent.isPreview + " / isLobby=" + ent.isLobby + "\n" + new Error().stack); }
                     const drawSkeletonArm5Fingers = (
                         shoulderX, shoulderY, upperArmAngle, upperArmLen,
                         elbowBend, forearmLen, handAngle, spread, flipThumb, flash
@@ -589,8 +588,8 @@
                 // 【B】バトル中：残像・分裂ゼロのシンプル＆クリーン版
                 // --------------------------------------------------------------------
                 } else {
+                    if (!window._shownBattle) { window._shownBattle = true; alert("バトル描画元:\n" + new Error().stack); }
                     const flutter = Math.sin((ent.capePhase || nowSec * 8)) * 3.0;
-
                     if (!isFacingBack) {
                         targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
                         targetCtx.beginPath();
