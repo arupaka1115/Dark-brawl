@@ -5503,9 +5503,11 @@
                         });
                     }
                 }
-            }
-                for (const ent of gameState.entities) {
+            }const drawnPlayer = new Set();
+            for (const ent of gameState.entities) {
                 if (ent.dead) continue;
+                if (ent.isPlayer && drawnPlayer.has("player")) continue;
+                if (ent.isPlayer) drawnPlayer.add("player");
                 renderables.push({
                     sortY: ent.y + ent.radius * 0.5,
                     draw: () => drawBrawler25D(ent)
