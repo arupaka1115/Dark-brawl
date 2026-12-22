@@ -588,13 +588,100 @@
                 // 【B】バトル中：残像・分裂ゼロのシンプル＆クリーン版
                 // --------------------------------------------------------------------
                 } else {
-                    // 一時テスト：赤い丸を1つだけ描く
-                    targetCtx.fillStyle = "red";
+                    const flutter = Math.sin((ent.capePhase || nowSec * 8)) * 3.0;
+                    if (!isFacingBack) {
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#b91c1c";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-13, -18);
+                        targetCtx.lineTo(13, -18);
+                        targetCtx.lineTo(19 + flutter, 7);
+                        targetCtx.lineTo(0, 4 + flutter * 0.4);
+                        targetCtx.lineTo(-19 - flutter, 7);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-10, -18);
+                        targetCtx.lineTo(10, -18);
+                        targetCtx.lineTo(14 + flutter * 0.6, 5);
+                        targetCtx.lineTo(-14 - flutter * 0.6, 5);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                    }
+
+                    // 胴体
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#e2e8f0";
                     targetCtx.beginPath();
-                    targetCtx.arc(0, -10, 15, 0, Math.PI * 2);
+                    targetCtx.roundRect(-7, -16, 14, 14, 4);
                     targetCtx.fill();
+
+                    if (isFacingBack) {
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#dc2626";
+                        targetCtx.beginPath();
+                        targetCtx.moveTo(-13, -18);
+                        targetCtx.lineTo(13, -18);
+                        targetCtx.lineTo(19 + flutter, 7);
+                        targetCtx.lineTo(0, 4 + flutter * 0.4);
+                        targetCtx.lineTo(-19 - flutter, 7);
+                        targetCtx.closePath();
+                        targetCtx.fill();
+                    }
+
+                    // 頭部
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f8fafc";
+                    targetCtx.beginPath();
+                    targetCtx.arc(lookX * 0.4, -26 + lookY * 0.4, 12, 0, Math.PI * 2);
+                    targetCtx.fill();
+                    targetCtx.strokeStyle = "#cbd5e1";
+                    targetCtx.lineWidth = 1.2;
+                    targetCtx.stroke();
+
+                    if (!isFacingBack) {
+                        targetCtx.fillStyle = isFlashing ? "#ffffff" : "#f1f5f9";
+                        targetCtx.beginPath();
+                        targetCtx.roundRect(-6 + lookX * 0.55, -19 + lookY * 0.55, 12, 6, 2);
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = "#0f172a";
+                        targetCtx.beginPath();
+                        targetCtx.arc(-4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX, -27 + lookY, 3, 0, Math.PI * 2);
+                        targetCtx.fill();
+
+                        targetCtx.fillStyle = "#ef4444";
+                        targetCtx.beginPath();
+                        targetCtx.arc(-4 + lookX, -27 + lookY, 1.7, 0, Math.PI * 2);
+                        targetCtx.arc(4 + lookX, -27 + lookY, 1.7, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+
+                    // 王冠
+                    targetCtx.save();
+                    targetCtx.translate(lookX * 0.4, -36 + lookY * 0.4);
+                    targetCtx.fillStyle = isFlashing ? "#ffffff" : "#facc15";
+                    targetCtx.strokeStyle = "#a16207";
+                    targetCtx.lineWidth = 1.3;
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(-10, 2);
+                    targetCtx.lineTo(-11, -7);
+                    targetCtx.lineTo(-5, -2);
+                    targetCtx.lineTo(0, -9);
+                    targetCtx.lineTo(5, -2);
+                    targetCtx.lineTo(11, -7);
+                    targetCtx.lineTo(10, 2);
+                    targetCtx.closePath();
+                    targetCtx.fill();
+                    targetCtx.stroke();
+
+                    if (!isFacingBack) {
+                        targetCtx.fillStyle = "#ef4444";
+                        targetCtx.beginPath();
+                        targetCtx.arc(0, -1.5, 1.8, 0, Math.PI * 2);
+                        targetCtx.fill();
+                    }
+                    targetCtx.restore();
                 }
-                
             } else if (ent.role === "viper") {
                 // ====================================================================
                 // ヴァイパー（スナイパー）：ピンク髪の可愛い女の子スナイパー
