@@ -1,31 +1,39 @@
 // ==========================================
-// 効果音（オーディオ・スプライト）管理システム
+// 効果音（オーディオ・スプライト）管理システム（ブレイズ完成版）
 // ==========================================
 const SfxManager = {
     ctx: null,
     buffer: null,
     isLoaded: false,
-    lastError: "",
-    // index.html・script.js と同じ階層の音声ファイル
+    // 英語に変更したファイル名（もし別の名前にしていればここを合わせてください）
     filePath: "./blaze_sfx.mp3",
 
-    // 10種類の効果音の「開始秒(start)」と「長さ・秒(duration)」
+    // 全13種類の音声クリップ（start: 開始秒, duration: 長さ秒）
     clips: {
-        attack_blaze: { start: 0.0,  duration: 0.5 },
-        ult_blaze:    { start: 1.0,  duration: 1.2 },
-        detail_open:  { start: 2.5,  duration: 0.4 },
-        tap_blaze:    { start: 3.2,  duration: 0.6 },
-        se_5:         { start: 4.0,  duration: 0.5 },
-        se_6:         { start: 5.0,  duration: 0.5 },
-        se_7:         { start: 6.0,  duration: 0.5 },
-        se_8:         { start: 7.0,  duration: 0.5 },
-        se_9:         { start: 8.0,  duration: 0.5 },
-        se_10:        { start: 9.0,  duration: 0.5 },
+        laugh:          { start: 0.0,  duration: 1.2 }, // 0.0 〜 1.2: 笑う
+        word_1:         { start: 1.2,  duration: 2.0 }, // 1.2 〜 3.2: 言葉1
+        word_2:         { start: 3.2,  duration: 3.9 }, // 3.2 〜 7.1: 言葉2
+        word_3:         { start: 7.1,  duration: 1.8 }, // 7.1 〜 8.9: 言葉3
+        word_4:         { start: 8.9,  duration: 2.7 }, // 8.9 〜 11.6: 言葉4
+        word_5:         { start: 11.6, duration: 2.6 }, // 11.6 〜 14.2: 言葉5
+        word_6:         { start: 14.2, duration: 4.3 }, // 14.2 〜 18.5: 言葉6
+        word_7:         { start: 18.5, duration: 4.0 }, // 18.5 〜 22.5: 言葉7
+        word_8:         { start: 22.5, duration: 3.0 }, // 22.5 〜 25.5: 言葉8
+        word_9:         { start: 25.8, duration: 3.0 }, // 25.8 〜 28.8: 言葉9
+        soul_astral:    { start: 29.0, duration: 2.8 }, // 29.0 〜 31.8: ソウルアストラル
+        phantom_dart:   { start: 31.8, duration: 1.2 }, // 31.8 〜 33.0: ファントムダート
+        inferno_rush:   { start: 33.0, duration: 1.5 }, // 33.0 〜 34.5: インフェルノラッシュ
     },
 
-    // 初回タップ時に呼ぶ（スマホ・iPadの音声ロック解除のため）
+    // タップ・詳細画面でランダムに流すボイスのリスト
+    tapPool: [
+        "laugh", "word_1", "word_2", "word_3", "word_4",
+        "word_5", "word_6", "word_7", "word_8", "word_9"
+    ],
+
+    currentSource: null,
+
     async init() {
-        this.lastError = "";
         try {
             if (!this.ctx) {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -35,29 +43,27 @@ const SfxManager = {
                 await this.ctx.resume();
             }
             if (!this.isLoaded) {
-                // 日本語ファイル名をURLエンコードして読み込む
-                const url = encodeURI(this.filePath);
-                const res = await fetch(url);
-                if (!res.ok) {
-                    throw new Error(`HTTPエラー ${res.status} (${url})`);
-                }
+                const res = await fetch(encodeURI(this.filePath));
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const arrayBuffer = await res.arrayBuffer();
                 this.buffer = await this.ctx.decodeAudioData(arrayBuffer);
                 this.isLoaded = true;
             }
         } catch (err) {
-            this.lastError = err && err.message ? err.message : String(err);
             console.warn("効果音の読み込みに失敗しました:", err);
         }
     },
 
-    // 効果音を再生する関数
-    play(name, volume = 0.8) {
+    // 指定した名前の音声を再生（stopPrev: trueなら前のボイスを止めて鳴らす）
+    play(name, volume = 0.85, stopPrev = false) {
         const clip = this.clips[name];
         if (!clip || !this.buffer || !this.ctx) return;
 
         if (this.ctx.state === "suspended") {
             this.ctx.resume();
+        }
+        if (stopPrev && this.currentSource) {
+            try { this.currentSource.stop(); } catch (e) {}
         }
 
         const source = this.ctx.createBufferSource();
@@ -69,6 +75,16 @@ const SfxManager = {
         gainNode.connect(this.ctx.destination);
 
         source.start(0, clip.start, clip.duration);
+        if (stopPrev) {
+            this.currentSource = source;
+        }
+    },
+
+    // ホーム画面・詳細画面でブレイズをタップした時にランダム再生
+    playRandomBlazeVoice(volume = 0.85) {
+        const list = this.tapPool;
+        const picked = list[Math.floor(Math.random() * list.length)];
+        this.play(picked, volume, true);
     }
 };
 
@@ -76,141 +92,6 @@ const SfxManager = {
 window.addEventListener("pointerdown", () => {
     SfxManager.init();
 }, { once: true });
-
-// ==========================================
-// 効果音テスト＆切り抜き秒数チェッカー（一時用）
-// ※秒数が決まって不要になったら、このブロックごと削除してOK
-// ==========================================
-(function createSfxTester() {
-    const mount = () => {
-        if (document.getElementById("sfx-tester-panel")) return;
-
-        const panel = document.createElement("div");
-        panel.id = "sfx-tester-panel";
-        panel.style.cssText = `
-            position: fixed;
-            bottom: 16px;
-            right: 16px;
-            z-index: 99999;
-            background: rgba(15, 23, 42, 0.94);
-            color: #f8fafc;
-            border: 1px solid #38bdf8;
-            border-radius: 12px;
-            padding: 12px;
-            width: 260px;
-            font-family: sans-serif;
-            font-size: 12px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
-        `;
-
-        panel.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="color:#38bdf8;">🔊 効果音テスト＆切り抜き</strong>
-                <button id="sfx-toggle-btn" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:2px 6px; cursor:pointer;">_</button>
-            </div>
-            <div id="sfx-body">
-                <div style="margin-bottom:6px; color:#cbd5e1; word-break:break-all;" id="sfx-status">状態: 未読み込み</div>
-                <button id="sfx-load-btn" style="width:100%; background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px; margin-bottom:8px; cursor:pointer; font-weight:bold;">音声を読み込む</button>
-
-                <div style="display:flex; gap:6px; margin-bottom:6px;">
-                    <label style="flex:1;">
-                        開始 (秒)
-                        <input id="sfx-start" type="number" step="0.05" min="0" value="0.00"
-                            style="width:100%; padding:4px; border-radius:4px; border:1px solid #475569; background:#0f172a; color:#fff; margin-top:2px;">
-                    </label>
-                    <label style="flex:1;">
-                        長さ (秒)
-                        <input id="sfx-dur" type="number" step="0.05" min="0.05" value="0.50"
-                            style="width:100%; padding:4px; border-radius:4px; border:1px solid #475569; background:#0f172a; color:#fff; margin-top:2px;">
-                    </label>
-                </div>
-
-                <div style="display:flex; gap:6px; margin-bottom:8px;">
-                    <button id="sfx-play-btn" style="flex:1; background:#16a34a; color:#fff; border:none; border-radius:6px; padding:7px; cursor:pointer; font-weight:bold;">▶ 再生テスト</button>
-                    <button id="sfx-play-all-btn" style="flex:1; background:#475569; color:#fff; border:none; border-radius:6px; padding:7px; cursor:pointer;">全体再生</button>
-                </div>
-
-                <button id="sfx-copy-btn" style="width:100%; background:#f59e0b; color:#0f172a; border:none; border-radius:6px; padding:5px; cursor:pointer; font-weight:bold;">📋 この秒数をコピー</button>
-                <div style="margin-top:6px; font-size:10px; color:#94a3b8; word-break:break-all;">
-                    対象: ${SfxManager.filePath}
-                </div>
-            </div>
-        `;
-
-        document.body.appendChild(panel);
-
-        const statusEl = panel.querySelector("#sfx-status");
-        const startInput = panel.querySelector("#sfx-start");
-        const durInput = panel.querySelector("#sfx-dur");
-        const bodyEl = panel.querySelector("#sfx-body");
-        let currentSource = null;
-
-        panel.querySelector("#sfx-toggle-btn").addEventListener("click", () => {
-            bodyEl.style.display = bodyEl.style.display === "none" ? "block" : "none";
-        });
-
-        panel.querySelector("#sfx-load-btn").addEventListener("click", async () => {
-            statusEl.textContent = "読み込み中...";
-            await SfxManager.init();
-            if (SfxManager.isLoaded && SfxManager.buffer) {
-                statusEl.textContent = `読込完了！全体: ${SfxManager.buffer.duration.toFixed(2)}秒`;
-            } else {
-                statusEl.textContent = `読込失敗: ${SfxManager.lastError || "不明なエラー"}`;
-            }
-        });
-
-        panel.querySelector("#sfx-play-btn").addEventListener("click", async () => {
-            await SfxManager.init();
-            if (!SfxManager.buffer) {
-                statusEl.textContent = `失敗: ${SfxManager.lastError || "先に読み込んでください"}`;
-                return;
-            }
-            if (currentSource) {
-                try { currentSource.stop(); } catch (e) {}
-            }
-            const start = Math.max(0, parseFloat(startInput.value) || 0);
-            const dur = Math.max(0.05, parseFloat(durInput.value) || 0.5);
-
-            const src = SfxManager.ctx.createBufferSource();
-            src.buffer = SfxManager.buffer;
-            src.connect(SfxManager.ctx.destination);
-            src.start(0, start, dur);
-            currentSource = src;
-            statusEl.textContent = `再生中: ${start.toFixed(2)}秒〜 (${dur.toFixed(2)}秒間)`;
-        });
-
-        panel.querySelector("#sfx-play-all-btn").addEventListener("click", async () => {
-            await SfxManager.init();
-            if (!SfxManager.buffer) {
-                statusEl.textContent = `失敗: ${SfxManager.lastError || "先に読み込んでください"}`;
-                return;
-            }
-            if (currentSource) {
-                try { currentSource.stop(); } catch (e) {}
-            }
-            const src = SfxManager.ctx.createBufferSource();
-            src.buffer = SfxManager.buffer;
-            src.connect(SfxManager.ctx.destination);
-            src.start(0);
-            currentSource = src;
-            statusEl.textContent = `全体再生中 (計 ${SfxManager.buffer.duration.toFixed(2)}秒)`;
-        });
-
-        panel.querySelector("#sfx-copy-btn").addEventListener("click", () => {
-            const start = (parseFloat(startInput.value) || 0).toFixed(2);
-            const dur = (parseFloat(durInput.value) || 0.5).toFixed(2);
-            const text = `{ start: ${start}, duration: ${dur} },`;
-            navigator.clipboard?.writeText(text);
-            statusEl.textContent = `コピー完了: ${text}`;
-        });
-    };
-
-    if (document.readyState === "loading") {
-        window.addEventListener("DOMContentLoaded", mount);
-    } else {
-        mount();
-    }
-})();
         // ----------------------------------------------------------------------------
         // 5. キャラクター生成・戦闘ロジック（ブレイズ・ヴァイパー・タイタン ＆ AIブロウラー）
         // ----------------------------------------------------------------------------
