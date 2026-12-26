@@ -5436,31 +5436,88 @@ if (shooter.isPlayer) {
                 ctx.strokeStyle = "#4c4570";
                 ctx.lineWidth = 1.5;
                 ctx.strokeRect(x + 0.75, y - wallH + 0.75, TILE_SIZE - 1.5, TILE_SIZE - 13.5);
-            } else if (tile === 2) {
-                // ダークブッシュ（草むら）
+} else if (tile === 2) {
+                // ダークブッシュ（草むら・立体レイヤー＋葉先ディテール）
                 const player = getPlayer();
-                const playerNear = player && !player.dead && Math.hypot(player.x - (x + TILE_SIZE / 2), player.y - (y + TILE_SIZE / 2)) < 90;
-                ctx.save();
-                if (playerNear) ctx.globalAlpha = 0.55;
+                const cx = x + TILE_SIZE / 2;
+                const cy = y + TILE_SIZE / 2;
+                const playerNear = player && !player.dead && Math.hypot(player.x - cx, player.y - cy) < 90;
 
-                const sway = Math.sin(gameState.time * 2.5 + r + c) * 2;
-                ctx.fillStyle = "#064e3b";
+                ctx.save();
+                if (playerNear) ctx.globalAlpha = 0.5;
+
+                // タイルごとに揺れタイミングをずらす
+                const sway = Math.sin(gameState.time * 2.2 + r * 1.3 + c * 1.7) * 2.2;
+                const sway2 = Math.cos(gameState.time * 1.8 + r * 0.9 + c * 2.1) * 1.5;
+
+                // 1. 地面のドロップシャドウ（立体感の土台）
+                ctx.fillStyle = "rgba(2, 6, 23, 0.55)";
                 ctx.beginPath();
-                ctx.roundRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6, 12);
+                ctx.ellipse(cx, y + TILE_SIZE - 4, TILE_SIZE * 0.48, TILE_SIZE * 0.24, 0, 0, Math.PI * 2);
                 ctx.fill();
 
+                // 2. 一番奥の暗い茂みベース（角を丸めた重なり）
+                ctx.fillStyle = "#022c22";
+                ctx.beginPath();
+                ctx.arc(x + TILE_SIZE * 0.28, y + TILE_SIZE * 0.62, TILE_SIZE * 0.28, 0, Math.PI * 2);
+                ctx.arc(x + TILE_SIZE * 0.72, y + TILE_SIZE * 0.62, TILE_SIZE * 0.28, 0, Math.PI * 2);
+                ctx.arc(cx, y + TILE_SIZE * 0.48, TILE_SIZE * 0.34, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 3. 外側に飛び出すシャープな葉っぱ（ブレード）
+                ctx.fillStyle = "#064e3b";
+                const drawBlade = (bx, by, len, w, angle) => {
+                    ctx.save();
+                    ctx.translate(bx, by);
+                    ctx.rotate(angle);
+                    ctx.beginPath();
+                    ctx.moveTo(-w, 0);
+                    ctx.quadraticCurveTo(0, -len, 0, -len);
+                    ctx.quadraticCurveTo(w, -len * 0.5, w, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                };
+                drawBlade(x + TILE_SIZE * 0.18, y + TILE_SIZE * 0.55, 16, 6, -0.7 + sway * 0.03);
+                drawBlade(x + TILE_SIZE * 0.82, y + TILE_SIZE * 0.55, 16, 6, 0.7 - sway * 0.03);
+                drawBlade(x + TILE_SIZE * 0.32, y + TILE_SIZE * 0.32, 18, 6.5, -0.35 + sway2 * 0.04);
+                drawBlade(x + TILE_SIZE * 0.68, y + TILE_SIZE * 0.32, 18, 6.5, 0.35 - sway2 * 0.04);
+                drawBlade(cx, y + TILE_SIZE * 0.28, 20, 7, sway * 0.035);
+
+                // 4. 中間のボリューム層（深緑）
                 ctx.fillStyle = "#047857";
                 ctx.beginPath();
-                ctx.arc(x + 18 + sway, y + 22, 14, 0, Math.PI * 2);
-                ctx.arc(x + 38 - sway, y + 24, 13, 0, Math.PI * 2);
-                ctx.arc(x + 28, y + 36, 15, 0, Math.PI * 2);
+                ctx.arc(x + TILE_SIZE * 0.3 + sway * 0.6, y + TILE_SIZE * 0.52, TILE_SIZE * 0.22, 0, Math.PI * 2);
+                ctx.arc(x + TILE_SIZE * 0.7 - sway * 0.6, y + TILE_SIZE * 0.54, TILE_SIZE * 0.21, 0, Math.PI * 2);
+                ctx.arc(cx + sway2 * 0.5, y + TILE_SIZE * 0.4, TILE_SIZE * 0.26, 0, Math.PI * 2);
+                ctx.arc(cx, y + TILE_SIZE * 0.66, TILE_SIZE * 0.22, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.fillStyle = "#10b981";
+                // 5. 手前の明るい葉の房（エメラルド）
+                ctx.fillStyle = "#059669";
                 ctx.beginPath();
-                ctx.arc(x + 22 + sway, y + 18, 6, 0, Math.PI * 2);
-                ctx.arc(x + 35 - sway, y + 20, 5, 0, Math.PI * 2);
+                ctx.arc(x + TILE_SIZE * 0.34 + sway * 0.8, y + TILE_SIZE * 0.42, TILE_SIZE * 0.14, 0, Math.PI * 2);
+                ctx.arc(x + TILE_SIZE * 0.66 - sway * 0.8, y + TILE_SIZE * 0.45, TILE_SIZE * 0.13, 0, Math.PI * 2);
+                ctx.arc(cx + sway2 * 0.6, y + TILE_SIZE * 0.31, TILE_SIZE * 0.16, 0, Math.PI * 2);
                 ctx.fill();
+
+                // 6. 上部のハイライト（光のツヤ・立体感の仕上げ）
+                ctx.fillStyle = "#34d399";
+                ctx.beginPath();
+                ctx.ellipse(x + TILE_SIZE * 0.36 + sway, y + TILE_SIZE * 0.36, 5.5, 3, -0.4, 0, Math.PI * 2);
+                ctx.ellipse(x + TILE_SIZE * 0.62 - sway, y + TILE_SIZE * 0.38, 4.5, 2.5, 0.4, 0, Math.PI * 2);
+                ctx.ellipse(cx + sway2, y + TILE_SIZE * 0.24, 6, 3.2, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 7. ダークマップになじむ微細な光の粒（たまにキラッと光る）
+                const sparkle = Math.sin(gameState.time * 3.5 + r * 5 + c * 7);
+                if (sparkle > 0.7) {
+                    ctx.fillStyle = `rgba(167, 243, 208, ${(sparkle - 0.7) * 2.5})`;
+                    ctx.beginPath();
+                    ctx.arc(cx + sway2 * 2, y + TILE_SIZE * 0.38, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
                 ctx.restore();
             } else if (tile === 3) {
                 // 壊せる骨箱
