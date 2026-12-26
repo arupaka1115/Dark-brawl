@@ -1434,34 +1434,117 @@ if (shooter.isPlayer) {
         }
 
         // ----------------------------------------------------------------------------
-        // 7. AI思考ルーチン（壁ハマり回避＋モード別行動）
+        // 7. AI思考ルーチン（BFS最短経路探索によるスマートな壁回避＋モード別行動）
         // ----------------------------------------------------------------------------
-        function applyAiAntiStuck(ai, dt) {
-            // 壁に引っかかって移動距離が極端に小さい場合は横方向へ回避する
-            if (ai.aiUnstuckTimer && ai.aiUnstuckTimer > 0) {
-                ai.aiUnstuckTimer -= dt;
-                ai.vx = ai.aiUnstuckDir.x * ai.speed;
-                ai.vy = ai.aiUnstuckDir.y * ai.speed;
-                return true;
+        function findNextPathPoint(startX, startY, goalX, goalY, mapGrid, tileSize, isWallFn) {
+            if (!mapGrid || !mapGrid.length || !mapGrid[0]) {
+                return { x: goalX, y: goalY };
+            }
+            const rows = mapGrid.length;
+            const cols = mapGrid[0].length;
+            const sx = Math.max(0, Math.min(cols - 1, Math.floor(startX / tileSize)));
+            const sy = Math.max(0, Math.min(rows - 1, Math.floor(startY / tileSize)));
+            const gx = Math.max(0, Math.min(cols - 1, Math.floor(goalX / tileSize)));
+            const gy = Math.max(0, Math.min(rows - 1, Math.floor(goalY / tileSize)));
+
+            if (sx === gx && sy === gy) return { x: goalX, y: goalY };
+
+            const visited = new Uint8Array(rows * cols);
+            const parent = new Int32Array(rows * cols).fill(-1);
+            const queue = [sy * cols + sx];
+            visited[sy * cols + sx] = 1;
+
+            // 上下左右＋斜め（角の引っかかり防止チェック付き）
+            const dirs = [
+                [1, 0], [-1, 0], [0, 1], [0, -1],
+                [1, 1], [1, -1], [-1, 1], [-1, -1]
+            ];
+
+            let found = false;
+            let head = 0;
+            while (head < queue.length) {
+                const cur = queue[head++];
+                const cx = cur % cols;
+                const cy = (cur / cols) | 0;
+
+                if (cx === gx && cy === gy) {
+                    found = true;
+                    break;
+                }
+
+                for (const [dx, dy] of dirs) {
+                    const nx = cx + dx;
+                    const ny = cy + dy;
+                    if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+                    const nIdx = ny * cols + nx;
+                    if (visited[nIdx]) continue;
+                    if (isWallFn(mapGrid[ny][nx])) continue;
+
+                    // 斜め移動のときは角（縦・横）が壁なら通らない
+                    if (dx !== 0 && dy !== 0) {
+                        if (isWallFn(mapGrid[cy][nx]) || isWallFn(mapGrid[ny][cx])) continue;
+                    }
+
+                    visited[nIdx] = 1;
+                    parent[nIdx] = cur;
+                    queue.push(nIdx);
+                }
             }
 
-            const moved = Math.hypot(ai.x - ai.aiLastX, ai.y - ai.aiLastY);
-            // 以前より検知基準を敏感にし(0.28 -> 0.45)、早く回避行動を取らせる
-            if (Math.hypot(ai.vx, ai.vy) > 10 && moved < ai.speed * dt * 0.45) {
-                ai.aiStuckTimer += dt;
-                if (ai.aiStuckTimer >= 0.2) { // 0.25 -> 0.2秒で早く諦める
+            if (!found) return { x: goalX, y: goalY };
+
+            // ゴールから逆算して「最初の一歩のマス」を取得
+            let step = gy * cols + gx;
+            const startIdx = sy * cols + sx;
+            while (parent[step] !== -1 && parent[step] !== startIdx) {
+                step = parent[step];
+            }
+
+            return {
+                x: (step % cols) * tileSize + tileSize / 2,
+                y: ((step / cols) | 0) * tileSize + tileSize / 2
+            };
+        }
+
+        // 目的地（goalX, goalY）へ壁を避けて進むための共通ヘルパー
+        function steerAiToward(ai, goalX, goalY, dt) {
+            const mapGrid = (typeof gameState !== "undefined" && gameState.map) ? gameState.map : null;
+            const tSize = (typeof TILE_SIZE !== "undefined") ? TILE_SIZE : 48;
+            // 壁判定（1=壁, 3=壊れる壁/障害物など。環境に合わせて調整可）
+            const isWallFn = (tile) => tile === 1 || tile === 3;
+
+            ai.aiPathTimer = (ai.aiPathTimer || 0) - dt;
+            if (!ai.aiPathTarget || ai.aiPathTimer <= 0) {
+                ai.aiPathTimer = 0.2; // 0.2秒ごとに最短ルートを再計算（軽量化）
+                ai.aiPathTarget = findNextPathPoint(ai.x, ai.y, goalX, goalY, mapGrid, tSize, isWallFn);
+            }
+
+            const tx = ai.aiPathTarget.x;
+            const ty = ai.aiPathTarget.y;
+            const angle = Math.atan2(ty - ai.y, tx - ai.x);
+            ai.vx = Math.cos(angle) * ai.speed;
+            ai.vy = Math.sin(angle) * ai.speed;
+            return angle;
+        }
+
+        function applyAiAntiStuck(ai, dt) {
+            // もし壁の角に擦って一瞬だけ止まったら、ランダムに横へ逃げるのではなく
+            // 現在のターゲット（敵やジェム）へ向けてルートを再計算させる
+            const moved = Math.hypot(ai.x - (ai.aiLastX || ai.x), ai.y - (ai.aiLastY || ai.y));
+            if (Math.hypot(ai.vx, ai.vy) > 10 && moved < ai.speed * dt * 0.25) {
+                ai.aiStuckTimer = (ai.aiStuckTimer || 0) + dt;
+                if (ai.aiStuckTimer >= 0.15) {
                     ai.aiStuckTimer = 0;
-                    ai.aiUnstuckTimer = 0.55; // 0.45 -> 0.55秒に伸ばして確実に障害物を回り込む
-                    const curAngle = Math.atan2(ai.vy, ai.vx);
-                    const side = Math.random() < 0.5 ? 1 : -1;
-                    const escapeAngle = curAngle + side * (Math.PI * 0.55);
-                    ai.aiUnstuckDir = { x: Math.cos(escapeAngle), y: Math.sin(escapeAngle) };
-                    ai.vx = ai.aiUnstuckDir.x * ai.speed;
-                    ai.vy = ai.aiUnstuckDir.y * ai.speed;
-                    return true;
+                    ai.aiPathTimer = 0; // 即座にBFSを再計算させる
+                    if (ai.aiGoalX !== undefined && ai.aiGoalY !== undefined) {
+                        steerAiToward(ai, ai.aiGoalX, ai.aiGoalY, dt);
+                        ai.aiLastX = ai.x;
+                        ai.aiLastY = ai.y;
+                        return true;
+                    }
                 }
             } else {
-                ai.aiStuckTimer = Math.max(0, ai.aiStuckTimer - dt);
+                ai.aiStuckTimer = Math.max(0, (ai.aiStuckTimer || 0) - dt);
             }
             ai.aiLastX = ai.x;
             ai.aiLastY = ai.y;
@@ -1471,7 +1554,7 @@ if (shooter.isPlayer) {
         function updateAiController(ai, dt) {
             ai.aiTimer -= dt;
 
-            // 壁ハマり回避中なら最優先で抜ける
+            // 壁の角などに一瞬引っかかった場合のみルートを即時再計算
             if (applyAiAntiStuck(ai, dt)) {
                 if (Math.hypot(ai.vx, ai.vy) > 5) {
                     ai.facingAngle = Math.atan2(ai.vy, ai.vx);
@@ -1755,8 +1838,9 @@ if (shooter.isPlayer) {
                 }
             }
 
-            ai.vx = ai.aiMoveDir.x * ai.speed;
-            ai.vy = ai.aiMoveDir.y * ai.speed;
+            ai.aiGoalX = targetX;
+ai.aiGoalY = targetY;
+steerAiToward(ai, targetX, targetY, dt);
 
             if (nearestEnemy && nearestEnemyDist <= ai.range * 1.05) {
                 const aimAngle = Math.atan2(nearestEnemy.y - ai.y, nearestEnemy.x - ai.x);
