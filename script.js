@@ -5835,7 +5835,62 @@ if (shooter.isPlayer) {
             hudCatEl.textContent = catMeta.name;
             hudCatEl.className = `px-1.5 py-0.5 rounded text-[9px] font-bold border ${catMeta.badgeClass}`;
 
-// 青チーム（左陣地）：ソロなら味方ボット2体、協力マルチなら自分＋フレンド＋味方ボット1体
+// ==========================================
+            // ボット用ランダム名前プール（重複なしで選出）
+            // ==========================================
+            const BOT_NAME_POOL = [
+                // 日本語・カタカナ系
+                "カイト", "レオン", "ユズキ", "ソラ", "リク", "ハルキ", "アオイ", "レン", "ミナト", "ユイ",
+                "コウタ", "ミユ", "タクミ", "ヒナタ", "サクラ", "ツバサ", "クロガネ", "ハヤテ", "ミコト", "シオン",
+                "クリムゾン", "ベノム", "シャドウ", "アーク", "ルナ", "ライガ", "ゼノ", "ファルコン", "ヴァイス", "ノヴァ",
+                "ジン", "メイ", "カエデ", "ホムラ", "スバル", "セイラ", "ガイア", "ロキ", "ユウ", "ナギ", "センターオブジアース大好き", "山田孝之", "星街瓜", "野獣先輩", "code:pan", "scp404", "RIP", "服に染み付いた", "音町ウナ", "ガイジ",
+                "ジジイ", "may", "shaan", "上原一生", "ssk", "hatasu", "aakomann", "こなお", "バナナ", "死ね", "ぶっ殺す", "フリーレン", "シャイな冒険家", "リンター", "みなさんーこんにちは", "6", "ドクター", "ドゥーム", "ヴィンス", "アイドルです！",
+                "神", "got", "gat", "bag", "good", "ブレイズ", "ヴァイパー", "タイタン", "サイタル", "エリック",
+                // 英字・ゲームプレイヤー風
+                "Kaito", "Leon_JP", "Sora77", "RenX", "Shadow", "Nova", "Zephyr", "BlazeKing",
+                "Vortex", "Kuro", "Aoi_09", "Riku_pro", "Momo", "Zero", "Ace", "Yuki"
+            ];
+
+            const usedBotNames = new Set();
+            const pickBotName = () => {
+                const available = BOT_NAME_POOL.filter(n => !usedBotNames.has(n));
+                const list = available.length > 0 ? available : BOT_NAME_POOL;
+                const name = list[Math.floor(Math.random() * list.length)];
+                usedBotNames.add(name);
+                return name;
+            };
+
+            // プレイ可能なキャラID一覧を BRAWLER_ROSTER から自動取得
+            const playableRoles = (Array.isArray(window.BRAWLER_ROSTER) && window.BRAWLER_ROSTER.length > 0)
+                ? window.BRAWLER_ROSTER.filter(b => b && b.id && b.playable !== false).map(b => b.id)
+                : ["blaze", "titan", "viper", "saital", "eric", "knight"];
+
+            // 配列をシャッフルする簡易ヘルパー
+            const shuffleArray = (arr) => {
+                const a = [...arr];
+                for (let i = a.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [a[i], a[j]] = [a[j], a[i]];
+                }
+                return a;
+            };
+
+            // 自分と被りにくいようにシャッフルしたキャラ候補プールを作成
+            const pickRandomRoles = (count, excludeIds = []) => {
+                const pool = shuffleArray(playableRoles.filter(id => !excludeIds.includes(id)));
+                const fallback = shuffleArray(playableRoles);
+                const result = [];
+                for (let i = 0; i < count; i++) {
+                    if (pool.length > 0) {
+                        result.push(pool.shift());
+                    } else {
+                        result.push(fallback[i % fallback.length]);
+                    }
+                }
+                return result;
+            };
+
+            // 青チーム（左陣地）：ソロなら味方ボット2体、協力マルチなら自分＋フレンド＋味方ボット1体
             const blueSpawnX = 2.5 * TILE_SIZE;
             if (window.coopState && window.coopState.active && window.coopState.roomData) {
                 const rData = window.coopState.roomData;
@@ -5847,29 +5902,27 @@ if (shooter.isPlayer) {
                 const friendEntity = createBrawler(2, `${friendInfo.name} (FRIEND)`, "blue", friendInfo.charId, false, blueSpawnX, MAP_HEIGHT * 0.65);
                 friendEntity.isCoopFriend = true; // AIに動かさせず通信座標で動かす印
 
-                const allyRole2 = myInfo.charId === "eric" ? "knight" : "eric";
-                const allyName2 = myInfo.charId === "eric" ? "ダークナイト" : "ハヤテ";
-                const botEntity = createBrawler(3, allyName2, "blue", allyRole2, false, blueSpawnX, MAP_HEIGHT * 0.5);
+                const [allyRole2] = pickRandomRoles(1, [myInfo.charId, friendInfo.charId]);
+                const botEntity = createBrawler(3, pickBotName(), "blue", allyRole2, false, blueSpawnX, MAP_HEIGHT * 0.5);
 
                 gameState.entities.push(myEntity, friendEntity, botEntity);
             } else {
-                const allyRole1 = selectedData.id === "saital" ? "titan" : "saital";
-                const allyName1 = selectedData.id === "saital" ? "クロガネ" : "ミコト";
-                const allyRole2 = selectedData.id === "eric" ? "knight" : "eric";
-                const allyName2 = selectedData.id === "eric" ? "ダークナイト" : "ハヤテ";
+                const [allyRole1, allyRole2] = pickRandomRoles(2, [selectedData.id]);
 
                 gameState.entities.push(
                     createBrawler(1, `${selectedData.name} (YOU)`, "blue", selectedData.id, true, blueSpawnX, MAP_HEIGHT * 0.5),
-                    createBrawler(2, allyName1, "blue", allyRole1, false, blueSpawnX, MAP_HEIGHT * 0.3),
-                    createBrawler(3, allyName2, "blue", allyRole2, false, blueSpawnX, MAP_HEIGHT * 0.7)
+                    createBrawler(2, pickBotName(), "blue", allyRole1, false, blueSpawnX, MAP_HEIGHT * 0.3),
+                    createBrawler(3, pickBotName(), "blue", allyRole2, false, blueSpawnX, MAP_HEIGHT * 0.7)
                 );
             }
-            // 赤チーム（右陣地）：1人ずつ個別の名前（日本語名含む）がついた敵ボット3体
+
+            // 赤チーム（右陣地）：毎回ランダムなキャラ＆重複なしの名前で敵ボット3体
             const redSpawnX = MAP_WIDTH - 2.5 * TILE_SIZE;
+            const [enemyRole1, enemyRole2, enemyRole3] = pickRandomRoles(3);
             gameState.entities.push(
-                createBrawler(4, "クリムゾン", "red", "blaze", false, redSpawnX, MAP_HEIGHT * 0.5),
-                createBrawler(5, "クロガネ", "red", "titan", false, redSpawnX, MAP_HEIGHT * 0.28),
-                createBrawler(6, "ベノム", "red", "viper", false, redSpawnX, MAP_HEIGHT * 0.72)
+                createBrawler(4, pickBotName(), "red", enemyRole1, false, redSpawnX, MAP_HEIGHT * 0.5),
+                createBrawler(5, pickBotName(), "red", enemyRole2, false, redSpawnX, MAP_HEIGHT * 0.28),
+                createBrawler(6, pickBotName(), "red", enemyRole3, false, redSpawnX, MAP_HEIGHT * 0.72)
             );
 
             // 初期ジェムを中央に2個配置（ダイヤハント系のみ）
