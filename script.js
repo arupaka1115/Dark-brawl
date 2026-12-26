@@ -2749,12 +2749,20 @@ if (shooter.isPlayer) {
                     gameState.map[footRow][footCol] === 2
                 );
 
-                // リルの自動攻撃処理（毎秒620ダメージ ＋ 1ヒットごとに親のウルト6%回復）
+         // リルの自動攻撃処理（毎秒620ダメージ ＋ 円形衝撃波エフェクト ＋ 1ヒットごとに親のウルト6%回復）
                 if (ent.role === "lil" && !isGoalPause) {
+                    // 衝撃波エフェクトのタイマーを進める
+                    if (ent.lilWaveTimer > 0) {
+                        ent.lilWaveTimer = Math.max(0, ent.lilWaveTimer - dt);
+                    }
+
                     ent.lilTickTimer -= dt;
                     if (ent.lilTickTimer <= 0) {
                         ent.lilTickTimer = 1.0;
                         const dmgRadius = 120;
+                        ent.lilWaveTimer = 0.45; // 0.45秒かけて円形エフェクトを広げる
+                        ent.lilWaveRadius = dmgRadius;
+
                         let hitEnemy = false;
                         for (const target of gameState.entities) {
                             if (target.dead || target.team === ent.team) continue;
@@ -2778,7 +2786,6 @@ if (shooter.isPlayer) {
                         }
                     }
                 }
-            }
 
             // カメラ追従（プレイヤー中心、ゴール時はボール中心、ノックアウト死亡時は生存中の味方を観戦）
             if (gameState.soccer.active && gameState.soccer.goalResetTimer > 0) {
