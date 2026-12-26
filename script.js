@@ -496,7 +496,7 @@ if (shooter.isPlayer) {
                 shooter.revealedTimer = 1.5;
                 shooter.outOfCombatTimer = 0;
 
-                // 1発目（左側）を即時発射し、2発目（右側）・3発目（中央高速）を時間差キューへ登録
+                // 3発を同時発射（左側・右側・中央高速）
                 spawnSaitalShot(shooter, {
                     angle: angle,
                     lateral: -22,
@@ -506,28 +506,24 @@ if (shooter.isPlayer) {
                     ultGain: 12,
                     isCenter: false
                 });
-                shooter.burstQueue.push(
-                    {
-                        delay: 0.08,
-                        angle: angle,
-                        lateral: 22,
-                        speed: 520,
-                        damage: 170,
-                        heal: 100,
-                        ultGain: 12,
-                        isCenter: false
-                    },
-                    {
-                        delay: 0.16,
-                        angle: angle,
-                        lateral: 0,
-                        speed: 860,
-                        damage: 520,
-                        heal: 300,
-                        ultGain: 26,
-                        isCenter: true
-                    }
-                );
+                spawnSaitalShot(shooter, {
+                    angle: angle,
+                    lateral: 22,
+                    speed: 520,
+                    damage: 170,
+                    heal: 100,
+                    ultGain: 12,
+                    isCenter: false
+                });
+                spawnSaitalShot(shooter, {
+                    angle: angle,
+                    lateral: 0,
+                    speed: 860, // 真ん中だけ高速
+                    damage: 520,
+                    heal: 300,
+                    ultGain: 26,
+                    isCenter: true
+                });
             } else if (shooter.role === "eric") {
                 // エリック（キラー）：自身が前方へ素早く移動して斬り抜けるショートダッシュ攻撃
                 shooter.ammo -= 1.0;
