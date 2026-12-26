@@ -1836,11 +1836,18 @@ if (shooter.isPlayer) {
                     ai.aiMoveDir.x = 0;
                     ai.aiMoveDir.y = 0;
                 }
+
+                // 決まった目的地をAI自身に保存しておく
+                ai.aiGoalX = goalX;
+                ai.aiGoalY = goalY;
             }
 
-            ai.aiGoalX = targetX;
-ai.aiGoalY = targetY;
-steerAiToward(ai, targetX, targetY, dt);
+            // 保存された目的地に向かってBFS最短ルートで壁を避けて移動
+            if (ai.aiGoalX !== undefined && ai.aiGoalY !== undefined) {
+                steerAiToward(ai, ai.aiGoalX, ai.aiGoalY, dt);
+            }
+
+            if (nearestEnemy && nearestEnemyDist <= ai.range * 1.05) {
 
             if (nearestEnemy && nearestEnemyDist <= ai.range * 1.05) {
                 const aimAngle = Math.atan2(nearestEnemy.y - ai.y, nearestEnemy.x - ai.x);
