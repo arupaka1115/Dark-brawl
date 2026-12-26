@@ -3370,7 +3370,19 @@ if (shooter.isPlayer) {
                     : "ダイヤモンドを奪われてしまった…リベンジしよう！";
             }
 
-            // 6人本体のみを対象にMVP（STAR PLAYER）および最多称号を判定（ペットのリルは除外）
+            // リルが与えたダメージ・キル数を親（ポム）のスタッツに合算（二重加算防止フラグ付き）
+            gameState.entities.forEach((lilEnt) => {
+                if (lilEnt.role === "lil" && lilEnt.stats && !lilEnt._statsMergedToOwner) {
+                    const owner = gameState.entities.find((e) => e.id === lilEnt.ownerId);
+                    if (owner && owner.stats) {
+                        owner.stats.kills = (Number(owner.stats.kills) || 0) + (Number(lilEnt.stats.kills) || 0);
+                        owner.stats.damageDealt = (Number(owner.stats.damageDealt) || 0) + (Number(lilEnt.stats.damageDealt) || 0);
+                    }
+                    lilEnt._statsMergedToOwner = true;
+                }
+            });
+
+      // 6人本体のみを対象にMVP（STAR PLAYER）および最多称号を判定（ペットのリルは除外）
             const mainEntities = gameState.entities.filter((e) => e.role !== "lil");
             let mvp = null;
             let maxScore = -Infinity;
