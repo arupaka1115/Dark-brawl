@@ -97,7 +97,8 @@
       targetCtx.fillStyle = hullDark;
       targetCtx.strokeStyle = "#090d16";
       targetCtx.lineWidth = 1.2;
-      targetCtx.fillRect(-11 - airLegSpread * 0.4, -7 - legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
+      const legSwing = (typeof time !== "undefined" ? Math.sin(time * 8) * 6 : 0);
+targetCtx.fillRect(-11 - airLegSpread * 0.4, -7 - legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
       targetCtx.strokeRect(-11 - airLegSpread * 0.4, -7 - legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
       targetCtx.fillRect(2.5 + airLegSpread * 0.4, -7 + legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
       targetCtx.strokeRect(2.5 + airLegSpread * 0.4, -7 + legSwing * 0.3 + landSquash * 0.5, 8.5, legH);
