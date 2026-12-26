@@ -370,10 +370,14 @@ window.addEventListener("pointerdown", () => {
                 shooter.revealedTimer = 1.5;
                 shooter.outOfCombatTimer = 0;
 
-                if (shooter.isPlayer) {
+if (shooter.isPlayer) {
                     sound.playShoot();
                     if (typeof SfxManager !== "undefined") {
-                        SfxManager.play("soul_astral");
+                        if (!SfxManager.isLoaded) {
+                            SfxManager.init().then(() => SfxManager.play("soul_astral"));
+                        } else {
+                            SfxManager.play("soul_astral");
+                        }
                     }
                 }
 
