@@ -3725,6 +3725,28 @@ if (shooter.isPlayer) {
             ctx.ellipse(ent.x, ent.y + 8, ent.radius * 1.15, ent.radius * 0.58, 0, 0, Math.PI * 2);
             ctx.stroke();
 
+// リルの円形攻撃エフェクト描画（キャラの足元に表示）
+            if (ent.role === "lil" && ent.lilWaveTimer > 0) {
+                const maxWave = 0.45;
+                const progress = 1 - (ent.lilWaveTimer / maxWave); // 0 -> 1
+                const r = (ent.lilWaveRadius || 120) * (0.35 + progress * 0.65);
+                const alpha = Math.max(0, 1 - progress);
+
+                ctx.save();
+                ctx.translate(ent.x, ent.y);
+                // 外側のリング
+                ctx.beginPath();
+                ctx.arc(0, 0, r, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(217, 70, 239, ${alpha * 0.9})`;
+                ctx.lineWidth = 4 * (1 - progress * 0.5);
+                ctx.stroke();
+
+                // 内側の薄いピンクの塗り
+                ctx.fillStyle = `rgba(251, 207, 232, ${alpha * 0.25})`;
+                ctx.fill();
+                ctx.restore();
+            }
+
             // キャラクター本体モデル描画（人形化中は真っ黒に染めた姿で両手を横に上げてくるくる回る）
             if (ent.isPuppet) {
                 ctx.save();
