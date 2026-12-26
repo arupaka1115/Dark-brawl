@@ -1846,9 +1846,6 @@ if (shooter.isPlayer) {
             if (ai.aiGoalX !== undefined && ai.aiGoalY !== undefined) {
                 steerAiToward(ai, ai.aiGoalX, ai.aiGoalY, dt);
             }
-
-            if (nearestEnemy && nearestEnemyDist <= ai.range * 1.05) {
-
             if (nearestEnemy && nearestEnemyDist <= ai.range * 1.05) {
                 const aimAngle = Math.atan2(nearestEnemy.y - ai.y, nearestEnemy.x - ai.x);
                 ai.facingAngle = aimAngle;
