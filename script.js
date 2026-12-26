@@ -370,7 +370,12 @@ window.addEventListener("pointerdown", () => {
                 shooter.revealedTimer = 1.5;
                 shooter.outOfCombatTimer = 0;
 
-                if (shooter.isPlayer) sound.playShoot();
+                if (shooter.isPlayer) {
+                    sound.playShoot();
+                    if (typeof SfxManager !== "undefined") {
+                        SfxManager.play("soul_astral");
+                    }
+                }
 
                 const speed = 640;
                 const life = shooter.range / speed;
