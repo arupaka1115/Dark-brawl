@@ -2804,7 +2804,8 @@ if (shooter.isPlayer) {
                         }
                     }
                 }
-
+            }
+            
             // カメラ追従（プレイヤー中心、ゴール時はボール中心、ノックアウト死亡時は生存中の味方を観戦）
             if (gameState.soccer.active && gameState.soccer.goalResetTimer > 0) {
                 const ball = gameState.soccer.ball;
