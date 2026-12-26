@@ -1655,21 +1655,39 @@ if (shooter.isPlayer) {
                 }
             }
 
-            // 通常モードのリルAI思考
+       // 通常モードのリルAI思考（敵と少し距離を保って円形攻撃）
             if (ai.role === "lil") {
                 if (nearestEnemy) {
-                    const aimAngle = Math.atan2(nearestEnemy.y - ai.y, nearestEnemy.x - ai.x);
-                    ai.vx = Math.cos(aimAngle) * ai.speed;
-                    ai.vy = Math.sin(aimAngle) * ai.speed;
+                    const dx = nearestEnemy.x - ai.x;
+                    const dy = nearestEnemy.y - ai.y;
+                    const dist = Math.hypot(dx, dy);
+                    const aimAngle = Math.atan2(dy, dx);
                     ai.facingAngle = aimAngle;
+
+                    const idealMax = 95; // これより遠ければ近づく（攻撃範囲120pxの内側）
+                    const idealMin = 70; // これより近ければ少し下がる（重なり防止）
+
+                    if (dist > idealMax) {
+                        ai.vx = Math.cos(aimAngle) * ai.speed;
+                        ai.vy = Math.sin(aimAngle) * ai.speed;
+                    } else if (dist < idealMin) {
+                        // 近すぎるときは少しゆっくり後ろに下がる
+                        ai.vx = -Math.cos(aimAngle) * (ai.speed * 0.65);
+                        ai.vy = -Math.sin(aimAngle) * (ai.speed * 0.65);
+                    } else {
+                        // ちょうどいい間合いならその場で止まって攻撃
+                        ai.vx = 0;
+                        ai.vy = 0;
+                    }
                 } else {
                     const owner = gameState.entities.find(e => e.id === ai.ownerId);
                     if (owner && !owner.dead) {
                         const dx = owner.x - ai.x;
                         const dy = owner.y - ai.y;
-                        if (Math.hypot(dx, dy) > 80) {
-                            ai.vx = (dx / Math.hypot(dx, dy)) * ai.speed;
-                            ai.vy = (dy / Math.hypot(dx, dy)) * ai.speed;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist > 80) {
+                            ai.vx = (dx / dist) * ai.speed;
+                            ai.vy = (dy / dist) * ai.speed;
                             ai.facingAngle = Math.atan2(dy, dx);
                         } else {
                             ai.vx = 0; ai.vy = 0;
