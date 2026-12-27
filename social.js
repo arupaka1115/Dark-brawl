@@ -5112,7 +5112,536 @@ if (typeof drawBrawlerModelOnly === "function") {
       rewardModal.style.display = "none";
     });
   }
-  
+
+// ドット絵の歯車アイコン（12x12）を描画するヘルパー
+  function drawPixelGearIcon(canvas, pixelSize = 2) {
+    if (!canvas) return;
+    const palette = {
+      ".": null,
+      "G": "#facc15",
+      "D": "#ca8a04",
+      "C": "#1e1b2e"
+    };
+    const grid = [
+      "....GGGG....",
+      ".G..GGGG..G.",
+      ".GGGGGGGGGG.",
+      "..GGCCCCGG..",
+      "GGGCC..CCGGG",
+      "GGGC....CGGG",
+      "GGGC....CGGG",
+      "GGGCC..CCGGG",
+      "..GGDDDDGG..",
+      ".DDDDDDDDDD.",
+      ".D..DDDD..D.",
+      "....DDDD...."
+    ];
+    canvas.width = grid[0].length * pixelSize;
+    canvas.height = grid.length * pixelSize;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const col = palette[grid[r][c]];
+        if (col) {
+          ctx.fillStyle = col;
+          ctx.fillRect(c * pixelSize, r * pixelSize, pixelSize, pixelSize);
+        }
+      }
+    }
+  }
+
+  // SELECT ICON モーダル用のドット絵描画ヘルパー（icons.js のデータを使って直接描画）
+  function renderAnyPixelIconToCanvas(canvas, iconId, size = 56) {
+    if (!canvas || !iconId) return;
+    // 既存の描画関数があれば優先して使う
+    if (typeof drawPixelIconToCanvas === "function") {
+      drawPixelIconToCanvas(canvas, iconId, size);
+      return;
+    }
+    if (typeof renderPixelIconById === "function") {
+      renderPixelIconById(canvas, iconId, size);
+      return;
+    }
+    if (typeof window.drawPixelIconToCanvas === "function") {
+      window.drawPixelIconToCanvas(canvas, iconId, size);
+      return;
+    }
+
+    const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
+    const ic = list.find((item) => item.id === iconId);
+    if (!ic) return;
+
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, size, size);
+
+    // エンブレムアイコン（palette + grid を持っているもの）
+    if (ic.grid && ic.palette) {
+      const rows = ic.grid.length;
+      const cols = ic.grid[0].length;
+      const cellW = size / cols;
+      const cellH = size / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ch = ic.grid[r][c];
+          const color = ic.palette[ch];
+          if (color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.floor(c * cellW), Math.floor(r * cellH), Math.ceil(cellW), Math.ceil(cellH));
+          }
+        }
+      }
+      return;
+    }
+
+    // キャラクター限定アイコン（SVGをImage経由で描画）
+    if (ic.charId && typeof buildPixelPortraitSvg === "function") {
+      const svgStr = buildPixelPortraitSvg(ic.charId);
+      const img = new Image();
+      const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+      img.onload = function() {
+        ctx.clearRect(0, 0, size, size);
+        if (ic.isNeonOutline) {
+          ctx.shadowColor = ic.neonColor || "#38bdf8";
+          ctx.shadowBlur = 8;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    }
+  }
+
+  function renderCustomProfile() {
+    const overlay = document.getElementById("bsCustomProfileOverlay");
+    if (!overlay) return;
+
+    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
+    const showcaseId = getProfileDisplayBrawlerId();
+    const showcaseBrawler = roster.find((b) => String(b.id).toLowerCase() === String(showcaseId).toLowerCase()) || roster[0] || { id: "blaze", name: "ブレイズ", themeColor: "amber" };
+    const theme = getVisualTheme(showcaseBrawler);
+
+    const allTrophies = getSyncedTrophyMap();
+    const totalTrophies = getSyncedTotalTrophies();
+    const accountName = getAccountPlayerName();
+    const equippedPhrase = getEquippedTitle();
+
+    if (!document.getElementById("selfProfShieldGridStyle")) {
+      const st = document.createElement("style");
+      st.id = "selfProfShieldGridStyle";
+      st.textContent = `
+        .bs-profile-split {
+          position: relative;
+          z-index: 10;
+          flex: 1;
+          min-height: 0;
+          display: grid;
+          grid-template-columns: 340px 1fr;
+          gap: 14px;
+          padding: 14px;
+          box-sizing: border-box;
+          overflow: hidden;
+        }
+        @media (max-width: 760px) {
+          .bs-profile-split {
+            grid-template-columns: 1fr;
+            overflow-y: auto;
+          }
+        }
+        .self-shield-grid {
+          display: grid;
+          grid-template-columns: repeat(6, 1fr);
+          gap: 7px;
+          padding-top: 26px;
+        }
+        .self-shield-card {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 5px 2px 6px;
+          border-radius: 10px 10px 16px 16px;
+          cursor: pointer;
+          user-select: none;
+          transition: transform 0.12s ease;
+        }
+        .self-shield-card:active {
+          transform: scale(0.94);
+        }
+        .self-shield-speech {
+          position: absolute;
+          bottom: calc(100% + 6px);
+          left: 50%;
+          transform: translateX(-50%) translateY(4px);
+          background: #0f172a;
+          color: #ffffff;
+          border: 1.5px solid #38bdf8;
+          border-radius: 8px;
+          padding: 4px 8px;
+          font-size: 10px;
+          font-weight: 900;
+          line-height: 1.25;
+          white-space: nowrap;
+          text-align: center;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.75);
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.15s ease, transform 0.15s ease;
+          z-index: 20;
+        }
+        .self-shield-speech::after {
+          content: "";
+          position: absolute;
+          top: 100%;
+          left: 50%;
+          margin-left: -5px;
+          border-width: 5px;
+          border-style: solid;
+          border-color: #38bdf8 transparent transparent transparent;
+        }
+        .self-shield-card.show-speech .self-shield-speech {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
+    const getSelfShieldRankStyle = (trophy) => {
+      const t = Number(trophy) || 0;
+      if (t >= 500) {
+        return {
+          bg: "linear-gradient(180deg, rgba(88,28,135,0.65), rgba(59,7,100,0.92))",
+          border: "#c084fc",
+          glow: "0 0 10px rgba(192,132,252,0.5)",
+          textColor: "#f3e8ff"
+        };
+      }
+      if (t >= 300) {
+        return {
+          bg: "linear-gradient(180deg, rgba(161,98,7,0.55), rgba(113,63,18,0.92))",
+          border: "#facc15",
+          glow: "0 0 8px rgba(250,204,21,0.38)",
+          textColor: "#fef08a"
+        };
+      }
+      if (t >= 200) {
+        return {
+          bg: "linear-gradient(180deg, rgba(71,85,105,0.6), rgba(30,41,59,0.94))",
+          border: "#cbd5e1",
+          glow: "none",
+          textColor: "#f1f5f9"
+        };
+      }
+      if (t >= 100) {
+        return {
+          bg: "linear-gradient(180deg, rgba(154,52,18,0.58), rgba(67,20,7,0.94))",
+          border: "#d97706",
+          glow: "none",
+          textColor: "#fed7aa"
+        };
+      }
+      return {
+        bg: "linear-gradient(180deg, rgba(92,64,51,0.65), rgba(45,30,22,0.95))",
+        border: "#8d6e63",
+        glow: "none",
+        textColor: "#d7ccc8"
+      };
+    };
+
+    overlay.innerHTML = `
+      <div style="position:relative; z-index:40; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer;">
+            ◀ 戻る
+          </button>
+          <span style="font-size:16px; font-weight:900; color:#ffffff;">プレイヤープロフィール</span>
+        </div>
+
+        <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
+          🏆 総トロ: ${totalTrophies}
+        </div>
+      </div>
+
+      <div class="bs-profile-split">
+        <!-- 左パネル：重なり防止のため z-index: 30 を指定 -->
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; z-index:30; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+          <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
+
+          <!-- ① ブロスタ風・横に広い長方形（キャラクターの見た目を中に収納） -->
+          <div style="position:relative; z-index:2; width:100%;">
+            <div style="
+              position:relative;
+              width:100%;
+              height:190px;
+              background:radial-gradient(circle at 50% 55%, ${theme.glow}, rgba(15,23,42,0.95) 68%), linear-gradient(135deg, #2b1a4f 0%, #0f172a 100%);
+              border:2.5px solid ${theme.accent};
+              border-radius:18px;
+              box-shadow:0 6px 0 rgba(0,0,0,0.55), inset 0 0 28px ${theme.glow};
+              overflow:hidden;
+              display:flex;
+              flex-direction:column;
+              align-items:center;
+              justify-content:center;
+              box-sizing:border-box;
+            ">
+              <!-- 左上：ドット絵の設定マーク（アイコン・称号・表示キャラ変更ボタン） -->
+              <button id="bsProfileGearBtn" type="button" title="アイコン・称号・キャラを変更" style="
+                position:absolute;
+                top:10px;
+                left:10px;
+                z-index:10;
+                width:36px;
+                height:36px;
+                background:#1e1b2e;
+                border:2.5px solid #facc15;
+                border-radius:6px;
+                box-shadow:2px 2px 0 #000;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                cursor:pointer;
+                padding:0;
+              ">
+                <canvas id="bsProfileGearCanvas" style="width:24px; height:24px; image-rendering:pixelated;"></canvas>
+              </button>
+
+              <!-- 右上：プレイヤーアイコン（小さく表示） -->
+              <div style="position:absolute; top:10px; right:10px; z-index:8; width:40px; height:40px; border-radius:10px; overflow:hidden; border:2px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,0.6);">
+                <canvas id="bsProfileSystem10IconCanvas" style="display:block; width:100%; height:100%; border-radius:8px;"></canvas>
+              </div>
+
+              <!-- 長方形の中：表示キャラクターの見た目と台座 -->
+              <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; transform:scale(0.88); transform-origin:center center;">
+                <div class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
+                  ${getBrawlerMainSvgHtml(showcaseBrawler)}
+                </div>
+                <div style="width:120px; height:20px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
+              </div>
+            </div>
+
+            <!-- 設定マークを押したときに開く編集メニュー -->
+            <div id="bsProfileEditDrawer" style="display:none; position:relative; z-index:35; margin-top:8px; background:rgba(2,6,23,0.95); border:1.5px dashed #facc15; border-radius:12px; padding:10px; gap:6px; flex-wrap:wrap; align-items:center; justify-content:center;">
+              <button id="bsCycleShowcaseBrawlerBtn" type="button" style="flex:1; min-width:110px; background:linear-gradient(180deg,#a855f7,#7e22ce); border:1.5px solid #d8b4fe; color:#ffffff; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
+                🔄 キャラ変更 (${showcaseBrawler.name})
+              </button>
+              <button id="bsChangeProfileIconBtn" type="button" style="flex:1; min-width:100px; background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1.5px solid #93c5fd; color:#ffffff; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
+                🖼️ アイコン変更
+              </button>
+              <button id="bsFocusTitlesBtn" type="button" style="flex:1; min-width:90px; background:linear-gradient(180deg,#f59e0b,#b45309); border:1.5px solid #fde047; color:#090d16; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
+                ✨ 称号変更
+              </button>
+              ${equippedPhrase ? `<button id="bsUnequipTitleBtn" type="button" style="background:rgba(148,163,184,0.2); border:1px solid #64748b; color:#cbd5e1; font-size:10px; font-weight:900; padding:6px 10px; border-radius:8px; cursor:pointer;">称号を外す</button>` : ""}
+            </div>
+
+            <!-- ② 長方形の下：名前と称号 -->
+            <div style="margin-top:10px; padding:0 4px; display:flex; flex-direction:column; gap:5px; text-align:center;">
+              <div style="font-size:22px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 2px 6px rgba(0,0,0,0.8);">
+                ${accountName}
+              </div>
+              <div style="display:inline-flex; align-items:center; justify-content:center; align-self:center; padding:4px 14px; border-radius:999px; background:${equippedPhrase ? "rgba(245,158,11,0.22)" : "rgba(15,23,42,0.75)"}; border:1.5px solid ${equippedPhrase ? "#fbbf24" : "rgba(148,163,184,0.35)"};">
+                <span style="font-size:13px; font-weight:900; color:${equippedPhrase ? "#fde047" : "#94a3b8"};">
+                  ${equippedPhrase ? `「${equippedPhrase}」` : "称号未装備"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="bsTitlesRightPanel" style="position:relative; z-index:10; display:flex; flex-direction:column; min-height:0; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
+          <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
+            <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
+            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで吹き出し＆装備</span>
+          </div>
+
+          <div style="flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:10px;">
+            <div class="bs-profile-title-row" data-phrase="${ADMIN_EXCLUSIVE_TITLE}" data-unlocked="1"
+              style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(15,23,42,0.95)); border:2px solid ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#4ade80" : "#facc15"}; cursor:pointer;">
+              <div>
+                <div style="font-size:10px; font-weight:900; color:#facc15;">👑 管理者特別限定称号</div>
+                <div style="font-size:15px; font-weight:900; color:#ffffff; margin-top:2px;">「${ADMIN_EXCLUSIVE_TITLE}」</div>
+              </div>
+              <span style="background:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#22c55e" : "#facc15"}; color:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#ffffff" : "#090d16"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
+                ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "装備中" : "装備する"}
+              </span>
+            </div>
+
+            <div class="self-shield-grid">
+              ${roster.map((b) => {
+                const tVal = Number(allTrophies[b.id]) || 0;
+                const rank = getSelfShieldRankStyle(tVal);
+                const phrase = getBrawler500Title(b);
+                const isUnlocked = tVal >= 500;
+                const isEquippedPhrase = equippedPhrase === phrase;
+
+                const finalBorder = isEquippedPhrase ? "#22c55e" : rank.border;
+                const finalGlow = isEquippedPhrase ? "0 0 12px rgba(34,197,94,0.7)" : rank.glow;
+
+                return `
+                  <div class="bs-profile-title-row self-shield-card"
+                    data-phrase="${phrase}"
+                    data-name="${b.name}"
+                    data-trophy="${tVal}"
+                    data-unlocked="${isUnlocked ? "1" : "0"}"
+                    style="background:${rank.bg}; border:2px solid ${finalBorder}; box-shadow:${finalGlow};">
+                    <div class="self-shield-speech">
+                      <div>${b.name} (${tVal}/500)</div>
+                      <div style="color:${isUnlocked ? "#fde047" : "#94a3b8"}; font-size:9px;">
+                        ${isUnlocked ? `「${phrase}」` : `🔒「${phrase}」`}
+                      </div>
+                    </div>
+                    ${isEquippedPhrase ? `<div style="position:absolute; top:-6px; right:-4px; background:#22c55e; color:#fff; font-size:8px; font-weight:900; padding:1px 4px; border-radius:999px; box-shadow:0 2px 4px rgba(0,0,0,0.5);">装備</div>` : ""}
+                    <div style="width:36px; height:36px; border-radius:8px; overflow:hidden; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; margin-bottom:3px; padding:1px; box-sizing:border-box;">
+                      ${buildPixelPortraitSvg(b.id)}
+                    </div>
+                    <div style="font-size:10px; font-weight:900; color:${rank.textColor}; line-height:1; letter-spacing:-0.3px;">
+                      🏆${tVal}
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    drawPixelGearIcon(document.getElementById("bsProfileGearCanvas"), 2);
+    syncPixelIconToProfileBadge(true);
+
+    document.getElementById("bsProfileCloseBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closeCustomProfileModal();
+    });
+
+    // 左上のドット絵歯車ボタンで編集メニューを開閉
+    document.getElementById("bsProfileGearBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const drawer = document.getElementById("bsProfileEditDrawer");
+      if (!drawer) return;
+      drawer.style.display = (drawer.style.display === "none") ? "flex" : "none";
+    });
+
+    document.getElementById("bsCycleShowcaseBrawlerBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!roster.length) return;
+      const curIdx = roster.findIndex((b) => String(b.id).toLowerCase() === String(showcaseBrawler.id).toLowerCase());
+      const nextBrawler = roster[(curIdx + 1) % roster.length];
+      setProfileDisplayBrawlerId(nextBrawler.id);
+      renderCustomProfile();
+    });
+
+    // icons.js の window.openFullScreenIconPickerModal をドット絵描画付きで呼び出し
+    document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof window.openFullScreenIconPickerModal === "function") {
+        const unlocked = (typeof getUnlockedPixelIcons === "function")
+          ? new Set(getUnlockedPixelIcons())
+          : new Set(window.getAllPixelIconsList ? window.getAllPixelIconsList().map((i) => i.id) : []);
+        const equipped = (typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "";
+
+        window.openFullScreenIconPickerModal({
+          unlockedSet: unlocked,
+          equippedIconId: equipped,
+          rarities: (typeof RARITIES !== "undefined") ? RARITIES : [],
+          renderIconFn: renderAnyPixelIconToCanvas,
+          onSelectIcon: (iconId) => {
+            if (typeof setEquippedPixelIcon === "function") {
+              setEquippedPixelIcon(iconId);
+            }
+            syncPixelIconToProfileBadge(true);
+            renderCustomProfile();
+          }
+        });
+      } else {
+        alert("icons.js の openFullScreenIconPickerModal が読み込まれていません。");
+      }
+    });
+
+    document.getElementById("bsFocusTitlesBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rightPanel = document.getElementById("bsTitlesRightPanel");
+      if (rightPanel) {
+        rightPanel.style.boxShadow = "0 0 0 3px #facc15, 0 0 24px rgba(250,204,21,0.5)";
+        rightPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => {
+          rightPanel.style.boxShadow = "none";
+        }, 1200);
+      }
+    });
+
+    const unequipBtn = document.getElementById("bsUnequipTitleBtn");
+    if (unequipBtn) {
+      unequipBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setEquippedTitle("");
+        renderCustomProfile();
+      });
+    }
+
+    overlay.querySelectorAll(".bs-profile-title-row").forEach((row) => {
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+
+        if (row.classList.contains("self-shield-card")) {
+          const wasShown = row.classList.contains("show-speech");
+          overlay.querySelectorAll(".self-shield-card.show-speech").forEach((el) => {
+            el.classList.remove("show-speech");
+          });
+          if (!wasShown) {
+            row.classList.add("show-speech");
+          }
+        }
+
+        const phrase = row.dataset.phrase;
+        const unlocked = row.dataset.unlocked === "1";
+        if (!unlocked) {
+          return;
+        }
+        if (phrase && equippedPhrase !== phrase) {
+          setEquippedTitle(phrase);
+          renderCustomProfile();
+        }
+      });
+    });
+  }
+
+  window.openCustomProfileModal = function() {
+    try {
+      let overlay = document.getElementById("bsCustomProfileOverlay");
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "bsCustomProfileOverlay";
+        overlay.style.cssText = [
+          "position:fixed",
+          "inset:0",
+          "z-index:10050",
+          "display:flex",
+          "flex-direction:column",
+          "background:#05080f",
+          "overflow:hidden"
+        ].join(";");
+        document.body.appendChild(overlay);
+      }
+      overlay.style.display = "flex";
+      renderCustomProfile();
+    } catch (e) {
+      alert("プロフィール表示エラー: " + e.message);
+      console.error(e);
+    }
+  };
   // ==========================================================================
   // 定期同期＆ボタンフック（トロフィー・バックパック・アイコン・ボタン）
   // ==========================================================================
