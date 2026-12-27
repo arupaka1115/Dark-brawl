@@ -6096,7 +6096,7 @@ if (shooter.isPlayer) {
             gameState.soccer.active = isSoccer;
             gameState.soccer.blueGoals = 0;
             gameState.soccer.redGoals = 0;
-            gameState.soccer.matchTimer = 180.0;
+            gameState.soccer.matchTimer = 60.0;
             gameState.soccer.suddenDeath = false;
             gameState.soccer.goalResetTimer = 0;
             gameState.soccer.lastConcedingTeam = null;
