@@ -5513,23 +5513,28 @@ if (typeof drawBrawlerModelOnly === "function") {
   }
 
   window.openCustomProfileModal = function() {
-    let overlay = document.getElementById("bsCustomProfileOverlay");
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "bsCustomProfileOverlay";
-      overlay.style.cssText = [
-        "position:fixed",
-        "inset:0",
-        "z-index:10050",
-        "display:flex",
-        "flex-direction:column",
-        "background:#05080f",
-        "overflow:hidden"
-      ].join(";");
-      document.body.appendChild(overlay);
+    try {
+      let overlay = document.getElementById("bsCustomProfileOverlay");
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "bsCustomProfileOverlay";
+        overlay.style.cssText = [
+          "position:fixed",
+          "inset:0",
+          "z-index:10050",
+          "display:flex",
+          "flex-direction:column",
+          "background:#05080f",
+          "overflow:hidden"
+        ].join(";");
+        document.body.appendChild(overlay);
+      }
+      overlay.style.display = "flex";
+      renderCustomProfile();
+    } catch (e) {
+      alert("プロフィール表示エラー: " + e.message);
+      console.error(e);
     }
-    overlay.style.display = "flex";
-    renderCustomProfile();
   };
 
   // ==========================================================================
