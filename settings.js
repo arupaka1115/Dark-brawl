@@ -399,9 +399,6 @@
             <input id="bsVoiceSlider" type="range" min="0" max="100" value="${currentSettings.voiceVolume}"
               style="width:100%; accent-color:#c084fc; cursor:pointer; height:8px;">
           </div>
-            <input id="bsVoiceSlider" type="range" min="0" max="100" value="${currentSettings.voiceVolume}"
-              style="width:100%; accent-color:#c084fc; cursor:pointer; height:8px;">
-          </div>
         </div>
 
         <div style="background:rgba(15,23,42,0.92); border:2px solid #334155; border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:14px; box-shadow:0 6px 16px rgba(0,0,0,0.5);">
