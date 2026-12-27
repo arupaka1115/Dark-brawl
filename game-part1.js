@@ -450,29 +450,42 @@ let selectedGameMode = "gem_grab";
             return GAME_MODES.find((m) => m.id === selectedGameMode) || GAME_MODES[0];
         }
 
-        function renderModeSelectModal() {
+function renderModeSelectModal() {
             const modal = document.getElementById("modeSelectModal");
             const grid = document.getElementById("modeListGrid");
             if (!grid) return;
 
-            // モーダル本体を全画面（フルスクリーン）スタイルに調整
+            // モーダル本体を画面の縁いっぱい＆最前面（他のボタンより上）に固定
             if (modal) {
+                modal.classList.remove("p-4", "sm:p-8", "z-50");
                 modal.classList.add(
-                    "fixed", "inset-0", "z-50",
+                    "fixed", "inset-0",
                     "w-screen", "h-screen",
-                    "bg-slate-950/95", "backdrop-blur-md",
-                    "overflow-y-auto", "p-4", "sm:p-8"
+                    "bg-slate-950",
+                    "overflow-y-auto",
+                    "p-0"
                 );
-                // 中の枠（パネル）も幅広・全画面寄りに広げる
+                // 他のボタン（ショップ・設定・コイン欄など）より確実に上に表示
+                modal.style.zIndex = "9999";
+
+                // 内側の紫枠パネルの「幅制限・角丸・枠線・外側の余白」を外して縁まで広げる
                 const innerPanel = modal.firstElementChild;
                 if (innerPanel) {
-                    innerPanel.classList.remove("max-w-md", "max-w-lg", "max-w-xl", "max-w-2xl", "max-w-3xl");
-                    innerPanel.classList.add("w-full", "max-w-6xl", "mx-auto", "min-h-[85vh]", "flex", "flex-col", "justify-center");
+                    innerPanel.classList.remove(
+                        "max-w-md", "max-w-lg", "max-w-xl", "max-w-2xl", "max-w-3xl", "max-w-4xl", "max-w-5xl", "max-w-6xl",
+                        "mx-auto", "rounded-2xl", "rounded-3xl", "border", "border-2", "shadow-2xl", "my-4", "my-8"
+                    );
+                    innerPanel.classList.add(
+                        "w-full", "min-h-screen",
+                        "rounded-none", "border-0",
+                        "px-6", "sm:px-10", "py-6", "sm:py-8",
+                        "flex", "flex-col", "justify-start"
+                    );
                 }
             }
 
             // グリッドを画面幅いっぱいに広がるレスポンシブ配置に変更
-            grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 w-full mt-4";
+            grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 w-full mt-6";
 
             grid.innerHTML = GAME_MODES.map((m) => {
                 const isSelected = m.id === selectedGameMode;
