@@ -1591,6 +1591,8 @@ if (shooter.isPlayer) {
 
         // 目的地（goalX, goalY）へ、壁から隙間を開けたルートに沿って進む共通ヘルパー
         function steerAiToward(ai, goalX, goalY, dt) {
+            // 現在の経由点に到達したら次の経由点へ切り替える
+if (Math.hypot(wp.x - ai.x, wp.y - ai.y) < tSize * 0.35) {
             const mapGrid = (typeof gameState !== "undefined" && gameState.map) ? gameState.map : null;
             const tSize = (typeof TILE_SIZE !== "undefined") ? TILE_SIZE : 48;
             // 壁判定（1=壁, 3=壊れる壁/障害物など。環境に合わせて調整可）
