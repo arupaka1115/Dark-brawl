@@ -5113,10 +5113,46 @@ if (typeof drawBrawlerModelOnly === "function") {
     });
   }
 
-  // ==========================================================================
-  // プロフィール画面（12x12ドット絵プレイヤーアイコン選択＆独立表示）
-  // ==========================================================================
-function renderCustomProfile() {
+// ドット絵の歯車アイコン（12x12）を描画するヘルパー
+  function drawPixelGearIcon(canvas, pixelSize = 2) {
+    if (!canvas) return;
+    const palette = {
+      ".": null,
+      "G": "#facc15",
+      "D": "#ca8a04",
+      "C": "#1e1b2e"
+    };
+    const grid = [
+      "....GGGG....",
+      ".G..GGGG..G.",
+      ".GGGGGGGGGG.",
+      "..GGCCCCGG..",
+      "GGGCC..CCGGG",
+      "GGGC....CGGG",
+      "GGGC....CGGG",
+      "GGGCC..CCGGG",
+      "..GGDDDDGG..",
+      ".DDDDDDDDDD.",
+      ".D..DDDD..D.",
+      "....DDDD...."
+    ];
+    canvas.width = grid[0].length * pixelSize;
+    canvas.height = grid.length * pixelSize;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const col = palette[grid[r][c]];
+        if (col) {
+          ctx.fillStyle = col;
+          ctx.fillRect(c * pixelSize, r * pixelSize, pixelSize, pixelSize);
+        }
+      }
+    }
+  }
+
+  function renderCustomProfile() {
     const overlay = document.getElementById("bsCustomProfileOverlay");
     if (!overlay) return;
 
@@ -5475,6 +5511,13 @@ function renderCustomProfile() {
       });
     });
   }
+
+  window.openCustomProfileModal = function() {
+    const overlay = document.getElementById("bsCustomProfileOverlay");
+    if (!overlay) return;
+    overlay.style.display = "flex";
+    renderCustomProfile();
+  };
 
   // ==========================================================================
   // 定期同期＆ボタンフック（トロフィー・バックパック・アイコン・ボタン）
