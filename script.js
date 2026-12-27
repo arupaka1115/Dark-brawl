@@ -3424,6 +3424,8 @@ if (shooter.isPlayer) {
           // ▼ 戦績をFirestoreにクラウド保存（勝利: +8 / 敗北: -4）
             if (typeof saveMatchResult === "function") {
                 saveMatchResult(playerWon, playerWon ? 8 : -4);
+            } else {
+                alert("エラー: saveMatchResult が見つかりません！");
             }
 
             document.getElementById("hudLayer").classList.add("hidden");
