@@ -1635,6 +1635,14 @@ document.addEventListener("click", async (e) => {
       didWin = gameState.isVictory;
     } else if (typeof gameState.result === "string") {
       didWin = gameState.result === "win" || gameState.result === "victory";
+    } else if (gameState.dangerZone) {
+      const bScore = gameState.dangerZone.blueProgress || 0;
+      const rScore = gameState.dangerZone.redProgress || 0;
+      if (bScore !== rScore) {
+        didWin = (myTeam === "blue") ? (bScore > rScore) : (rScore > bScore);
+      } else {
+        didWin = "draw";
+      }
     } else {
       const bScore = (gameState.soccer && gameState.soccer.blueGoals) || gameState.blueGems || (gameState.knockout && gameState.knockout.blueRounds) || 0;
       const rScore = (gameState.soccer && gameState.soccer.redGoals) || gameState.redGems || (gameState.knockout && gameState.knockout.redRounds) || 0;
