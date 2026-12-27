@@ -14,20 +14,32 @@ window.syncAuthState = function(user, stats) {
 };
 
 async function saveMatchResult(isWin, trophyChange) {
+  console.log("[saveMatchResult] called:", { isWin, trophyChange, hasUser: !!currentUser });
+
+  // 先にローカルの戦績を更新（ログイン前でも増えるように）
+  playerStats.trophies = Math.max(0, (playerStats.trophies || 0) + trophyChange);
+  playerStats.matches = (playerStats.matches || 0) + 1;
+  if (isWin) playerStats.wins = (playerStats.wins || 0) + 1;
+
+  // 画面上のトロフィー表示を更新する関数があれば呼ぶ
+  if (typeof updatePlayerStatsUI === "function") updatePlayerStatsUI();
+  if (typeof renderPlayerHeader === "function") renderPlayerHeader();
+
   if (!currentUser) return;
   const { db, doc, updateDoc, increment } = getFb();
   if (!db || !doc || !updateDoc) return;
 
-  playerStats.trophies = Math.max(0, playerStats.trophies + trophyChange);
-  playerStats.matches += 1;
-  if (isWin) playerStats.wins += 1;
-
-  const userRef = doc(db, "users", currentUser.uid);
-  await updateDoc(userRef, {
-    trophies: increment(trophyChange),
-    matches: increment(1),
-    wins: isWin ? increment(1) : increment(0)
-  });
+  try {
+    const userRef = doc(db, "users", currentUser.uid);
+    await updateDoc(userRef, {
+      trophies: increment(trophyChange),
+      matches: increment(1),
+      wins: isWin ? increment(1) : increment(0)
+    });
+    console.log("[saveMatchResult] Firestore updated:", playerStats.trophies);
+  } catch (err) {
+    console.error("[saveMatchResult] Firestore error:", err);
+  }
 }
 
 // ▼ フレンド機能（フェーズ2：点滅防止・バツボタン即反応・リアルタイム同期版） ▼
