@@ -5152,68 +5152,59 @@ if (typeof drawBrawlerModelOnly === "function") {
     }
   }
 
-  // SELECT ICON モーダル用のドット絵描画ヘルパー（icons.js のデータを使って直接描画）
+  // SELECT ICON モーダル用のドット絵描画ヘルパー（ボヤけ防止・キャラSVG対応）
   function renderAnyPixelIconToCanvas(canvas, iconId, size = 56) {
     if (!canvas || !iconId) return;
-    // 既存の描画関数があれば優先して使う
-    if (typeof drawPixelIconToCanvas === "function") {
-      drawPixelIconToCanvas(canvas, iconId, size);
-      return;
-    }
-    if (typeof renderPixelIconById === "function") {
-      renderPixelIconById(canvas, iconId, size);
-      return;
-    }
-    if (typeof window.drawPixelIconToCanvas === "function") {
-      window.drawPixelIconToCanvas(canvas, iconId, size);
-      return;
-    }
-
     const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
     const ic = list.find((item) => item.id === iconId);
     if (!ic) return;
 
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, size, size);
+    canvas.style.imageRendering = "pixelated";
 
-    // エンブレムアイコン（palette + grid を持っているもの）
+    // エンブレムアイコン（12x12原寸描画で滲みを防止）
     if (ic.grid && ic.palette) {
       const rows = ic.grid.length;
       const cols = ic.grid[0].length;
-      const cellW = size / cols;
-      const cellH = size / rows;
+      canvas.width = cols;
+      canvas.height = rows;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, cols, rows);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const ch = ic.grid[r][c];
           const color = ic.palette[ch];
           if (color) {
             ctx.fillStyle = color;
-            ctx.fillRect(Math.floor(c * cellW), Math.floor(r * cellH), Math.ceil(cellW), Math.ceil(cellH));
+            ctx.fillRect(c, r, 1, 1);
           }
         }
       }
       return;
     }
 
-    // キャラクター限定アイコン（SVGをImage経由で描画）
+    // キャラクター限定アイコン（data URI で SVG を確実に描画）
     if (ic.charId && typeof buildPixelPortraitSvg === "function") {
-      const svgStr = buildPixelPortraitSvg(ic.charId);
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, size, size);
+
+      let svgStr = buildPixelPortraitSvg(ic.charId);
+      if (svgStr && !svgStr.includes("xmlns=")) {
+        svgStr = svgStr.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+      }
       const img = new Image();
-      const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
-      const url = URL.createObjectURL(svgBlob);
       img.onload = function() {
         ctx.clearRect(0, 0, size, size);
         if (ic.isNeonOutline) {
           ctx.shadowColor = ic.neonColor || "#38bdf8";
-          ctx.shadowBlur = 8;
+          ctx.shadowBlur = 6;
         }
         ctx.drawImage(img, 0, 0, size, size);
-        URL.revokeObjectURL(url);
       };
-      img.src = url;
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
     }
   }
 
@@ -5261,6 +5252,7 @@ if (typeof drawBrawlerModelOnly === "function") {
         }
         .self-shield-card {
           position: relative;
+          z-index: 1;
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -5293,7 +5285,7 @@ if (typeof drawBrawlerModelOnly === "function") {
           pointer-events: none;
           opacity: 0;
           transition: opacity 0.15s ease, transform 0.15s ease;
-          z-index: 20;
+          z-index: 15;
         }
         .self-shield-speech::after {
           content: "";
@@ -5414,7 +5406,7 @@ if (typeof drawBrawlerModelOnly === "function") {
 
               <!-- 右上：プレイヤーアイコン（小さく表示） -->
               <div style="position:absolute; top:10px; right:10px; z-index:8; width:40px; height:40px; border-radius:10px; overflow:hidden; border:2px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,0.6);">
-                <canvas id="bsProfileSystem10IconCanvas" style="display:block; width:100%; height:100%; border-radius:8px;"></canvas>
+                <canvas id="bsProfileSystem10IconCanvas" style="display:block; width:100%; height:100%; border-radius:8px; image-rendering:pixelated;"></canvas>
               </div>
 
               <!-- 長方形の中：表示キャラクターの見た目と台座 -->
@@ -5454,7 +5446,7 @@ if (typeof drawBrawlerModelOnly === "function") {
           </div>
         </div>
 
-        <div id="bsTitlesRightPanel" style="position:relative; z-index:10; display:flex; flex-direction:column; min-height:0; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
+        <div id="bsTitlesRightPanel" style="position:relative; z-index:5; display:flex; flex-direction:column; min-height:0; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
           <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
             <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
             <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで吹き出し＆装備</span>
@@ -5515,10 +5507,15 @@ if (typeof drawBrawlerModelOnly === "function") {
     drawPixelGearIcon(document.getElementById("bsProfileGearCanvas"), 2);
     syncPixelIconToProfileBadge(true);
 
+    // 戻るボタン：関数がなくても確実に閉じる
     document.getElementById("bsProfileCloseBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      closeCustomProfileModal();
+      if (typeof closeCustomProfileModal === "function") {
+        closeCustomProfileModal();
+      } else {
+        overlay.style.display = "none";
+      }
     });
 
     // 左上のドット絵歯車ボタンで編集メニューを開閉
@@ -5540,7 +5537,7 @@ if (typeof drawBrawlerModelOnly === "function") {
       renderCustomProfile();
     });
 
-    // icons.js の window.openFullScreenIconPickerModal をドット絵描画付きで呼び出し
+    // icons.js の window.openFullScreenIconPickerModal をくっきり描画付きで呼び出し
     document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
