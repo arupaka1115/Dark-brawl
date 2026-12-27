@@ -1711,24 +1711,21 @@ if (shooter.isPlayer) {
                 }
             }
 
-            // キックオフサッカー専用AI思考
+// キックオフサッカー専用AI思考（壁回避・経路探索対応版）
             if (gameState.soccer.active) {
                 // リルはサッカーボールを追わないし蹴らない（単純に敵を追うのみ）
                 if (ai.role === "lil") {
                     if (nearestEnemy) {
-                        const aimAngle = Math.atan2(nearestEnemy.y - ai.y, nearestEnemy.x - ai.x);
-                        ai.vx = Math.cos(aimAngle) * ai.speed;
-                        ai.vy = Math.sin(aimAngle) * ai.speed;
-                        ai.facingAngle = aimAngle;
+                        const moveAngle = steerAiToward(ai, nearestEnemy.x, nearestEnemy.y, dt);
+                        ai.facingAngle = moveAngle;
                     } else {
                         const owner = gameState.entities.find(e => e.id === ai.ownerId);
                         if (owner && !owner.dead) {
                             const dx = owner.x - ai.x;
                             const dy = owner.y - ai.y;
                             if (Math.hypot(dx, dy) > 80) {
-                                ai.vx = (dx / Math.hypot(dx, dy)) * ai.speed;
-                                ai.vy = (dy / Math.hypot(dx, dy)) * ai.speed;
-                                ai.facingAngle = Math.atan2(dy, dx);
+                                const moveAngle = steerAiToward(ai, owner.x, owner.y, dt);
+                                ai.facingAngle = moveAngle;
                             } else {
                                 ai.vx = 0; ai.vy = 0;
                             }
@@ -1781,10 +1778,9 @@ if (shooter.isPlayer) {
                         }
                     }
 
-                    // ボールを持っている場合：敵ゴールへ向かってドリブル＆射程内でシュート！
-                    ai.vx = Math.cos(goalAngle) * ai.speed;
-                    ai.vy = Math.sin(goalAngle) * ai.speed;
-                    ai.facingAngle = goalAngle;
+                    // ボールを持っている場合：壁を避けて敵ゴールへドリブル＆射程内でシュート！
+                    const moveAngle = steerAiToward(ai, enemyGoalX, enemyGoalY, dt);
+                    ai.facingAngle = moveAngle;
 
                     if (ai.ultCharge >= 100 && distToGoal < 680) {
                         kickSoccerBall(ai, goalAngle, true);
@@ -1807,7 +1803,7 @@ if (shooter.isPlayer) {
                         }
                     }
 
-                    // 自分よりボールに近い味方がいる場合は群がらずに散らばる（戦略的ポジショニング）
+                    // 自分よりボールに近い味方がいる場合は群がらずに散らばる（壁回避付き）
                     if (closestAllyToBall && closestAllyToBall.id !== ai.id) {
                         const enemyGoalX = ai.team === "blue" ? MAP_WIDTH - TILE_SIZE * 3 : TILE_SIZE * 3;
                         const spreadY = (ai.id % 2 === 0) ? -160 : 160;
@@ -1818,13 +1814,12 @@ if (shooter.isPlayer) {
                         targetX = Math.max(TILE_SIZE * 2, Math.min(MAP_WIDTH - TILE_SIZE * 2, targetX));
                         targetY = Math.max(TILE_SIZE * 2, Math.min(MAP_HEIGHT - TILE_SIZE * 2, targetY));
 
-                        const dxTarget = targetX - ai.x;
-                        const dyTarget = targetY - ai.y;
-                        const lenTarget = Math.hypot(dxTarget, dyTarget) || 1;
+                        const lenTarget = Math.hypot(targetX - ai.x, targetY - ai.y);
                         
                         if (lenTarget > 40) {
-                            ai.vx = (dxTarget / lenTarget) * ai.speed * 0.95;
-                            ai.vy = (dyTarget / lenTarget) * ai.speed * 0.95;
+                            steerAiToward(ai, targetX, targetY, dt);
+                            ai.vx *= 0.95;
+                            ai.vy *= 0.95;
                         } else {
                             ai.vx = 0; ai.vy = 0;
                         }
@@ -1839,22 +1834,15 @@ if (shooter.isPlayer) {
                         return;
                     }
                     
-                    // 自分が一番ボールに近い場合はボールに向かってダッシュ！
-                    const targetX = ball.x;
-                    const targetY = ball.y;
-                    const dx = targetX - ai.x;
-                    const dy = targetY - ai.y;
-                    const len = Math.hypot(dx, dy) || 1;
-                    
-                    ai.vx = (dx / len) * ai.speed;
-                    ai.vy = (dy / len) * ai.speed;
+                    // 自分が一番ボールに近い場合は壁を避けてボールに向かってダッシュ！
+                    const moveAngle = steerAiToward(ai, ball.x, ball.y, dt);
 
                     if (nearestEnemy && nearestEnemyDist <= ai.range * 1.05) {
                         const aimAngle = Math.atan2(nearestEnemy.y - ai.y, nearestEnemy.x - ai.x);
                         ai.facingAngle = aimAngle;
                         if (ai.ammo >= 1.0) fireBrawlerAttack(ai, aimAngle);
                     } else {
-                        ai.facingAngle = Math.atan2(dy, dx);
+                        ai.facingAngle = moveAngle;
                     }
                     return;
                 }
