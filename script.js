@@ -3360,13 +3360,18 @@ if (shooter.isPlayer) {
                     banner.classList.add("hidden");
                 }
 
-                if (dz.blueProgress >= 100) {
-                    finishMatch(true);
-                } else if (dz.redProgress >= 100) {
-                    finishMatch(false);
+                if (gameState.status !== "ended") {
+                    if (dz.blueProgress >= 100) {
+                        console.log("[DangerZone] BLUE 100% WIN -> calling finishMatch(true)");
+                        dz.blueProgress = 100;
+                        finishMatch(true);
+                    } else if (dz.redProgress >= 100) {
+                        console.log("[DangerZone] RED 100% LOSE -> calling finishMatch(false)");
+                        dz.redProgress = 100;
+                        finishMatch(false);
+                    }
                 }
                 return;
-            }
 
             // スコアHUD更新 ＆ 10ジェムカウントダウン勝利条件
             document.getElementById("blueGemCount").textContent = gameState.blueGems;
