@@ -2137,6 +2137,45 @@ document.addEventListener("click", async (e) => {
     }
   }
 
+  // ドット絵の歯車アイコン（12x12）を描画するヘルパー
+  function drawPixelGearIcon(canvas, pixelSize = 2) {
+    if (!canvas) return;
+    const palette = {
+      ".": null,
+      "G": "#facc15",
+      "D": "#ca8a04",
+      "C": "#1e1b2e"
+    };
+    const grid = [
+      "....GGGG....",
+      ".G..GGGG..G.",
+      ".GGGGGGGGGG.",
+      "..GGCCCCGG..",
+      "GGGCC..CCGGG",
+      "GGGC....CGGG",
+      "GGGC....CGGG",
+      "GGGCC..CCGGG",
+      "..GGDDDDGG..",
+      ".DDDDDDDDDD.",
+      ".D..DDDD..D.",
+      "....DDDD...."
+    ];
+    canvas.width = grid[0].length * pixelSize;
+    canvas.height = grid.length * pixelSize;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const col = palette[grid[r][c]];
+        if (col) {
+          ctx.fillStyle = col;
+          ctx.fillRect(c * pixelSize, r * pixelSize, pixelSize, pixelSize);
+        }
+      }
+    }
+  }
+
   function ensureProfileModal() {
     let modal = document.getElementById("playerProfileModal");
     if (!modal) {
@@ -2155,37 +2194,77 @@ document.addEventListener("click", async (e) => {
       ].join(";");
 
       modal.innerHTML = `
-        <div style="width:100%; max-width:460px; max-height:88vh; overflow-y:auto; background:linear-gradient(180deg,#0f172a,#1e293b); border:2px solid #38bdf8; border-radius:22px; padding:20px; color:#f8fafc; box-shadow:0 20px 50px rgba(0,0,0,0.75);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="width:100%; max-width:520px; max-height:90vh; overflow-y:auto; background:linear-gradient(180deg,#0f172a,#1e293b); border:2px solid #38bdf8; border-radius:22px; padding:18px; color:#f8fafc; box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <div id="ppmHeaderTitle" style="font-size:17px; font-weight:900; color:#38bdf8;">🪪 プレイヤープロフィール</div>
             <button id="ppmCloseBtn" type="button" style="background:rgba(244,63,94,0.2); border:1px solid #f43f5e; color:#fda4af; font-weight:900; font-size:12px; padding:4px 12px; border-radius:10px; cursor:pointer;">閉じる</button>
           </div>
 
-          <div style="background:rgba(15,23,42,0.85); border:1.5px solid rgba(56,189,248,0.4); border-radius:16px; padding:14px; margin-bottom:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div>
-                <div id="ppmPlayerName" style="font-size:20px; font-weight:900; color:#ffffff;">プレイヤー</div>
-                <div id="ppmPlayerUid" style="font-size:10px; color:#64748b; font-family:monospace; margin-top:2px;">ID: ---</div>
-                <div id="ppmStreakLine" style="font-size:11px; font-weight:800; color:#fb923c; margin-top:4px;"></div>
-              </div>
-              <div style="text-align:right; background:rgba(245,158,11,0.15); border:1.5px solid #f59e0b; border-radius:12px; padding:6px 12px;">
-                <div style="font-size:10px; font-weight:800; color:#fcd34d;">総トロフィー</div>
-                <div id="ppmTotalTrophy" style="font-size:18px; font-weight:900; color:#fbbf24;">🏆 0</div>
-              </div>
+          <!-- ① 横に広い長方形カード -->
+          <div id="ppmWideBanner" style="
+            position:relative;
+            width:100%;
+            min-height:110px;
+            background:linear-gradient(135deg,#2d1650 0%,#160c28 100%);
+            border:3px solid #c084fc;
+            border-radius:16px;
+            box-shadow:0 6px 0 #090510;
+            padding:14px;
+            box-sizing:border-box;
+            display:flex;
+            align-items:flex-end;
+            justify-content:space-between;
+            margin-bottom:12px;
+          ">
+            <!-- 左上：ドット絵の設定マーク（称号・アイコン変更ボタン） -->
+            <button id="ppmEditGearBtn" type="button" title="称号・アイコンを変更" style="
+              position:absolute;
+              top:10px;
+              left:10px;
+              width:36px;
+              height:36px;
+              background:#1e1b2e;
+              border:2.5px solid #facc15;
+              border-radius:6px;
+              box-shadow:2px 2px 0 #000;
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              cursor:pointer;
+              padding:0;
+            ">
+              <canvas id="ppmGearCanvas" style="width:24px; height:24px; image-rendering:pixelated;"></canvas>
+            </button>
+
+            <div style="margin-left:44px; font-size:11px; color:#cbd5e1; font-family:monospace;">
+              <div id="ppmPlayerUid">ID: ---</div>
+              <div id="ppmStreakLine" style="font-weight:800; color:#fb923c; margin-top:2px;"></div>
             </div>
 
-            <div id="ppmCatchphraseBox" style="margin-top:12px; padding:9px 12px; background:rgba(30,41,59,0.95); border-left:3.5px solid #fbbf24; border-radius:8px;">
-              <div style="font-size:10px; font-weight:800; color:#94a3b8;">装備中のキャッチフレーズ</div>
-              <div id="ppmCatchphraseDisplay" style="font-size:16px; font-weight:900; color:#94a3b8; margin-top:2px;">（なし）</div>
+            <div style="text-align:right; background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:12px; padding:6px 12px;">
+              <div style="font-size:10px; font-weight:800; color:#fcd34d;">総トロフィー</div>
+              <div id="ppmTotalTrophy" style="font-size:18px; font-weight:900; color:#fbbf24;">🏆 0</div>
             </div>
           </div>
 
-          <div style="margin-bottom:14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span style="font-size:12px; font-weight:900; color:#fbbf24;">🎖️ キャッチフレーズ一覧（🏆500到達で解放）</span>
-              <button id="ppmUnequipBtn" type="button" style="display:none; background:rgba(148,163,184,0.18); border:1px solid #64748b; color:#cbd5e1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:8px; cursor:pointer;">外す</button>
+          <!-- ② 長方形の下：名前と称号 -->
+          <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:14px; padding:0 4px;">
+            <div id="ppmPlayerName" style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:0.03em;">プレイヤー</div>
+            <div id="ppmCatchphraseBox" style="display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:4px 10px; background:rgba(30,41,59,0.95); border-left:3.5px solid #fbbf24; border-radius:8px;">
+              <span style="font-size:10px; font-weight:800; color:#94a3b8;">称号</span>
+              <span id="ppmCatchphraseDisplay" style="font-size:14px; font-weight:900; color:#fbbf24;">（なし）</span>
             </div>
+          </div>
+
+          <!-- ③ 設定マークを押すと開閉する「称号・アイコン変更」パネル -->
+          <div id="ppmEditPanel" style="display:none; background:rgba(15,23,42,0.92); border:1.5px dashed #facc15; border-radius:14px; padding:12px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:900; color:#facc15;">⚙️ 称号・アイコン変更</span>
+              <button id="ppmUnequipBtn" type="button" style="display:none; background:rgba(148,163,184,0.18); border:1px solid #64748b; color:#cbd5e1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:8px; cursor:pointer;">称号を外す</button>
+            </div>
+            <div style="font-size:11px; font-weight:800; color:#fbbf24; margin-bottom:6px;">🎖️ キャッチフレーズ一覧（🏆500到達で解放）</div>
             <div id="ppmTitlesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+            <!-- ※既存コードにアイコン選択の関数があれば、ここにボタンを繋げられます -->
           </div>
 
           <div>
@@ -2199,6 +2278,16 @@ document.addEventListener("click", async (e) => {
       `;
 
       document.body.appendChild(modal);
+
+      // ドット絵歯車を描画
+      drawPixelGearIcon(document.getElementById("ppmGearCanvas"), 2);
+
+      // 左上の設定マークで「称号・アイコン変更」パネルを開閉
+      document.getElementById("ppmEditGearBtn").onclick = () => {
+        const panel = document.getElementById("ppmEditPanel");
+        if (!panel) return;
+        panel.style.display = (panel.style.display === "none") ? "block" : "none";
+      };
 
       modal.addEventListener("click", (e) => {
         if (e.target === modal) modal.style.display = "none";
