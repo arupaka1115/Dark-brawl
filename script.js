@@ -1467,97 +1467,206 @@ if (shooter.isPlayer) {
         }
 
         // ----------------------------------------------------------------------------
-        // 7. AI思考ルーチン（BFS最短経路探索によるスマートな壁回避＋モード別行動）
+        // 7. AI思考ルーチン（壁から隙間を開けて一度もぶつからない完全ルート探索）
         // ----------------------------------------------------------------------------
-        function findNextPathPoint(startX, startY, goalX, goalY, mapGrid, tileSize, isWallFn) {
+
+        // マス (cx, cy) が「壁そのもの」または「壁に近すぎる（隙間が足りない）」か判定
+        function isCellUnsafe(cx, cy, mapGrid, cols, rows, isWallFn, clearanceTiles) {
+            if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) return true;
+            if (isWallFn(mapGrid[cy][cx])) return true;
+
+            // 上下左右・斜めの周囲に壁があるマスは「隙間確保」のため通行禁止扱いにする
+            if (clearanceTiles > 0) {
+                for (let dy = -clearanceTiles; dy <= clearanceTiles; dy++) {
+                    for (let dx = -clearanceTiles; dx <= clearanceTiles; dx++) {
+                        if (dx === 0 && dy === 0) continue;
+                        const nx = cx + dx;
+                        const ny = cy + dy;
+                        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || isWallFn(mapGrid[ny][nx])) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // 指定マスが壁や危険地帯だった場合、一番近い安全な空きマスを探す
+        function findNearestSafeCell(cx, cy, mapGrid, cols, rows, isWallFn, clearanceTiles) {
+            if (!isCellUnsafe(cx, cy, mapGrid, cols, rows, isWallFn, clearanceTiles)) {
+                return { c: cx, r: cy };
+            }
+            for (let rad = 1; rad <= 4; rad++) {
+                for (let dy = -rad; dy <= rad; dy++) {
+                    for (let dx = -rad; dx <= rad; dx++) {
+                        if (Math.abs(dx) !== rad && Math.abs(dy) !== rad) continue;
+                        const nc = cx + dx;
+                        const nr = cy + dy;
+                        if (!isCellUnsafe(nc, nr, mapGrid, cols, rows, isWallFn, clearanceTiles)) {
+                            return { c: nc, r: nr };
+                        }
+                    }
+                }
+            }
+            return { c: cx, r: cy };
+        }
+
+        // スタートからゴールまで、壁から隙間を開けて一度もぶつからない完全ルート（配列）を計算
+        function buildSafePath(startX, startY, goalX, goalY, mapGrid, tileSize, isWallFn) {
             if (!mapGrid || !mapGrid.length || !mapGrid[0]) {
-                return { x: goalX, y: goalY };
+                return [{ x: goalX, y: goalY }];
             }
             const rows = mapGrid.length;
             const cols = mapGrid[0].length;
-            const sx = Math.max(0, Math.min(cols - 1, Math.floor(startX / tileSize)));
-            const sy = Math.max(0, Math.min(rows - 1, Math.floor(startY / tileSize)));
-            const gx = Math.max(0, Math.min(cols - 1, Math.floor(goalX / tileSize)));
-            const gy = Math.max(0, Math.min(rows - 1, Math.floor(goalY / tileSize)));
 
-            if (sx === gx && sy === gy) return { x: goalX, y: goalY };
+            // まず「壁から1マス隙間を開けた安全なルート」を探し、
+            // 通路が狭すぎて道がない場合だけ「壁に隣接しない通常ルート」で再探索する
+            const attempts = [1, 0];
 
-            const visited = new Uint8Array(rows * cols);
-            const parent = new Int32Array(rows * cols).fill(-1);
-            const queue = [sy * cols + sx];
-            visited[sy * cols + sx] = 1;
+            for (const clearance of attempts) {
+                const rawSx = Math.max(0, Math.min(cols - 1, Math.floor(startX / tileSize)));
+                const rawSy = Math.max(0, Math.min(rows - 1, Math.floor(startY / tileSize)));
+                const rawGx = Math.max(0, Math.min(cols - 1, Math.floor(goalX / tileSize)));
+                const rawGy = Math.max(0, Math.min(rows - 1, Math.floor(goalY / tileSize)));
 
-            // 上下左右＋斜め（角の引っかかり防止チェック付き）
-            const dirs = [
-                [1, 0], [-1, 0], [0, 1], [0, -1],
-                [1, 1], [1, -1], [-1, 1], [-1, -1]
-            ];
+                const start = findNearestSafeCell(rawSx, rawSy, mapGrid, cols, rows, isWallFn, clearance);
+                const goal = findNearestSafeCell(rawGx, rawGy, mapGrid, cols, rows, isWallFn, clearance);
 
-            let found = false;
-            let head = 0;
-            while (head < queue.length) {
-                const cur = queue[head++];
-                const cx = cur % cols;
-                const cy = (cur / cols) | 0;
-
-                if (cx === gx && cy === gy) {
-                    found = true;
-                    break;
+                if (start.c === goal.c && start.r === goal.r) {
+                    return [{ x: goal.c * tileSize + tileSize / 2, y: goal.r * tileSize + tileSize / 2 }];
                 }
 
-                for (const [dx, dy] of dirs) {
-                    const nx = cx + dx;
-                    const ny = cy + dy;
-                    if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
-                    const nIdx = ny * cols + nx;
-                    if (visited[nIdx]) continue;
-                    if (isWallFn(mapGrid[ny][nx])) continue;
+                const visited = new Uint8Array(rows * cols);
+                const parent = new Int32Array(rows * cols).fill(-1);
+                const startIdx = start.r * cols + start.c;
+                const goalIdx = goal.r * cols + goal.c;
+                const queue = [startIdx];
+                visited[startIdx] = 1;
 
-                    // 斜め移動のときは角（縦・横）が壁なら通らない
-                    if (dx !== 0 && dy !== 0) {
-                        if (isWallFn(mapGrid[cy][nx]) || isWallFn(mapGrid[ny][cx])) continue;
+                const dirs = [
+                    [1, 0], [-1, 0], [0, 1], [0, -1],
+                    [1, 1], [1, -1], [-1, 1], [-1, -1]
+                ];
+
+                let found = false;
+                let head = 0;
+                while (head < queue.length) {
+                    const cur = queue[head++];
+                    const cx = cur % cols;
+                    const cy = (cur / cols) | 0;
+
+                    if (cur === goalIdx) {
+                        found = true;
+                        break;
                     }
 
-                    visited[nIdx] = 1;
-                    parent[nIdx] = cur;
-                    queue.push(nIdx);
+                    for (const [dx, dy] of dirs) {
+                        const nx = cx + dx;
+                        const ny = cy + dy;
+                        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+                        const nIdx = ny * cols + nx;
+                        if (visited[nIdx]) continue;
+                        if (isCellUnsafe(nx, ny, mapGrid, cols, rows, isWallFn, clearance)) continue;
+
+                        // 斜め移動のときは角（縦・横）が危険なら絶対に通らない
+                        if (dx !== 0 && dy !== 0) {
+                            if (
+                                isCellUnsafe(cx + dx, cy, mapGrid, cols, rows, isWallFn, clearance) ||
+                                isCellUnsafe(cx, cy + dy, mapGrid, cols, rows, isWallFn, clearance)
+                            ) {
+                                continue;
+                            }
+                        }
+
+                        visited[nIdx] = 1;
+                        parent[nIdx] = cur;
+                        queue.push(nIdx);
+                    }
+                }
+
+                if (found) {
+                    // ゴールからスタートへ逆算して全ウェイポイントを配列にする
+                    const path = [];
+                    let step = goalIdx;
+                    while (step !== -1) {
+                        path.push({
+                            x: (step % cols) * tileSize + tileSize / 2,
+                            y: ((step / cols) | 0) * tileSize + tileSize / 2
+                        });
+                        step = parent[step];
+                    }
+                    path.reverse();
+                    // 自分のいる最初のマスはスキップして次のマスから向かう
+                    if (path.length > 1) path.shift();
+                    return path;
                 }
             }
 
-            if (!found) return { x: goalX, y: goalY };
-
-            // ゴールから逆算して「最初の一歩のマス」を取得
-            let step = gy * cols + gx;
-            const startIdx = sy * cols + sx;
-            while (parent[step] !== -1 && parent[step] !== startIdx) {
-                step = parent[step];
-            }
-
-            return {
-                x: (step % cols) * tileSize + tileSize / 2,
-                y: ((step / cols) | 0) * tileSize + tileSize / 2
-            };
+            return [{ x: goalX, y: goalY }];
         }
 
-        // 目的地（goalX, goalY）へ壁を避けて進むための共通ヘルパー
+        // 目的地（goalX, goalY）へ、壁から隙間を開けたルートに沿って進む共通ヘルパー
         function steerAiToward(ai, goalX, goalY, dt) {
             const mapGrid = (typeof gameState !== "undefined" && gameState.map) ? gameState.map : null;
             const tSize = (typeof TILE_SIZE !== "undefined") ? TILE_SIZE : 48;
             // 壁判定（1=壁, 3=壊れる壁/障害物など。環境に合わせて調整可）
             const isWallFn = (tile) => tile === 1 || tile === 3;
 
+            ai.aiGoalX = goalX;
+            ai.aiGoalY = goalY;
+
+            // 目的地が大きく変わった時、またはルートが空になった時だけ再計算
+            const lastGoalDist = (ai.aiLastCalcGoalX !== undefined)
+                ? Math.hypot(goalX - ai.aiLastCalcGoalX, goalY - ai.aiLastCalcGoalY)
+                : Infinity;
+
             ai.aiPathTimer = (ai.aiPathTimer || 0) - dt;
-            if (!ai.aiPathTarget || ai.aiPathTimer <= 0) {
-                ai.aiPathTimer = 0.2; // 0.2秒ごとに最短ルートを再計算（軽量化）
-                ai.aiPathTarget = findNextPathPoint(ai.x, ai.y, goalX, goalY, mapGrid, tSize, isWallFn);
+            if (!ai.aiPath || ai.aiPath.length === 0 || lastGoalDist > tSize * 1.5 || ai.aiPathTimer <= 0) {
+                ai.aiPath = buildSafePath(ai.x, ai.y, goalX, goalY, mapGrid, tSize, isWallFn);
+                ai.aiLastCalcGoalX = goalX;
+                ai.aiLastCalcGoalY = goalY;
+                ai.aiPathTimer = 0.8; // 0.8秒は同じルートを最後まで信じて進む
             }
 
-            const tx = ai.aiPathTarget.x;
-            const ty = ai.aiPathTarget.y;
-            const angle = Math.atan2(ty - ai.y, tx - ai.x);
+            // 現在の経由点に到達したら次の経由点へ切り替える
+            while (ai.aiPath.length > 1) {
+                const wp = ai.aiPath[0];
+                if (Math.hypot(wp.x - ai.x, wp.y - ai.y) < tSize * 0.35) {
+                    ai.aiPath.shift();
+                } else {
+                    break;
+                }
+            }
+
+            const target = ai.aiPath[0] || { x: goalX, y: goalY };
+            const angle = Math.atan2(target.y - ai.y, target.x - ai.x);
             ai.vx = Math.cos(angle) * ai.speed;
             ai.vy = Math.sin(angle) * ai.speed;
             return angle;
+        }
+
+        function applyAiAntiStuck(ai, dt) {
+            // 万が一他のキャラとぶつかって止まったら、即座に安全ルートを再計算する
+            const moved = Math.hypot(ai.x - (ai.aiLastX || ai.x), ai.y - (ai.aiLastY || ai.y));
+            if (Math.hypot(ai.vx, ai.vy) > 10 && moved < ai.speed * dt * 0.25) {
+                ai.aiStuckTimer = (ai.aiStuckTimer || 0) + dt;
+                if (ai.aiStuckTimer >= 0.2) {
+                    ai.aiStuckTimer = 0;
+                    ai.aiPath = null;
+                    ai.aiPathTimer = 0;
+                    if (ai.aiGoalX !== undefined && ai.aiGoalY !== undefined) {
+                        steerAiToward(ai, ai.aiGoalX, ai.aiGoalY, dt);
+                        ai.aiLastX = ai.x;
+                        ai.aiLastY = ai.y;
+                        return true;
+                    }
+                }
+            } else {
+                ai.aiStuckTimer = Math.max(0, (ai.aiStuckTimer || 0) - dt);
+            }
+            ai.aiLastX = ai.x;
+            ai.aiLastY = ai.y;
+            return false;
         }
 
         function applyAiAntiStuck(ai, dt) {
