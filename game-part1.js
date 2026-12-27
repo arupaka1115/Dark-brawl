@@ -52,7 +52,7 @@ async function saveMatchResult(isWin, trophyChange) {
   if (typeof updatePlayerStatsUI === "function") updatePlayerStatsUI();
   if (typeof renderPlayerHeader === "function") renderPlayerHeader();
 
-  if (!currentUser) return;
+if (!currentUser) return;
   const { db, doc, updateDoc, increment } = getFb();
   if (!db || !doc || !updateDoc) return;
 
