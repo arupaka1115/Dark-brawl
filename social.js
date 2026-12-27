@@ -5170,6 +5170,24 @@ if (typeof drawBrawlerModelOnly === "function") {
       const st = document.createElement("style");
       st.id = "selfProfShieldGridStyle";
       st.textContent = `
+        .bs-profile-split {
+          position: relative;
+          z-index: 10;
+          flex: 1;
+          min-height: 0;
+          display: grid;
+          grid-template-columns: 340px 1fr;
+          gap: 14px;
+          padding: 14px;
+          box-sizing: border-box;
+          overflow: hidden;
+        }
+        @media (max-width: 760px) {
+          .bs-profile-split {
+            grid-template-columns: 1fr;
+            overflow-y: auto;
+          }
+        }
         .self-shield-grid {
           display: grid;
           grid-template-columns: repeat(6, 1fr);
@@ -5287,7 +5305,7 @@ if (typeof drawBrawlerModelOnly === "function") {
       </div>
 
       <div class="bs-profile-split">
-        <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
           <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
 
           <!-- ① ブロスタ風・横に広い長方形（キャラクターの見た目を中に収納） -->
@@ -5370,7 +5388,7 @@ if (typeof drawBrawlerModelOnly === "function") {
           </div>
         </div>
 
-        <div id="bsTitlesRightPanel" style="display:flex; flex-direction:column; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
+        <div id="bsTitlesRightPanel" style="display:flex; flex-direction:column; min-height:0; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
           <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
             <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
             <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで吹き出し＆装備</span>
@@ -5459,7 +5477,13 @@ if (typeof drawBrawlerModelOnly === "function") {
     document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      openSystem10IconPickerModal();
+      if (typeof openSystem10IconPickerModal === "function") {
+        openSystem10IconPickerModal();
+      } else if (typeof window.openSystem10IconPickerModal === "function") {
+        window.openSystem10IconPickerModal();
+      } else {
+        alert("アイコン変更モーダル（openSystem10IconPickerModal）が見つかりません。関数が読み込まれているかご確認ください。");
+      }
     });
 
     document.getElementById("bsFocusTitlesBtn").addEventListener("click", (e) => {
