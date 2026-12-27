@@ -5183,7 +5183,7 @@ if (typeof drawBrawlerModelOnly === "function") {
       return;
     }
 
-    // キャラクター限定アイコン（data URI で SVG を確実に描画）
+    // キャラクター限定アイコン（data URI で SVG を描画）
     if (ic.charId && typeof buildPixelPortraitSvg === "function") {
       canvas.width = size;
       canvas.height = size;
@@ -5362,7 +5362,6 @@ if (typeof drawBrawlerModelOnly === "function") {
       </div>
 
       <div class="bs-profile-split">
-        <!-- 左パネル：重なり防止のため z-index: 30 を指定 -->
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; z-index:30; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
           <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
 
@@ -5507,7 +5506,6 @@ if (typeof drawBrawlerModelOnly === "function") {
     drawPixelGearIcon(document.getElementById("bsProfileGearCanvas"), 2);
     syncPixelIconToProfileBadge(true);
 
-    // 戻るボタン：関数がなくても確実に閉じる
     document.getElementById("bsProfileCloseBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -5537,7 +5535,6 @@ if (typeof drawBrawlerModelOnly === "function") {
       renderCustomProfile();
     });
 
-    // icons.js の window.openFullScreenIconPickerModal をくっきり描画付きで呼び出し
     document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -5560,6 +5557,8 @@ if (typeof drawBrawlerModelOnly === "function") {
             renderCustomProfile();
           }
         });
+      } else if (typeof openSystem10IconPickerModal === "function") {
+        openSystem10IconPickerModal();
       } else {
         alert("icons.js の openFullScreenIconPickerModal が読み込まれていません。");
       }
@@ -5616,28 +5615,23 @@ if (typeof drawBrawlerModelOnly === "function") {
   }
 
   window.openCustomProfileModal = function() {
-    try {
-      let overlay = document.getElementById("bsCustomProfileOverlay");
-      if (!overlay) {
-        overlay = document.createElement("div");
-        overlay.id = "bsCustomProfileOverlay";
-        overlay.style.cssText = [
-          "position:fixed",
-          "inset:0",
-          "z-index:10050",
-          "display:flex",
-          "flex-direction:column",
-          "background:#05080f",
-          "overflow:hidden"
-        ].join(";");
-        document.body.appendChild(overlay);
-      }
-      overlay.style.display = "flex";
-      renderCustomProfile();
-    } catch (e) {
-      alert("プロフィール表示エラー: " + e.message);
-      console.error(e);
+    let overlay = document.getElementById("bsCustomProfileOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "bsCustomProfileOverlay";
+      overlay.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "z-index:10050",
+        "display:flex",
+        "flex-direction:column",
+        "background:#05080f",
+        "overflow:hidden"
+      ].join(";");
+      document.body.appendChild(overlay);
     }
+    overlay.style.display = "flex";
+    renderCustomProfile();
   };
   // ==========================================================================
   // 定期同期＆ボタンフック（トロフィー・バックパック・アイコン・ボタン）
