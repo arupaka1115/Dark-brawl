@@ -55,7 +55,7 @@
   ];
 
   // --------------------------------------------------------------------------
-  // ポム ＆ リル のドット絵データ（16x16）
+  // ポム（左手差し出し・右手腰ポーズ 20x20）＆ リル（16x16）ドット絵データ
   // --------------------------------------------------------------------------
   const POM_PIXEL_ART = {
     palette: {
@@ -66,25 +66,30 @@
       "P": "#f472b6", // ローブのピンク帯
       "Y": "#facc15", // 髪・帽子飾り（濃い黄色）
       "F": "#fde047", // 顔（明るい黄色）
-      "E": "#1e293b"  // 目（ダークネイビー）
+      "E": "#1e293b", // 目（ダークネイビー）
+      "H": "#fde047"  // 手（肌/黄色）
     },
     grid: [
-      "......LLLL......",
-      ".....LLLLLL.....",
-      "....LLLLLLLL....",
-      "...LLLYLLYYLL...",
-      "..DDDDDDDDDDDD..",
-      "..YYYYYYYYYYYY..",
-      ".YYYFFFFFFFFYYY.",
-      ".YYFFEF..FEFFYY.",
-      ".YYFFFFFFFFFFYY.",
-      "..YYFFFFFFFFYY..",
-      "...RRRRRRRRRR...",
-      "..RRRRRRRRRRRR..",
-      ".RRRRPPPPPPPRRR.",
-      ".RRRRRRRRRRRRRR.",
-      ".RRRRRRRRRRRRRR.",
-      "................"
+      "........LLLL........",
+      ".......LLLLLL.......",
+      "......LLLLLLLL......",
+      ".....LLLYLLYYLL.....",
+      "....DDDDDDDDDDDD....",
+      "....YYYYYYYYYYYY....",
+      "...YYYFFFFFFFFYYY...",
+      "...YYFFEF..FEFFYY...",
+      "...YYFFFFFFFFFFYY...",
+      "....YYFFFFFFFFYY....",
+      ".....RRRRRRRRRR.....",
+      "....RRRRRRRRRRRR....",
+      "..RRRRRPPPPPPPRRR...",
+      "..R.RRRPPPPPPPRRRHH.",
+      "..HRRRRRRRRRRRRRHHH.",
+      "...RRRRRRRRRRRRR....",
+      "....RRRRRRRRRRRR....",
+      "....RRRRRRRRRRRR....",
+      "....RRRR....RRRR....",
+      "...................."
     ]
   };
 
@@ -143,7 +148,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // テスト時刻サポート
+  // 時刻ヘルパー（コンソールから window.setPomLilTestTime(...) でテストも可能）
   // --------------------------------------------------------------------------
   function getNowDate() {
     try {
@@ -325,15 +330,6 @@
     const m = Math.floor((totalSec % 3600) / 60);
     const s = totalSec % 60;
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  }
-
-  function formatTimeInputValue(d) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    const h = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return `${y}-${m}-${day}T${h}:${min}`;
   }
 
   function loadPomLilState() {
@@ -584,7 +580,6 @@
     const balance = getEmeraldBalance();
     const now = getNowDate();
     const remainText = formatCountdown(getNextRefreshDate(now) - now);
-    const isTestTime = !!localStorage.getItem(TEST_TIME_KEY);
 
     let modal = document.getElementById("bsEmeraldShopModal");
     if (!modal) {
@@ -593,7 +588,6 @@
       document.body.appendChild(modal);
     }
 
-    // 細かいドット絵チェッカー＆方眼背景
     modal.style.cssText = `
       position: fixed;
       inset: 0;
@@ -661,7 +655,6 @@
       const ic = allIcons.find((item) => item.id === offer.iconId);
       const tc = TAG_COLORS[offer.tag] || TAG_COLORS.RARE;
 
-      // ドット絵風のオフ表示タグ
       const discountBadge = offer.discountPercent === 100
         ? `<div style="position:absolute; top:10px; right:10px; background:#f59e0b; color:#000; font-size:13px; font-weight:900; padding:4px 10px; border:3px solid #000; box-shadow:3px 3px 0 #000; letter-spacing:0.05em;">FREE!!</div>`
         : offer.discountPercent > 0
@@ -738,11 +731,11 @@
         </div>
       </div>
 
-      <!-- メイン2カラム（左：ポム&リル / 右：横スクロールで2セットずつ大きく表示） -->
+      <!-- メイン2カラム（左：ポム&リル大きく表示＋下部9:00/21:00入荷 / 右：横スクロール） -->
       <div style="flex:1; display:flex; flex-direction:row; gap:14px; padding:14px; overflow:hidden; box-sizing:border-box;">
-        <!-- 左：ポム&リル -->
+        <!-- 左：ポム&リル（テストや余計な文字なし） -->
         <div style="
-          flex: 0 0 245px;
+          flex: 0 0 260px;
           background: repeating-linear-gradient(0deg, #32185a, #32185a 4px, #271247 4px, #271247 8px);
           border: 4px solid #c084fc;
           border-radius: 0;
@@ -752,42 +745,30 @@
           flex-direction: column;
           align-items: center;
           justify-content: space-between;
-          gap: 10px;
           box-sizing: border-box;
-          overflow-y: auto;
         ">
-          <div style="text-align:center; width:100%;">
-            <div style="display:flex; align-items:flex-end; justify-content:center; gap:10px; background:#140b24; border:3px solid #000; padding:10px 6px; box-shadow:inset 0 0 0 2px #581c87;">
-              <div style="display:flex; flex-direction:column; align-items:center;">
-                <canvas id="bsPomCanvas" style="width:76px; height:76px; image-rendering:pixelated;"></canvas>
-                <span style="font-size:11px; font-weight:900; color:#f5d0fe; margin-top:2px;">ポム</span>
-              </div>
-              <div style="display:flex; flex-direction:column; align-items:center;">
-                <canvas id="bsLilCanvas" style="width:76px; height:76px; image-rendering:pixelated;"></canvas>
-                <span style="font-size:11px; font-weight:900; color:#fcd34d; margin-top:2px;">リル</span>
-              </div>
-            </div>
-            <div style="font-size:11px; font-weight:700; color:#ddd6fe; margin-top:8px; line-height:1.4; background:#0f172a; border:2px solid #000; padding:6px;">
-              毎日 9:00 と 21:00 に<br>2セットずつ入荷！
-            </div>
+          <!-- ポム & リル 表示エリア -->
+          <div style="
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            position: relative;
+            background: #140b24;
+            border: 3px solid #000;
+            box-shadow: inset 0 0 0 2px #581c87;
+            padding-bottom: 12px;
+            overflow: hidden;
+          ">
+            <canvas id="bsPomCanvas" style="width:185px; height:185px; image-rendering:pixelated; z-index:1;"></canvas>
+            <canvas id="bsLilCanvas" style="width:64px; height:64px; image-rendering:pixelated; position:absolute; left:12px; bottom:10px; z-index:2;"></canvas>
           </div>
 
-          <div style="width:100%; background:#0b0714; border:3px solid #10b981; box-shadow:3px 3px 0 #000; padding:8px; text-align:center; box-sizing:border-box;">
-            <div style="font-size:10px; color:#a7f3d0; font-weight:900;">NEXT (${offers.length}/${MAX_OFFERS})</div>
+          <!-- 下側：9時・21時入荷カウントダウンのみ -->
+          <div style="width:100%; margin-top:10px; background:#0b0714; border:3px solid #10b981; box-shadow:3px 3px 0 #000; padding:8px; text-align:center; box-sizing:border-box;">
+            <div style="font-size:11px; color:#a7f3d0; font-weight:900;">9:00 / 21:00 入荷</div>
             <div id="bsPomLilCountdown" style="font-size:18px; font-weight:900; color:#6ee7b7; margin-top:2px; letter-spacing:0.08em;">${remainText}</div>
-          </div>
-
-          <!-- テスト用時刻変更パネル -->
-          <div style="width:100%; background:#0b0714; border:3px dashed #a855f7; padding:8px; box-sizing:border-box;">
-            <div style="font-size:10px; font-weight:900; color:#e9d5ff; margin-bottom:4px;">
-              TEST TIME ${isTestTime ? "[ON]" : "[REAL]"}
-            </div>
-            <input id="bsPomLilTestTimeInput" type="datetime-local" value="${formatTimeInputValue(now)}"
-              style="width:100%; box-sizing:border-box; border-radius:0; border:2px solid #a855f7; background:#1e1b4b; color:#fff; font-family:inherit; font-size:11px; padding:4px; margin-bottom:6px;" />
-            <div style="display:flex; gap:6px;">
-              <button id="bsPomLilApplyTimeBtn" type="button" style="flex:1; padding:6px 0; border-radius:0; border:2px solid #000; box-shadow:2px 2px 0 #000; background:#7c3aed; color:#fff; font-family:inherit; font-size:10px; font-weight:900; cursor:pointer;">SET</button>
-              <button id="bsPomLilResetTimeBtn" type="button" style="padding:6px 10px; border-radius:0; border:2px solid #000; box-shadow:2px 2px 0 #000; background:#334155; color:#fff; font-family:inherit; font-size:10px; font-weight:900; cursor:pointer;">RST</button>
-            </div>
           </div>
         </div>
 
@@ -809,9 +790,9 @@
       </div>
     `;
 
-    // ポムとリルのドット絵を描画
-    drawPixelArtToCanvas(document.getElementById("bsPomCanvas"), POM_PIXEL_ART, 5);
-    drawPixelArtToCanvas(document.getElementById("bsLilCanvas"), LIL_PIXEL_ART, 5);
+    // ポムとリルのドット絵を描画（ポム大きめ・リル小さめ）
+    drawPixelArtToCanvas(document.getElementById("bsPomCanvas"), POM_PIXEL_ART, 9);
+    drawPixelArtToCanvas(document.getElementById("bsLilCanvas"), LIL_PIXEL_ART, 4);
 
     // 商品アイコンのドット絵を描画
     modal.querySelectorAll(".bs-shop-offer-canvas").forEach((cvs) => {
@@ -840,15 +821,6 @@
 
     document.getElementById("bsShopCloseBtn").addEventListener("click", () => {
       modal.style.display = "none";
-    });
-
-    document.getElementById("bsPomLilApplyTimeBtn")?.addEventListener("click", () => {
-      const val = document.getElementById("bsPomLilTestTimeInput")?.value;
-      if (val) window.setPomLilTestTime(val);
-    });
-
-    document.getElementById("bsPomLilResetTimeBtn")?.addEventListener("click", () => {
-      window.setPomLilTestTime(null);
     });
 
     modal.querySelectorAll(".bs-shop-buy-btn").forEach((btn) => {
