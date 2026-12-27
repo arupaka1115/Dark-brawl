@@ -398,7 +398,7 @@ let selectedGameMode = "gem_grab";
             {
                 id: "kickoff_soccer",
                 title: "キックオフサッカー (3 vs 3)",
-                desc: "2点先取！失点側にボール出現／3分1-1でサドンデス壁消滅！",
+                desc: "2点先取！失点側にボール出現／1分同点でサドンデス壁消滅！",
                 accentBorder: "border-emerald-400",
                 badgeBg: "bg-emerald-500/20 text-emerald-300 border-emerald-400/50",
                 iconBoxClass: "bg-gradient-to-br from-emerald-600 to-teal-950 border-emerald-300/70 text-2xl",
