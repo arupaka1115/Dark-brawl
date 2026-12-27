@@ -117,9 +117,9 @@ window.initFriendRealtimeListener = function initFriendRealtimeListener() {
 // タブに戻ってきた瞬間にオンライン状態を即更新
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) {
-    updateMyPresence();
+    if (typeof updateMyPresence === "function") updateMyPresence();
     const modal = document.getElementById("friendsModal");
-    if (modal && !modal.classList.contains("hidden")) {
+    if (modal && !modal.classList.contains("hidden") && typeof renderFriendsModal === "function") {
       renderFriendsModal();
     }
   }
