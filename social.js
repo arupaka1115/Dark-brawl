@@ -5116,82 +5116,7 @@ if (typeof drawBrawlerModelOnly === "function") {
   // ==========================================================================
   // プロフィール画面（12x12ドット絵プレイヤーアイコン選択＆独立表示）
   // ==========================================================================
-function openSystem10IconPickerModal() {
-    const unlockedSet = new Set(Array.isArray(state.unlockedIconIds) ? state.unlockedIconIds : []);
-    if (typeof window.openFullScreenIconPickerModal === "function") {
-      window.openFullScreenIconPickerModal({
-        unlockedSet,
-        equippedIconId: state.equippedIconId,
-        rarities: RARITIES,
-        renderIconFn: renderPixelIconToCanvas,
-        onSelectIcon: (iconId) => {
-          state.equippedIconId = iconId;
-          saveAwardState();
-          syncPixelIconToProfileBadge(true);
-          renderCustomProfile();
-        }
-      });
-    }
-  }
-
-  window.openCustomProfileModal = function() {
-    injectBrawlRosterStyles();
-    checkTrophyMilestonesForDarkAwards();
-    let overlay = document.getElementById("bsCustomProfileOverlay");
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "bsCustomProfileOverlay";
-      document.body.appendChild(overlay);
-    }
-    overlay.style.display = "flex";
-    renderCustomProfile();
-  };
-
-  function closeCustomProfileModal() {
-    const overlay = document.getElementById("bsCustomProfileOverlay");
-    if (overlay) overlay.style.display = "none";
-  }
-
-  // ドット絵の歯車アイコン（12x12）を描画するヘルパー
-  function drawPixelGearIcon(canvas, pixelSize = 2) {
-    if (!canvas) return;
-    const palette = {
-      ".": null,
-      "G": "#facc15",
-      "D": "#ca8a04",
-      "C": "#1e1b2e"
-    };
-    const grid = [
-      "....GGGG....",
-      ".G..GGGG..G.",
-      ".GGGGGGGGGG.",
-      "..GGCCCCGG..",
-      "GGGCC..CCGGG",
-      "GGGC....CGGG",
-      "GGGC....CGGG",
-      "GGGCC..CCGGG",
-      "..GGDDDDGG..",
-      ".DDDDDDDDDD.",
-      ".D..DDDD..D.",
-      "....DDDD...."
-    ];
-    canvas.width = grid[0].length * pixelSize;
-    canvas.height = grid.length * pixelSize;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (let r = 0; r < grid.length; r++) {
-      for (let c = 0; c < grid[r].length; c++) {
-        const col = palette[grid[r][c]];
-        if (col) {
-          ctx.fillStyle = col;
-          ctx.fillRect(c * pixelSize, r * pixelSize, pixelSize, pixelSize);
-        }
-      }
-    }
-  }
-
-  function renderCustomProfile() {
+function renderCustomProfile() {
     const overlay = document.getElementById("bsCustomProfileOverlay");
     if (!overlay) return;
 
@@ -5326,33 +5251,34 @@ function openSystem10IconPickerModal() {
       </div>
 
       <div class="bs-profile-split">
-        <div style="display:flex; flex-direction:column; align-items:center; justify-content:space-between; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
           <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
 
-          <!-- ① ブロスタ風・横に広い長方形（バトルカード） -->
+          <!-- ① ブロスタ風・横に広い長方形（キャラクターの見た目を中に収納） -->
           <div style="position:relative; z-index:2; width:100%;">
             <div style="
               position:relative;
               width:100%;
-              height:112px;
-              background:linear-gradient(135deg, #2b1a4f 0%, #0f172a 60%, #1e293b 100%);
+              height:190px;
+              background:radial-gradient(circle at 50% 55%, ${theme.glow}, rgba(15,23,42,0.95) 68%), linear-gradient(135deg, #2b1a4f 0%, #0f172a 100%);
               border:2.5px solid ${theme.accent};
-              border-radius:16px;
-              box-shadow:0 6px 0 rgba(0,0,0,0.55), inset 0 0 24px ${theme.glow};
+              border-radius:18px;
+              box-shadow:0 6px 0 rgba(0,0,0,0.55), inset 0 0 28px ${theme.glow};
               overflow:hidden;
               display:flex;
+              flex-direction:column;
               align-items:center;
               justify-content:center;
               box-sizing:border-box;
             ">
-              <!-- 左上：ドット絵の設定マーク（アイコン・称号変更ボタン） -->
-              <button id="bsProfileGearBtn" type="button" title="アイコン・称号を変更" style="
+              <!-- 左上：ドット絵の設定マーク（アイコン・称号・表示キャラ変更ボタン） -->
+              <button id="bsProfileGearBtn" type="button" title="アイコン・称号・キャラを変更" style="
                 position:absolute;
-                top:8px;
-                left:8px;
+                top:10px;
+                left:10px;
                 z-index:10;
-                width:34px;
-                height:34px;
+                width:36px;
+                height:36px;
                 background:#1e1b2e;
                 border:2.5px solid #facc15;
                 border-radius:6px;
@@ -5363,49 +5289,48 @@ function openSystem10IconPickerModal() {
                 cursor:pointer;
                 padding:0;
               ">
-                <canvas id="bsProfileGearCanvas" style="width:22px; height:22px; image-rendering:pixelated;"></canvas>
+                <canvas id="bsProfileGearCanvas" style="width:24px; height:24px; image-rendering:pixelated;"></canvas>
               </button>
 
-              <!-- バトルカード内：現在のプレイヤーアイコン -->
-              <div style="width:62px; height:62px; border-radius:14px; overflow:hidden; border:2.5px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(0,0,0,0.6);">
-                <canvas id="bsProfileSystem10IconCanvas" style="display:block; border-radius:12px;"></canvas>
+              <!-- 右上：プレイヤーアイコン（小さく表示） -->
+              <div style="position:absolute; top:10px; right:10px; z-index:8; width:40px; height:40px; border-radius:10px; overflow:hidden; border:2px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,0.6);">
+                <canvas id="bsProfileSystem10IconCanvas" style="display:block; width:100%; height:100%; border-radius:8px;"></canvas>
+              </div>
+
+              <!-- 長方形の中：表示キャラクターの見た目と台座 -->
+              <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; transform:scale(0.88); transform-origin:center center;">
+                <div class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
+                  ${getBrawlerMainSvgHtml(showcaseBrawler)}
+                </div>
+                <div style="width:120px; height:20px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
               </div>
             </div>
 
-            <!-- 設定マークを押したときに開く「アイコン・称号変更」メニュー -->
-            <div id="bsProfileEditDrawer" style="display:none; margin-top:8px; background:rgba(2,6,23,0.94); border:1.5px dashed #facc15; border-radius:12px; padding:10px; gap:8px; flex-wrap:wrap; align-items:center; justify-content:center;">
-              <button id="bsChangeProfileIconBtn" type="button" style="flex:1; min-width:110px; background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1.5px solid #93c5fd; color:#ffffff; font-size:11px; font-weight:900; padding:7px 10px; border-radius:8px; cursor:pointer;">
-                🖼️ アイコンを変更
+            <!-- 設定マークを押したときに開く編集メニュー -->
+            <div id="bsProfileEditDrawer" style="display:none; margin-top:8px; background:rgba(2,6,23,0.95); border:1.5px dashed #facc15; border-radius:12px; padding:10px; gap:6px; flex-wrap:wrap; align-items:center; justify-content:center;">
+              <button id="bsCycleShowcaseBrawlerBtn" type="button" style="flex:1; min-width:110px; background:linear-gradient(180deg,#a855f7,#7e22ce); border:1.5px solid #d8b4fe; color:#ffffff; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
+                🔄 キャラ変更 (${showcaseBrawler.name})
               </button>
-              <button id="bsFocusTitlesBtn" type="button" style="flex:1; min-width:110px; background:linear-gradient(180deg,#f59e0b,#b45309); border:1.5px solid #fde047; color:#090d16; font-size:11px; font-weight:900; padding:7px 10px; border-radius:8px; cursor:pointer;">
-                ✨ 称号を変更
+              <button id="bsChangeProfileIconBtn" type="button" style="flex:1; min-width:100px; background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1.5px solid #93c5fd; color:#ffffff; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
+                🖼️ アイコン変更
+              </button>
+              <button id="bsFocusTitlesBtn" type="button" style="flex:1; min-width:90px; background:linear-gradient(180deg,#f59e0b,#b45309); border:1.5px solid #fde047; color:#090d16; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
+                ✨ 称号変更
               </button>
               ${equippedPhrase ? `<button id="bsUnequipTitleBtn" type="button" style="background:rgba(148,163,184,0.2); border:1px solid #64748b; color:#cbd5e1; font-size:10px; font-weight:900; padding:6px 10px; border-radius:8px; cursor:pointer;">称号を外す</button>` : ""}
             </div>
 
             <!-- ② 長方形の下：名前と称号 -->
-            <div style="margin-top:8px; padding:0 4px; display:flex; flex-direction:column; gap:3px; text-align:center;">
-              <div style="font-size:20px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 2px 6px rgba(0,0,0,0.8);">
+            <div style="margin-top:10px; padding:0 4px; display:flex; flex-direction:column; gap:5px; text-align:center;">
+              <div style="font-size:22px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 2px 6px rgba(0,0,0,0.8);">
                 ${accountName}
               </div>
-              <div style="display:inline-flex; align-items:center; justify-content:center; gap:4px; align-self:center; padding:3px 12px; border-radius:999px; background:${equippedPhrase ? "rgba(245,158,11,0.2)" : "rgba(15,23,42,0.75)"}; border:1.5px solid ${equippedPhrase ? "#fbbf24" : "rgba(148,163,184,0.35)"};">
-                <span style="font-size:12px; font-weight:900; color:${equippedPhrase ? "#fde047" : "#94a3b8"};">
+              <div style="display:inline-flex; align-items:center; justify-content:center; align-self:center; padding:4px 14px; border-radius:999px; background:${equippedPhrase ? "rgba(245,158,11,0.22)" : "rgba(15,23,42,0.75)"}; border:1.5px solid ${equippedPhrase ? "#fbbf24" : "rgba(148,163,184,0.35)"};">
+                <span style="font-size:13px; font-weight:900; color:${equippedPhrase ? "#fde047" : "#94a3b8"};">
                   ${equippedPhrase ? `「${equippedPhrase}」` : "称号未装備"}
                 </span>
               </div>
             </div>
-          </div>
-
-          <!-- ③ 中央：表示キャラ -->
-          <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; margin:4px 0;">
-            <div style="position:absolute; width:190px; height:190px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
-            <div class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
-              ${getBrawlerMainSvgHtml(showcaseBrawler)}
-            </div>
-            <div style="width:135px; height:24px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
-            <button id="bsCycleShowcaseBrawlerBtn" type="button" style="margin-top:8px; font-size:11px; font-weight:900; color:#ffffff; background:rgba(2,6,23,0.8); padding:3px 12px; border-radius:999px; border:1px solid rgba(255,255,255,0.24); cursor:pointer;">
-              表示キャラ：${showcaseBrawler.name} ↻
-            </button>
           </div>
         </div>
 
@@ -5476,13 +5401,23 @@ function openSystem10IconPickerModal() {
       closeCustomProfileModal();
     });
 
-    // 左上のドット絵歯車ボタンで「アイコン・称号変更」メニューを開閉
+    // 左上のドット絵歯車ボタンで編集メニューを開閉
     document.getElementById("bsProfileGearBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       const drawer = document.getElementById("bsProfileEditDrawer");
       if (!drawer) return;
       drawer.style.display = (drawer.style.display === "none") ? "flex" : "none";
+    });
+
+    document.getElementById("bsCycleShowcaseBrawlerBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!roster.length) return;
+      const curIdx = roster.findIndex((b) => String(b.id).toLowerCase() === String(showcaseBrawler.id).toLowerCase());
+      const nextBrawler = roster[(curIdx + 1) % roster.length];
+      setProfileDisplayBrawlerId(nextBrawler.id);
+      renderCustomProfile();
     });
 
     document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
@@ -5502,16 +5437,6 @@ function openSystem10IconPickerModal() {
           rightPanel.style.boxShadow = "none";
         }, 1200);
       }
-    });
-
-    document.getElementById("bsCycleShowcaseBrawlerBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!roster.length) return;
-      const curIdx = roster.findIndex((b) => String(b.id).toLowerCase() === String(showcaseBrawler.id).toLowerCase());
-      const nextBrawler = roster[(curIdx + 1) % roster.length];
-      setProfileDisplayBrawlerId(nextBrawler.id);
-      renderCustomProfile();
     });
 
     const unequipBtn = document.getElementById("bsUnequipTitleBtn");
