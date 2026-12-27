@@ -5152,6 +5152,71 @@ if (typeof drawBrawlerModelOnly === "function") {
     }
   }
 
+  // SELECT ICON モーダル用のドット絵描画ヘルパー（icons.js のデータを使って直接描画）
+  function renderAnyPixelIconToCanvas(canvas, iconId, size = 56) {
+    if (!canvas || !iconId) return;
+    // 既存の描画関数があれば優先して使う
+    if (typeof drawPixelIconToCanvas === "function") {
+      drawPixelIconToCanvas(canvas, iconId, size);
+      return;
+    }
+    if (typeof renderPixelIconById === "function") {
+      renderPixelIconById(canvas, iconId, size);
+      return;
+    }
+    if (typeof window.drawPixelIconToCanvas === "function") {
+      window.drawPixelIconToCanvas(canvas, iconId, size);
+      return;
+    }
+
+    const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
+    const ic = list.find((item) => item.id === iconId);
+    if (!ic) return;
+
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, size, size);
+
+    // エンブレムアイコン（palette + grid を持っているもの）
+    if (ic.grid && ic.palette) {
+      const rows = ic.grid.length;
+      const cols = ic.grid[0].length;
+      const cellW = size / cols;
+      const cellH = size / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ch = ic.grid[r][c];
+          const color = ic.palette[ch];
+          if (color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.floor(c * cellW), Math.floor(r * cellH), Math.ceil(cellW), Math.ceil(cellH));
+          }
+        }
+      }
+      return;
+    }
+
+    // キャラクター限定アイコン（SVGをImage経由で描画）
+    if (ic.charId && typeof buildPixelPortraitSvg === "function") {
+      const svgStr = buildPixelPortraitSvg(ic.charId);
+      const img = new Image();
+      const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+      img.onload = function() {
+        ctx.clearRect(0, 0, size, size);
+        if (ic.isNeonOutline) {
+          ctx.shadowColor = ic.neonColor || "#38bdf8";
+          ctx.shadowBlur = 8;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    }
+  }
+
   function renderCustomProfile() {
     const overlay = document.getElementById("bsCustomProfileOverlay");
     if (!overlay) return;
@@ -5475,7 +5540,7 @@ if (typeof drawBrawlerModelOnly === "function") {
       renderCustomProfile();
     });
 
-    // icons.js の window.openFullScreenIconPickerModal を直接呼び出し
+    // icons.js の window.openFullScreenIconPickerModal をドット絵描画付きで呼び出し
     document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -5484,15 +5549,12 @@ if (typeof drawBrawlerModelOnly === "function") {
           ? new Set(getUnlockedPixelIcons())
           : new Set(window.getAllPixelIconsList ? window.getAllPixelIconsList().map((i) => i.id) : []);
         const equipped = (typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "";
-        const renderFn = (typeof drawPixelIconToCanvas === "function")
-          ? drawPixelIconToCanvas
-          : (typeof renderPixelIconById === "function" ? renderPixelIconById : null);
 
         window.openFullScreenIconPickerModal({
           unlockedSet: unlocked,
           equippedIconId: equipped,
           rarities: (typeof RARITIES !== "undefined") ? RARITIES : [],
-          renderIconFn: renderFn,
+          renderIconFn: renderAnyPixelIconToCanvas,
           onSelectIcon: (iconId) => {
             if (typeof setEquippedPixelIcon === "function") {
               setEquippedPixelIcon(iconId);
@@ -5580,7 +5642,6 @@ if (typeof drawBrawlerModelOnly === "function") {
       console.error(e);
     }
   };
-
   // ==========================================================================
   // 定期同期＆ボタンフック（トロフィー・バックパック・アイコン・ボタン）
   // ==========================================================================
