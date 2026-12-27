@@ -3362,11 +3362,11 @@ if (shooter.isPlayer) {
 
                 if (gameState.status !== "ended") {
                     if (dz.blueProgress >= 100) {
-                        console.log("[DangerZone] BLUE 100% WIN -> calling finishMatch(true)");
+                        alert("危険地帯 100% WIN! finishMatch(true) を呼びます");
                         dz.blueProgress = 100;
                         finishMatch(true);
                     } else if (dz.redProgress >= 100) {
-                        console.log("[DangerZone] RED 100% LOSE -> calling finishMatch(false)");
+                        alert("危険地帯 RED 100% LOSE");
                         dz.redProgress = 100;
                         finishMatch(false);
                     }
