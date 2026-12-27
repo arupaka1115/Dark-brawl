@@ -14,8 +14,35 @@ window.syncAuthState = function(user, stats) {
 };
 
 async function saveMatchResult(isWin, trophyChange) {
-  console.log("[saveMatchResult] called:", { isWin, trophyChange, hasUser: !!currentUser });
+  alert(`保存開始: isWin=${isWin}, change=${trophyChange}, user=${currentUser ? currentUser.uid : "なし"}`);
 
+  if (!currentUser) {
+    alert("未ログインのためトロフィーを保存できませんでした");
+    return;
+  }
+
+  const { db, doc, updateDoc, increment } = getFb();
+  if (!db || !doc || !updateDoc) {
+    alert("エラー: Firestore (db/doc/updateDoc) が取得できません");
+    return;
+  }
+
+  playerStats.trophies = Math.max(0, (playerStats.trophies || 0) + trophyChange);
+  playerStats.matches = (playerStats.matches || 0) + 1;
+  if (isWin) playerStats.wins = (playerStats.wins || 0) + 1;
+
+  try {
+    const userRef = doc(db, "users", currentUser.uid);
+    await updateDoc(userRef, {
+      trophies: increment(trophyChange),
+      matches: increment(1),
+      wins: isWin ? increment(1) : increment(0)
+    });
+    alert(`保存成功！現在のトロ: ${playerStats.trophies}`);
+  } catch (err) {
+    alert("Firestore保存エラー: " + (err && err.message ? err.message : err));
+  }
+}
   // 先にローカルの戦績を更新（ログイン前でも増えるように）
   playerStats.trophies = Math.max(0, (playerStats.trophies || 0) + trophyChange);
   playerStats.matches = (playerStats.matches || 0) + 1;
