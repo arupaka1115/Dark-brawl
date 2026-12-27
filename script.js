@@ -1,5 +1,5 @@
 // ==========================================
-// 効果音（オーディオ・スプライト）管理システム（ブレイズ完成版）
+// 効果音（オーディオ・スプライト）管理システム（ブレイズ完成版・ボイス音量連動）
 // ==========================================
 const SfxManager = {
     ctx: null,
@@ -54,10 +54,22 @@ const SfxManager = {
         }
     },
 
+    // 設定のボイス音量（0.0 〜 1.0）を取得
+    getVoiceRatio() {
+        if (typeof window.getVoiceVolume === "function") {
+            return window.getVoiceVolume();
+        }
+        const v = Number(window.voiceVolume);
+        return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.9;
+    },
+
     // 指定した名前の音声を再生（stopPrev: trueなら前のボイスを止めて鳴らす）
     play(name, volume = 0.85, stopPrev = false) {
         const clip = this.clips[name];
         if (!clip || !this.buffer || !this.ctx) return;
+
+        const voiceRatio = this.getVoiceRatio();
+        if (voiceRatio <= 0) return; // ボイス音量0%なら鳴らさない
 
         if (this.ctx.state === "suspended") {
             this.ctx.resume();
@@ -69,7 +81,12 @@ const SfxManager = {
         const source = this.ctx.createBufferSource();
         const gainNode = this.ctx.createGain();
         source.buffer = this.buffer;
-        gainNode.gain.value = volume;
+
+        // settings.js の効果音フックを一時的に回避し、ボイス音量だけを正しく反映させる
+        const prevBypass = window._bypassSeVolumeScale;
+        window._bypassSeVolumeScale = true;
+        gainNode.gain.value = volume * voiceRatio;
+        window._bypassSeVolumeScale = prevBypass;
 
         source.connect(gainNode);
         gainNode.connect(this.ctx.destination);
