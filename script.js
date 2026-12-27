@@ -6120,7 +6120,7 @@ if (shooter.isPlayer) {
             if (isSoccer) {
                 document.getElementById("hudDiamondIcon").classList.add("hidden");
                 document.getElementById("hudSoccerClock").classList.remove("hidden");
-                document.getElementById("hudSoccerClock").textContent = "03:00";
+                document.getElementById("hudSoccerClock").textContent = "01:00";
                 document.getElementById("hudObjectiveLabel").textContent = "FIRST TO 2 GOALS";
             } else if (isDanger) {
                 document.getElementById("hudDiamondIcon").classList.add("hidden");
