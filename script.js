@@ -1,31 +1,28 @@
 // ==========================================
-// 効果音（オーディオ・スプライト）管理システム（ブレイズ完成版・ボイス音量連動）
+// 効果音（オーディオ・スプライト）管理システム（ブレイズ完成版・重なり防止＆ボイス音量連動）
 // ==========================================
 const SfxManager = {
     ctx: null,
     buffer: null,
     isLoaded: false,
-    // 英語に変更したファイル名（もし別の名前にしていればここを合わせてください）
     filePath: "./blaze_sfx.mp3",
 
-    // 全13種類の音声クリップ（start: 開始秒, duration: 長さ秒）
     clips: {
-        laugh:          { start: 0.0,  duration: 1.2 }, // 0.0 〜 1.2: 笑う
-        word_1:         { start: 1.2,  duration: 2.0 }, // 1.2 〜 3.2: 言葉1
-        word_2:         { start: 3.2,  duration: 3.9 }, // 3.2 〜 7.1: 言葉2
-        word_3:         { start: 7.1,  duration: 1.8 }, // 7.1 〜 8.9: 言葉3
-        word_4:         { start: 8.9,  duration: 2.7 }, // 8.9 〜 11.6: 言葉4
-        word_5:         { start: 11.6, duration: 2.6 }, // 11.6 〜 14.2: 言葉5
-        word_6:         { start: 14.2, duration: 4.3 }, // 14.2 〜 18.5: 言葉6
-        word_7:         { start: 18.5, duration: 4.0 }, // 18.5 〜 22.5: 言葉7
-        word_8:         { start: 22.5, duration: 3.0 }, // 22.5 〜 25.5: 言葉8
-        word_9:         { start: 25.8, duration: 3.0 }, // 25.8 〜 28.8: 言葉9
-        soul_astral:    { start: 29.0, duration: 2.8 }, // 29.0 〜 31.8: ソウルアストラル
-        phantom_dart:   { start: 31.8, duration: 1.2 }, // 31.8 〜 33.0: ファントムダート
-        inferno_rush:   { start: 33.0, duration: 1.5 }, // 33.0 〜 34.5: インフェルノラッシュ
+        laugh:          { start: 0.0,  duration: 1.2 },
+        word_1:         { start: 1.2,  duration: 2.0 },
+        word_2:         { start: 3.2,  duration: 3.9 },
+        word_3:         { start: 7.1,  duration: 1.8 },
+        word_4:         { start: 8.9,  duration: 2.7 },
+        word_5:         { start: 11.6, duration: 2.6 },
+        word_6:         { start: 14.2, duration: 4.3 },
+        word_7:         { start: 18.5, duration: 4.0 },
+        word_8:         { start: 22.5, duration: 3.0 },
+        word_9:         { start: 25.8, duration: 3.0 },
+        soul_astral:    { start: 29.0, duration: 2.8 },
+        phantom_dart:   { start: 31.8, duration: 1.2 },
+        inferno_rush:   { start: 33.0, duration: 1.5 },
     },
 
-    // タップ・詳細画面でランダムに流すボイスのリスト
     tapPool: [
         "laugh", "word_1", "word_2", "word_3", "word_4",
         "word_5", "word_6", "word_7", "word_8", "word_9"
@@ -54,7 +51,6 @@ const SfxManager = {
         }
     },
 
-    // 設定のボイス音量（0.0 〜 1.0）を取得
     getVoiceRatio() {
         if (typeof window.getVoiceVolume === "function") {
             return window.getVoiceVolume();
@@ -63,26 +59,43 @@ const SfxManager = {
         return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.9;
     },
 
-    // 指定した名前の音声を再生（stopPrev: trueなら前のボイスを止めて鳴らす）
-    play(name, volume = 0.85, stopPrev = false) {
+    stopCurrent() {
+        if (this.currentSource) {
+            try {
+                this.currentSource.onended = null;
+                this.currentSource.stop();
+                this.currentSource.disconnect();
+            } catch (e) {}
+            this.currentSource = null;
+        }
+    },
+
+    play(name, volume = 0.85, stopPrev = true) {
         const clip = this.clips[name];
         if (!clip || !this.buffer || !this.ctx) return;
 
         const voiceRatio = this.getVoiceRatio();
-        if (voiceRatio <= 0) return; // ボイス音量0%なら鳴らさない
+        if (voiceRatio <= 0) {
+            this.stopCurrent();
+            return;
+        }
 
         if (this.ctx.state === "suspended") {
             this.ctx.resume();
         }
-        if (stopPrev && this.currentSource) {
-            try { this.currentSource.stop(); } catch (e) {}
+
+        // 2つ目が流れる前に、1つ目を必ず停止
+        if (stopPrev) {
+            this.stopCurrent();
+            if (typeof window._globalActiveVoiceStop === "function") {
+                window._globalActiveVoiceStop();
+            }
         }
 
         const source = this.ctx.createBufferSource();
         const gainNode = this.ctx.createGain();
         source.buffer = this.buffer;
 
-        // settings.js の効果音フックを一時的に回避し、ボイス音量だけを正しく反映させる
         const prevBypass = window._bypassSeVolumeScale;
         window._bypassSeVolumeScale = true;
         gainNode.gain.value = volume * voiceRatio;
@@ -91,13 +104,17 @@ const SfxManager = {
         source.connect(gainNode);
         gainNode.connect(this.ctx.destination);
 
+        source.onended = () => {
+            if (this.currentSource === source) {
+                this.currentSource = null;
+            }
+        };
+
+        this.currentSource = source;
+        window._globalActiveVoiceStop = () => this.stopCurrent();
         source.start(0, clip.start, clip.duration);
-        if (stopPrev) {
-            this.currentSource = source;
-        }
     },
 
-    // ホーム画面・詳細画面でブレイズをタップした時にランダム再生
     playRandomBlazeVoice(volume = 0.85) {
         const list = this.tapPool;
         const picked = list[Math.floor(Math.random() * list.length)];
@@ -105,7 +122,6 @@ const SfxManager = {
     }
 };
 
-// 画面の最初のタップ／クリックで音声を自動ロード＆ロック解除
 window.addEventListener("pointerdown", () => {
     SfxManager.init();
 }, { once: true });
