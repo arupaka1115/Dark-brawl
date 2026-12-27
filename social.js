@@ -1658,15 +1658,6 @@ document.addEventListener("click", async (e) => {
         didWin = "draw";
       }
     }
-    } else {
-      const bScore = (gameState.soccer && gameState.soccer.blueGoals) || gameState.blueGems || (gameState.knockout && gameState.knockout.blueRounds) || 0;
-      const rScore = (gameState.soccer && gameState.soccer.redGoals) || gameState.redGems || (gameState.knockout && gameState.knockout.redRounds) || 0;
-      if (bScore !== rScore) {
-        didWin = (myTeam === "blue") ? (bScore > rScore) : (rScore > bScore);
-      } else {
-        didWin = "draw";
-      }
-    }
 
     matchStatePhase = "awarded";
 
