@@ -1511,7 +1511,7 @@ if (shooter.isPlayer) {
             return { c: cx, r: cy };
         }
 
-        // スタートからゴールまで、壁から隙間を開けて一度もぶつからない完全ルート（配列）を計算
+        // スタートからゴールまで、壁にぶつからず狭い通路も抜けられるルートを計算
         function buildSafePath(startX, startY, goalX, goalY, mapGrid, tileSize, isWallFn) {
             if (!mapGrid || !mapGrid.length || !mapGrid[0]) {
                 return [{ x: goalX, y: goalY }];
@@ -1519,87 +1519,71 @@ if (shooter.isPlayer) {
             const rows = mapGrid.length;
             const cols = mapGrid[0].length;
 
-            // まず「壁から1マス隙間を開けた安全なルート」を探し、
-            // 通路が狭すぎて道がない場合だけ「壁に隣接しない通常ルート」で再探索する
-            const attempts = [1, 0];
+            // 通路を塞がないよう、通常は clearance=0（ただし斜め移動の角は厳格に禁止）
+            // 広めのルートを優先したいので、上下左右を優先的に探索
+            const rawSx = Math.max(0, Math.min(cols - 1, Math.floor(startX / tileSize)));
+            const rawSy = Math.max(0, Math.min(rows - 1, Math.floor(startY / tileSize)));
+            const rawGx = Math.max(0, Math.min(cols - 1, Math.floor(goalX / tileSize)));
+            const rawGy = Math.max(0, Math.min(rows - 1, Math.floor(goalY / tileSize)));
 
-            for (const clearance of attempts) {
-                const rawSx = Math.max(0, Math.min(cols - 1, Math.floor(startX / tileSize)));
-                const rawSy = Math.max(0, Math.min(rows - 1, Math.floor(startY / tileSize)));
-                const rawGx = Math.max(0, Math.min(cols - 1, Math.floor(goalX / tileSize)));
-                const rawGy = Math.max(0, Math.min(rows - 1, Math.floor(goalY / tileSize)));
+            const start = findNearestSafeCell(rawSx, rawSy, mapGrid, cols, rows, isWallFn, 0);
+            const goal = findNearestSafeCell(rawGx, rawGy, mapGrid, cols, rows, isWallFn, 0);
 
-                const start = findNearestSafeCell(rawSx, rawSy, mapGrid, cols, rows, isWallFn, clearance);
-                const goal = findNearestSafeCell(rawGx, rawGy, mapGrid, cols, rows, isWallFn, clearance);
+            if (start.c === goal.c && start.r === goal.r) {
+                return [{ x: goalX, y: goalY }];
+            }
 
-                if (start.c === goal.c && start.r === goal.r) {
-                    return [{ x: goal.c * tileSize + tileSize / 2, y: goal.r * tileSize + tileSize / 2 }];
+            const visited = new Uint8Array(rows * cols);
+            const parent = new Int32Array(rows * cols).fill(-1);
+            const startIdx = start.r * cols + start.c;
+            const goalIdx = goal.r * cols + goal.c;
+            const queue = [startIdx];
+            visited[startIdx] = 1;
+
+            // 上下左右を先に調べる（角に引っかかりにくい）
+            const dirs = [
+                [1, 0], [-1, 0], [0, 1], [0, -1]
+            ];
+
+            let found = false;
+            let head = 0;
+            while (head < queue.length) {
+                const cur = queue[head++];
+                const cx = cur % cols;
+                const cy = (cur / cols) | 0;
+
+                if (cur === goalIdx) {
+                    found = true;
+                    break;
                 }
 
-                const visited = new Uint8Array(rows * cols);
-                const parent = new Int32Array(rows * cols).fill(-1);
-                const startIdx = start.r * cols + start.c;
-                const goalIdx = goal.r * cols + goal.c;
-                const queue = [startIdx];
-                visited[startIdx] = 1;
+                for (const [dx, dy] of dirs) {
+                    const nx = cx + dx;
+                    const ny = cy + dy;
+                    if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+                    const nIdx = ny * cols + nx;
+                    if (visited[nIdx]) continue;
+                    if (isWallFn(mapGrid[ny][nx])) continue;
 
-                const dirs = [
-                    [1, 0], [-1, 0], [0, 1], [0, -1],
-                    [1, 1], [1, -1], [-1, 1], [-1, -1]
-                ];
-
-                let found = false;
-                let head = 0;
-                while (head < queue.length) {
-                    const cur = queue[head++];
-                    const cx = cur % cols;
-                    const cy = (cur / cols) | 0;
-
-                    if (cur === goalIdx) {
-                        found = true;
-                        break;
-                    }
-
-                    for (const [dx, dy] of dirs) {
-                        const nx = cx + dx;
-                        const ny = cy + dy;
-                        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
-                        const nIdx = ny * cols + nx;
-                        if (visited[nIdx]) continue;
-                        if (isCellUnsafe(nx, ny, mapGrid, cols, rows, isWallFn, clearance)) continue;
-
-                        // 斜め移動のときは角（縦・横）が危険なら絶対に通らない
-                        if (dx !== 0 && dy !== 0) {
-                            if (
-                                isCellUnsafe(cx + dx, cy, mapGrid, cols, rows, isWallFn, clearance) ||
-                                isCellUnsafe(cx, cy + dy, mapGrid, cols, rows, isWallFn, clearance)
-                            ) {
-                                continue;
-                            }
-                        }
-
-                        visited[nIdx] = 1;
-                        parent[nIdx] = cur;
-                        queue.push(nIdx);
-                    }
+                    visited[nIdx] = 1;
+                    parent[nIdx] = cur;
+                    queue.push(nIdx);
                 }
+            }
 
-                if (found) {
-                    // ゴールからスタートへ逆算して全ウェイポイントを配列にする
-                    const path = [];
-                    let step = goalIdx;
-                    while (step !== -1) {
-                        path.push({
-                            x: (step % cols) * tileSize + tileSize / 2,
-                            y: ((step / cols) | 0) * tileSize + tileSize / 2
-                        });
-                        step = parent[step];
-                    }
-                    path.reverse();
-                    // 自分のいる最初のマスはスキップして次のマスから向かう
-                    if (path.length > 1) path.shift();
-                    return path;
+            if (found) {
+                const path = [];
+                let step = goalIdx;
+                while (step !== -1) {
+                    path.push({
+                        x: (step % cols) * tileSize + tileSize / 2,
+                        y: ((step / cols) | 0) * tileSize + tileSize / 2
+                    });
+                    step = parent[step];
                 }
+                path.reverse();
+                if (path.length > 1) path.shift();
+                return path;
             }
 
             return [{ x: goalX, y: goalY }];
