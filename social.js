@@ -1625,6 +1625,9 @@ document.addEventListener("click", async (e) => {
     const myTeam = (me && me.team) || "blue";
 
     let didWin = null;
+    const curMode = String(gameState.mode || gameState.gameMode || "").toLowerCase();
+    const isDangerMode = curMode.includes("danger") || curMode.includes("zone") || curMode.includes("危険");
+
     if (typeof gameState.winner === "string") {
       if (gameState.winner === "draw" || gameState.winner === "tie") {
         didWin = "draw";
@@ -1635,7 +1638,10 @@ document.addEventListener("click", async (e) => {
       didWin = gameState.isVictory;
     } else if (typeof gameState.result === "string") {
       didWin = gameState.result === "win" || gameState.result === "victory";
-    } else if (gameState.dangerZone) {
+    } else if (
+      gameState.dangerZone &&
+      (isDangerMode || (gameState.dangerZone.blueProgress || 0) > 0 || (gameState.dangerZone.redProgress || 0) > 0)
+    ) {
       const bScore = gameState.dangerZone.blueProgress || 0;
       const rScore = gameState.dangerZone.redProgress || 0;
       if (bScore !== rScore) {
@@ -1643,6 +1649,15 @@ document.addEventListener("click", async (e) => {
       } else {
         didWin = "draw";
       }
+    } else {
+      const bScore = (gameState.soccer && gameState.soccer.blueGoals) || gameState.blueGems || (gameState.knockout && gameState.knockout.blueRounds) || 0;
+      const rScore = (gameState.soccer && gameState.soccer.redGoals) || gameState.redGems || (gameState.knockout && gameState.knockout.redRounds) || 0;
+      if (bScore !== rScore) {
+        didWin = (myTeam === "blue") ? (bScore > rScore) : (rScore > bScore);
+      } else {
+        didWin = "draw";
+      }
+    }
     } else {
       const bScore = (gameState.soccer && gameState.soccer.blueGoals) || gameState.blueGems || (gameState.knockout && gameState.knockout.blueRounds) || 0;
       const rScore = (gameState.soccer && gameState.soccer.redGoals) || gameState.redGems || (gameState.knockout && gameState.knockout.redRounds) || 0;
