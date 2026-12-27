@@ -4827,13 +4827,11 @@ if (shooter.isPlayer) {
                     const tile = gameState.map[row][col];
                     if (tile === 1 || tile === 3 || tile === 5) {
                         const isOuter = (row === 0 || row === MAP_ROWS - 1 || col === 0 || col === MAP_COLS - 1);
-                        // スーパーシュート中は外周以外の障害物壁を粉砕して突き進むため反射しない
-                        if (isAimingUlt && !isOuter && !gameState.soccer.suddenDeath) return false;
+                        // ウルトシュートの壁破壊・貫通をオフ（常に壁として反射する）
                         return true;
                     }
                     return false;
                 };
-
                 let curX = player.x;
                 let curY = player.y;
                 let dirX = fwdX;
