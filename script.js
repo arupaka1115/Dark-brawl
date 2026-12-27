@@ -3372,6 +3372,7 @@ if (shooter.isPlayer) {
                     }
                 }
                 return;
+            }
 
             // スコアHUD更新 ＆ 10ジェムカウントダウン勝利条件
             document.getElementById("blueGemCount").textContent = gameState.blueGems;
