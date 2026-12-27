@@ -5228,7 +5228,7 @@ if (typeof drawBrawlerModelOnly === "function") {
           pointer-events: none;
           opacity: 0;
           transition: opacity 0.15s ease, transform 0.15s ease;
-          z-index: 50;
+          z-index: 20;
         }
         .self-shield-speech::after {
           content: "";
@@ -5291,7 +5291,7 @@ if (typeof drawBrawlerModelOnly === "function") {
     };
 
     overlay.innerHTML = `
-      <div style="position:relative; z-index:20; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
+      <div style="position:relative; z-index:40; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
         <div style="display:flex; align-items:center; gap:10px;">
           <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer;">
             ◀ 戻る
@@ -5305,7 +5305,8 @@ if (typeof drawBrawlerModelOnly === "function") {
       </div>
 
       <div class="bs-profile-split">
-        <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+        <!-- 左パネル：重なり防止のため z-index: 30 を指定 -->
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; z-index:30; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
           <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
 
           <!-- ① ブロスタ風・横に広い長方形（キャラクターの見た目を中に収納） -->
@@ -5361,7 +5362,7 @@ if (typeof drawBrawlerModelOnly === "function") {
             </div>
 
             <!-- 設定マークを押したときに開く編集メニュー -->
-            <div id="bsProfileEditDrawer" style="display:none; margin-top:8px; background:rgba(2,6,23,0.95); border:1.5px dashed #facc15; border-radius:12px; padding:10px; gap:6px; flex-wrap:wrap; align-items:center; justify-content:center;">
+            <div id="bsProfileEditDrawer" style="display:none; position:relative; z-index:35; margin-top:8px; background:rgba(2,6,23,0.95); border:1.5px dashed #facc15; border-radius:12px; padding:10px; gap:6px; flex-wrap:wrap; align-items:center; justify-content:center;">
               <button id="bsCycleShowcaseBrawlerBtn" type="button" style="flex:1; min-width:110px; background:linear-gradient(180deg,#a855f7,#7e22ce); border:1.5px solid #d8b4fe; color:#ffffff; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
                 🔄 キャラ変更 (${showcaseBrawler.name})
               </button>
@@ -5388,7 +5389,7 @@ if (typeof drawBrawlerModelOnly === "function") {
           </div>
         </div>
 
-        <div id="bsTitlesRightPanel" style="display:flex; flex-direction:column; min-height:0; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
+        <div id="bsTitlesRightPanel" style="position:relative; z-index:10; display:flex; flex-direction:column; min-height:0; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
           <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
             <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
             <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで吹き出し＆装備</span>
@@ -5474,15 +5475,34 @@ if (typeof drawBrawlerModelOnly === "function") {
       renderCustomProfile();
     });
 
+    // icons.js の window.openFullScreenIconPickerModal を直接呼び出し
     document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (typeof openSystem10IconPickerModal === "function") {
-        openSystem10IconPickerModal();
-      } else if (typeof window.openSystem10IconPickerModal === "function") {
-        window.openSystem10IconPickerModal();
+      if (typeof window.openFullScreenIconPickerModal === "function") {
+        const unlocked = (typeof getUnlockedPixelIcons === "function")
+          ? new Set(getUnlockedPixelIcons())
+          : new Set(window.getAllPixelIconsList ? window.getAllPixelIconsList().map((i) => i.id) : []);
+        const equipped = (typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "";
+        const renderFn = (typeof drawPixelIconToCanvas === "function")
+          ? drawPixelIconToCanvas
+          : (typeof renderPixelIconById === "function" ? renderPixelIconById : null);
+
+        window.openFullScreenIconPickerModal({
+          unlockedSet: unlocked,
+          equippedIconId: equipped,
+          rarities: (typeof RARITIES !== "undefined") ? RARITIES : [],
+          renderIconFn: renderFn,
+          onSelectIcon: (iconId) => {
+            if (typeof setEquippedPixelIcon === "function") {
+              setEquippedPixelIcon(iconId);
+            }
+            syncPixelIconToProfileBadge(true);
+            renderCustomProfile();
+          }
+        });
       } else {
-        alert("アイコン変更モーダル（openSystem10IconPickerModal）が見つかりません。関数が読み込まれているかご確認ください。");
+        alert("icons.js の openFullScreenIconPickerModal が読み込まれていません。");
       }
     });
 
