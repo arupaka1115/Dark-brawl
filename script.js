@@ -2092,28 +2092,22 @@ if (shooter.isPlayer) {
                     ball.superShot = false;
                 }
 
-                // タイル壁との反射（スーパーシュート中は障害物壁を粉砕！）
+                // タイル壁との反射（ウルトシュートの壁破壊オフ・常に反射）
                 const col = Math.floor(ball.x / TILE_SIZE);
                 const row = Math.floor(ball.y / TILE_SIZE);
                 if (row >= 0 && row < MAP_ROWS && col >= 0 && col < MAP_COLS) {
                     const tile = gameState.map[row][col];
                     if (tile === 1 || tile === 3 || tile === 5) {
-                        const isOuterBoundary = (row === 0 || row === MAP_ROWS - 1 || col === 0 || col === MAP_COLS - 1);
-                        if (ball.superShot && !isOuterBoundary && !sc.suddenDeath) {
-                            gameState.map[row][col] = 0;
-                            spawnParticles((col + 0.5) * TILE_SIZE, (row + 0.5) * TILE_SIZE, "#fbbf24", 14, 180);
+                        const tileCenterX = (col + 0.5) * TILE_SIZE;
+                        const tileCenterY = (row + 0.5) * TILE_SIZE;
+                        if (Math.abs(ball.x - tileCenterX) > Math.abs(ball.y - tileCenterY)) {
+                            ball.vx = -ball.vx * 0.78;
+                            ball.x += Math.sign(ball.x - tileCenterX) * 8;
                         } else {
-                            const tileCenterX = (col + 0.5) * TILE_SIZE;
-                            const tileCenterY = (row + 0.5) * TILE_SIZE;
-                            if (Math.abs(ball.x - tileCenterX) > Math.abs(ball.y - tileCenterY)) {
-                                ball.vx = -ball.vx * 0.78;
-                                ball.x += Math.sign(ball.x - tileCenterX) * 8;
-                            } else {
-                                ball.vy = -ball.vy * 0.78;
-                                ball.y += Math.sign(ball.y - tileCenterY) * 8;
-                            }
-                            ball.superShot = false;
+                            ball.vy = -ball.vy * 0.78;
+                            ball.y += Math.sign(ball.y - tileCenterY) * 8;
                         }
+                        ball.superShot = false;
                     }
                 }
 
