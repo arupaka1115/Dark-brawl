@@ -393,12 +393,12 @@
 
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🗣️ ボイス音量</span>
-                <span style="font-size:9px; font-weight:900; background:#7e22ce; color:#f3e8ff; padding:2px 6px; border-radius:6px;">今後実装予定</span>
-              </div>
+              <span style="font-size:13px; font-weight:900; color:#f1f5f9;">🗣️ ボイス音量</span>
               <span id="bsVoiceValLabel" style="font-size:13px; font-weight:900; color:#c084fc;">${currentSettings.voiceVolume}%</span>
             </div>
+            <input id="bsVoiceSlider" type="range" min="0" max="100" value="${currentSettings.voiceVolume}"
+              style="width:100%; accent-color:#c084fc; cursor:pointer; height:8px;">
+          </div>
             <input id="bsVoiceSlider" type="range" min="0" max="100" value="${currentSettings.voiceVolume}"
               style="width:100%; accent-color:#c084fc; cursor:pointer; height:8px;">
           </div>
