@@ -14,22 +14,20 @@ window.syncAuthState = function(user, stats) {
 };
 
 async function saveMatchResult(isWin, trophyChange) {
-  alert(`保存開始: isWin=${isWin}, change=${trophyChange}, user=${currentUser ? currentUser.uid : "なし"}`);
-
-  if (!currentUser) {
-    alert("未ログインのためトロフィーを保存できませんでした");
-    return;
-  }
+  if (!currentUser) return;
 
   const { db, doc, updateDoc, increment } = getFb();
-  if (!db || !doc || !updateDoc) {
-    alert("エラー: Firestore (db/doc/updateDoc) が取得できません");
-    return;
-  }
+  if (!db || !doc || !updateDoc) return;
 
   playerStats.trophies = Math.max(0, (playerStats.trophies || 0) + trophyChange);
   playerStats.matches = (playerStats.matches || 0) + 1;
   if (isWin) playerStats.wins = (playerStats.wins || 0) + 1;
+
+  // 画面上のトロフィー表示を更新する関数を呼ぶ
+  if (typeof updatePlayerStatsUI === "function") updatePlayerStatsUI();
+  if (typeof renderPlayerHeader === "function") renderPlayerHeader();
+  if (typeof updateProfileUI === "function") updateProfileUI();
+  if (typeof updateHomeUI === "function") updateHomeUI();
 
   try {
     const userRef = doc(db, "users", currentUser.uid);
@@ -38,31 +36,9 @@ async function saveMatchResult(isWin, trophyChange) {
       matches: increment(1),
       wins: isWin ? increment(1) : increment(0)
     });
-    alert(`保存成功！現在のトロ: ${playerStats.trophies}`);
   } catch (err) {
-    alert("Firestore保存エラー: " + (err && err.message ? err.message : err));
+    console.error("[saveMatchResult] Firestore error:", err);
   }
-}
-
-// ▼ フレンド機能（フェーズ2：点滅防止・バツボタン即反応・リアルタイム同期版） ▼
-let unsubscribeUserDoc = null;
-let presenceTimer = null;
-let currentPresenceState = "online";
-let listeningUid = null;
-let lastFriendsModalSignature = "";
-
-async function updateMyPresence(status) {
-  const user = currentUser || window.currentUser;
-  if (!user) return;
-  if (status) currentPresenceState = status;
-  const { db, doc, updateDoc } = getFb();
-  if (!db || !doc || !updateDoc) return;
-  try {
-    await updateDoc(doc(db, "users", user.uid), {
-      presence: currentPresenceState,
-      lastSeen: Date.now()
-    });
-  } catch (e) {}
 }
 
 function getFriendStatusBadge(userData) {
