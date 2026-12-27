@@ -451,31 +451,77 @@ let selectedGameMode = "gem_grab";
         }
 
         function renderModeSelectModal() {
+            const modal = document.getElementById("modeSelectModal");
             const grid = document.getElementById("modeListGrid");
             if (!grid) return;
+
+            // モーダル本体を全画面（フルスクリーン）スタイルに調整
+            if (modal) {
+                modal.classList.add(
+                    "fixed", "inset-0", "z-50",
+                    "w-screen", "h-screen",
+                    "bg-slate-950/95", "backdrop-blur-md",
+                    "overflow-y-auto", "p-4", "sm:p-8"
+                );
+                // 中の枠（パネル）も幅広・全画面寄りに広げる
+                const innerPanel = modal.firstElementChild;
+                if (innerPanel) {
+                    innerPanel.classList.remove("max-w-md", "max-w-lg", "max-w-xl", "max-w-2xl", "max-w-3xl");
+                    innerPanel.classList.add("w-full", "max-w-6xl", "mx-auto", "min-h-[85vh]", "flex", "flex-col", "justify-center");
+                }
+            }
+
+            // グリッドを画面幅いっぱいに広がるレスポンシブ配置に変更
+            grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 w-full mt-4";
+
             grid.innerHTML = GAME_MODES.map((m) => {
                 const isSelected = m.id === selectedGameMode;
                 return `
                     <button type="button" onclick="selectGameMode('${m.id}', true)"
-                        class="brawl-btn rounded-2xl border-2 p-3.5 sm:p-4 text-left flex items-center gap-3.5 transition cursor-pointer ${
+                        class="brawl-btn group relative rounded-3xl border-2 p-5 sm:p-6 text-left flex flex-col justify-between gap-4 min-h-[170px] sm:min-h-[200px] transition-all duration-200 cursor-pointer hover:-translate-y-1 ${
                             isSelected
-                                ? `${m.accentBorder} bg-slate-800/95 shadow-[0_0_20px_rgba(251,191,36,0.28)]`
-                                : "border-slate-700/80 bg-slate-900/85 hover:border-slate-500"
+                                ? `${m.accentBorder} bg-gradient-to-br from-slate-800 to-slate-900 shadow-[0_0_30px_rgba(251,191,36,0.35)] scale-[1.02]`
+                                : "border-slate-700/80 bg-slate-900/85 hover:border-slate-400 hover:bg-slate-800/90"
                         }">
-                        <div class="w-14 h-14 rounded-2xl border-2 ${m.iconBoxClass} flex items-center justify-center shrink-0 shadow-inner">
-                            ${m.iconHtml}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center justify-between gap-2 mb-0.5">
-                                <span class="text-sm sm:text-base font-black text-white truncate">${m.title}</span>
-                                ${isSelected ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-400 text-slate-950 shrink-0">選択中</span>` : ""}
+                        <div class="flex items-start justify-between gap-3 w-full">
+                            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-2 ${m.iconBoxClass} flex items-center justify-center shrink-0 shadow-lg text-3xl group-hover:scale-105 transition">
+                                ${m.iconHtml}
                             </div>
-                            <p class="text-[11px] sm:text-xs text-slate-300 leading-snug">${m.desc}</p>
+                            ${isSelected
+                                ? `<span class="px-3 py-1 rounded-full text-xs font-black bg-amber-400 text-slate-950 shadow shrink-0">選択中</span>`
+                                : `<span class="px-3 py-1 rounded-full text-xs font-bold border border-slate-600 text-slate-300 group-hover:border-white group-hover:text-white transition shrink-0">選ぶ</span>`
+                            }
+                        </div>
+
+                        <div class="min-w-0 w-full">
+                            <h3 class="text-lg sm:text-xl font-black text-white leading-tight mb-1.5">${m.title}</h3>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${m.desc}</p>
                         </div>
                     </button>
                 `;
             }).join("");
         }
+
+        window.selectGameMode = function (modeId, closeAfterSelect = false) {
+            selectedGameMode = modeId;
+            const mode = getSelectedModeData();
+            const titleEl = document.getElementById("selectedModeTitle");
+            const descEl = document.getElementById("selectedModeDesc");
+            const iconBox = document.getElementById("selectedModeIconBox");
+
+            if (titleEl) titleEl.textContent = mode.title;
+            if (descEl) descEl.textContent = mode.desc;
+            if (iconBox) {
+                iconBox.className = `w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 ${mode.iconBoxClass} flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition`;
+                iconBox.innerHTML = mode.iconHtml;
+            }
+
+            renderModeSelectModal();
+            if (closeAfterSelect) {
+                const modal = document.getElementById("modeSelectModal");
+                if (modal) modal.classList.add("hidden");
+            }
+        };
 
         window.selectGameMode = function (modeId, closeAfterSelect = false) {
             selectedGameMode = modeId;
