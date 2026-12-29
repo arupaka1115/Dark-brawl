@@ -345,7 +345,7 @@ window.saveSkillState = saveSkillState;
   }
 
   function isActualGameplayActive() {
-    if (isHomeLobbyVisible() || isCharDetailScreenOpen()) return false;
+    if (isHomeLobbyVisible() || (typeof isCharDetailScreenOpen === "function" && isCharDetailScreenOpen())) return false;
 
     const gs = getGameStateObj();
     const p = getBattlePlayerEntity();
