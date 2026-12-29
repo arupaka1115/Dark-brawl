@@ -1387,8 +1387,11 @@ if (shooter.isPlayer) {
                 if (killer.isPlayer) {
                     gameState.stats.kills += 1;
                     showToast(`${victim.name} を撃破！`);
+                    window.addQuestProgress?.("kill10", 1);
+                    window.recordMatchKills?.(gameState.stats.kills);
                 }
             }
+            
             if (victim.isPlayer) {
                 gameState.camera.shake = 10;
                 if (gameState.knockout.active) {
