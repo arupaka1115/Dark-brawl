@@ -4896,8 +4896,10 @@ if (typeof drawBrawlerModelOnly === "function") {
 
     // スペスキ情報・解放/装備状態
     const activeCharId = String(brawler.id || "").toLowerCase();
-    const skillObj = (typeof SPECIAL_SKILLS_DB === "object" && SPECIAL_SKILLS_DB) ? SPECIAL_SKILLS_DB[activeCharId] : null;
-    const skillState = (typeof loadSkillState === "function") ? loadSkillState() : { unlocked: {}, equipped: {} };
+    const spDb = window.SPECIAL_SKILLS_DB || (typeof SPECIAL_SKILLS_DB === "object" ? SPECIAL_SKILLS_DB : null);
+    const skillObj = spDb ? spDb[activeCharId] : null;
+    const spLoadFn = window.loadSkillState || (typeof loadSkillState === "function" ? loadSkillState : null);
+    const skillState = spLoadFn ? spLoadFn() : { unlocked: {}, equipped: {} };
     const coinBal = (typeof window.getCoinBalance === "function") ? window.getCoinBalance() : 0;
     const spCost = skillObj && typeof skillObj.cost === "number" ? skillObj.cost : 1000;
     const isSpUnlocked = !!(skillObj && skillState.unlocked && skillState.unlocked[activeCharId]);
