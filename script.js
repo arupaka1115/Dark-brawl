@@ -3597,7 +3597,6 @@ if (shooter.isPlayer) {
                 if (myCharId) {
                     window.recordCharWin?.(myCharId);
                 }
-                }
             } else {
                 badgeEl.textContent = "DEFEAT";
                 badgeEl.className = "px-2.5 py-0.5 rounded-lg text-[10px] sm:text-xs font-black tracking-widest bg-rose-500 text-white";
