@@ -201,25 +201,55 @@ window.onerror = function(msg, url, line) {
             <div class="w-20 sm:w-28 hidden sm:block"></div>
         </div>
 
-        <!-- 下側：モード選択エリア ＆ バトル開始ボタン -->
-        <div class="w-full max-w-4xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pointer-events-auto">
-            <!-- モード選択カード（アイコン・名前・説明のみ表示／タップでモード一覧モーダルを開く） -->
-            <button id="openModeSelectBtn" type="button" class="brawl-btn flex-1 bg-slate-950/90 hover:bg-slate-900/95 border-2 border-purple-500/60 hover:border-amber-400/80 backdrop-blur-md rounded-3xl p-3 sm:p-4 shadow-xl flex items-center justify-between gap-3 text-left cursor-pointer group">
-                <div class="flex items-center gap-3.5 min-w-0">
-                    <div id="selectedModeIconBox" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-cyan-600 to-blue-900 border-2 border-cyan-300/70 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition">
-                        <svg viewBox="0 0 24 24" class="w-7 h-7 text-cyan-200">
-                            <polygon points="12,2 22,9 12,22 2,9" fill="currentColor" stroke="#ffffff" stroke-width="1.5"/>
-                        </svg>
+        <!-- 下側：パス ＋ クエスト ＋ モード選択（幅を短縮） ＆ バトル開始ボタン -->
+        <div class="w-full max-w-4xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pointer-events-auto">
+
+            <!-- 左側グループ：パス ＋ クエスト ＋ 短くしたモード選択 -->
+            <div class="flex items-stretch gap-2 flex-1 min-w-0">
+
+                <!-- パスボタン（ドット絵アイコン） -->
+                <button id="openPassBtn" type="button" class="brawl-btn w-16 sm:w-20 shrink-0 bg-amber-950/90 hover:bg-amber-900/95 border-2 border-amber-400/80 backdrop-blur-md rounded-2xl p-2 shadow-xl flex flex-col items-center justify-center gap-1 cursor-pointer group">
+                    <svg viewBox="0 0 12 12" class="w-6 h-6 sm:w-7 sm:h-7 group-hover:scale-110 transition" shape-rendering="crispEdges" style="display:block; image-rendering:pixelated;">
+                        <rect x="1" y="3" width="10" height="6" fill="#ca8a04"/>
+                        <rect x="2" y="4" width="8" height="4" fill="#facc15"/>
+                        <rect x="1" y="5" width="1" height="2" fill="#451a03"/>
+                        <rect x="10" y="5" width="1" height="2" fill="#451a03"/>
+                        <rect x="5" y="5" width="2" height="2" fill="#fef08a"/>
+                    </svg>
+                    <span class="text-[10px] sm:text-xs font-black text-amber-200">パス</span>
+                </button>
+
+                <!-- クエストボタン（ドット絵アイコン） -->
+                <button id="openQuestBtn" type="button" class="brawl-btn w-16 sm:w-20 shrink-0 bg-sky-950/90 hover:bg-sky-900/95 border-2 border-sky-400/80 backdrop-blur-md rounded-2xl p-2 shadow-xl flex flex-col items-center justify-center gap-1 cursor-pointer group">
+                    <svg viewBox="0 0 12 12" class="w-6 h-6 sm:w-7 sm:h-7 group-hover:scale-110 transition" shape-rendering="crispEdges" style="display:block; image-rendering:pixelated;">
+                        <rect x="2" y="1" width="8" height="10" fill="#0284c7"/>
+                        <rect x="3" y="2" width="6" height="8" fill="#e0f2fe"/>
+                        <rect x="4" y="4" width="4" height="1" fill="#0284c7"/>
+                        <rect x="4" y="6" width="4" height="1" fill="#0284c7"/>
+                        <rect x="4" y="8" width="2" height="1" fill="#0ea5e9"/>
+                    </svg>
+                    <span class="text-[10px] sm:text-xs font-black text-sky-200">クエスト</span>
+                </button>
+
+                <!-- モード選択カード（左右幅を短く調整／既存IDはそのまま） -->
+                <button id="openModeSelectBtn" type="button" class="brawl-btn flex-1 max-w-sm bg-slate-950/90 hover:bg-slate-900/95 border-2 border-purple-500/60 hover:border-amber-400/80 backdrop-blur-md rounded-2xl p-2.5 sm:p-3 shadow-xl flex items-center justify-between gap-2 text-left cursor-pointer group min-w-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div id="selectedModeIconBox" class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-cyan-600 to-blue-900 border-2 border-cyan-300/70 flex items-center justify-center shrink-0 shadow-inner group-hover:scale-105 transition">
+                            <svg viewBox="0 0 24 24" class="w-6 h-6 text-cyan-200">
+                                <polygon points="12,2 22,9 12,22 2,9" fill="currentColor" stroke="#ffffff" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <div id="selectedModeTitle" class="text-xs sm:text-base font-black text-white truncate">ダイヤモンドハント (3 vs 3)</div>
+                            <div id="selectedModeDesc" class="text-[10px] sm:text-xs text-slate-300 line-clamp-1">中央のダイヤモンドを10個集めて15秒守り抜け！</div>
+                        </div>
                     </div>
-                    <div class="min-w-0">
-                        <div id="selectedModeTitle" class="text-sm sm:text-lg font-black text-white truncate">ダイヤモンドハント (3 vs 3)</div>
-                        <div id="selectedModeDesc" class="text-[11px] sm:text-xs text-slate-300 line-clamp-2">中央のダイヤモンドを10個集めて15秒守り抜け！</div>
+                    <div class="shrink-0 px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-600/80 text-[10px] font-black text-amber-300 group-hover:bg-amber-400 group-hover:text-slate-950 transition">
+                        変更 ▸
                     </div>
-                </div>
-                <div class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-slate-600/80 text-[10px] sm:text-xs font-black text-amber-300 group-hover:bg-amber-400 group-hover:text-slate-950 transition">
-                    変更 ▸
-                </div>
-            </button>
+                </button>
+
+            </div>
 
             <!-- バトル開始ボタン -->
             <button id="homePlayBtn" class="brawl-btn sm:w-56 py-4 px-6 rounded-3xl bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 text-slate-950 font-black text-xl tracking-wider uppercase border-2 border-amber-200 cursor-pointer shrink-0">
