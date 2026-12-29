@@ -4875,12 +4875,118 @@ if (typeof drawBrawlerModelOnly === "function") {
       </svg>
     `;
 
-    // トロ数に応じた盾アイコン（銅盾・銀盾・金盾・ダイヤ盾）
+    // ドット絵：ランク盾SVG（銅・銀・金・トップランカー［宇宙紫×白］）
+    const pixelShieldSvg = (type, size = 32) => {
+      const palettes = {
+        bronze: { out: "#451a03", edge: "#b45309", main: "#d97706", hi: "#fcd34d", core: "#92400e", star: "#fde68a" },
+        silver: { out: "#1e293b", edge: "#64748b", main: "#cbd5e1", hi: "#ffffff", core: "#94a3b8", star: "#e2e8f0" },
+        gold:   { out: "#713f12", edge: "#ca8a04", main: "#facc15", hi: "#fef08a", core: "#eab308", star: "#ffffff" },
+        cosmic: { out: "#2e1065", edge: "#9333ea", main: "#581c87", hi: "#ffffff", core: "#c084fc", star: "#e879f9" }
+      };
+      const p = palettes[type] || palettes.bronze;
+
+      const cosmicExtra = type === "cosmic" ? `
+        <rect x="3" y="4" width="1" height="1" fill="#ffffff"/>
+        <rect x="8" y="3" width="1" height="1" fill="#38bdf8"/>
+        <rect x="5" y="7" width="1" height="1" fill="#ffffff"/>
+        <rect x="7" y="8" width="1" height="1" fill="#f0abfc"/>
+        <rect x="6" y="4" width="1" height="2" fill="#e9d5ff"/>
+        <rect x="5" y="5" width="3" height="1" fill="#ffffff"/>
+      ` : `
+        <rect x="5" y="4" width="2" height="3" fill="${p.hi}"/>
+        <rect x="4" y="5" width="4" height="1" fill="${p.star}"/>
+      `;
+
+      return `
+        <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:block; image-rendering:pixelated;">
+          <rect x="2" y="1" width="8" height="1" fill="${p.out}"/>
+          <rect x="1" y="2" width="1" height="5" fill="${p.out}"/>
+          <rect x="10" y="2" width="1" height="5" fill="${p.out}"/>
+          <rect x="2" y="7" width="1" height="2" fill="${p.out}"/>
+          <rect x="9" y="7" width="1" height="2" fill="${p.out}"/>
+          <rect x="3" y="9" width="2" height="1" fill="${p.out}"/>
+          <rect x="7" y="9" width="2" height="1" fill="${p.out}"/>
+          <rect x="5" y="10" width="2" height="1" fill="${p.out}"/>
+
+          <rect x="2" y="2" width="8" height="5" fill="${p.edge}"/>
+          <rect x="3" y="7" width="6" height="2" fill="${p.edge}"/>
+          <rect x="5" y="9" width="2" height="1" fill="${p.edge}"/>
+
+          <rect x="3" y="3" width="6" height="4" fill="${p.main}"/>
+          <rect x="4" y="7" width="4" height="1" fill="${p.core}"/>
+          <rect x="5" y="8" width="2" height="1" fill="${p.core}"/>
+
+          <rect x="2" y="2" width="3" height="1" fill="${p.hi}"/>
+          <rect x="2" y="3" width="1" height="3" fill="${p.hi}"/>
+          ${cosmicExtra}
+        </svg>
+      `;
+    };
+
+    // ドット絵：スペスキアイコンSVG（キャラIDや説明に合わせて自動切替）
+    const pixelSpIconSvg = (kind = "bolt", size = 28) => {
+      if (kind === "fire") {
+        return `
+          <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:block; image-rendering:pixelated;">
+            <rect x="5" y="1" width="2" height="2" fill="#ef4444"/>
+            <rect x="4" y="3" width="4" height="2" fill="#f97316"/>
+            <rect x="3" y="5" width="6" height="3" fill="#ea580c"/>
+            <rect x="2" y="7" width="8" height="2" fill="#dc2626"/>
+            <rect x="3" y="9" width="6" height="2" fill="#991b1b"/>
+            <rect x="4" y="6" width="4" height="3" fill="#facc15"/>
+            <rect x="5" y="7" width="2" height="2" fill="#fef08a"/>
+          </svg>
+        `;
+      }
+      if (kind === "shield") {
+        return `
+          <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:block; image-rendering:pixelated;">
+            <rect x="2" y="1" width="8" height="1" fill="#0284c7"/>
+            <rect x="1" y="2" width="10" height="5" fill="#38bdf8"/>
+            <rect x="2" y="7" width="8" height="2" fill="#0ea5e9"/>
+            <rect x="4" y="9" width="4" height="2" fill="#0369a1"/>
+            <rect x="3" y="3" width="6" height="4" fill="#bae6fd"/>
+            <rect x="4" y="4" width="2" height="2" fill="#ffffff"/>
+          </svg>
+        `;
+      }
+      if (kind === "star") {
+        return `
+          <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:block; image-rendering:pixelated;">
+            <rect x="5" y="1" width="2" height="10" fill="#a855f7"/>
+            <rect x="1" y="5" width="10" height="2" fill="#a855f7"/>
+            <rect x="3" y="3" width="6" height="6" fill="#d946ef"/>
+            <rect x="4" y="4" width="4" height="4" fill="#f0abfc"/>
+            <rect x="5" y="5" width="2" height="2" fill="#ffffff"/>
+          </svg>
+        `;
+      }
+      return `
+        <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:block; image-rendering:pixelated;">
+          <rect x="6" y="1" width="3" height="2" fill="#facc15"/>
+          <rect x="4" y="3" width="4" height="2" fill="#fde047"/>
+          <rect x="3" y="5" width="6" height="2" fill="#fef08a"/>
+          <rect x="5" y="7" width="3" height="2" fill="#facc15"/>
+          <rect x="3" y="9" width="3" height="2" fill="#ca8a04"/>
+          <rect x="6" y="2" width="1" height="2" fill="#ffffff"/>
+        </svg>
+      `;
+    };
+
+    const pickSpIconKind = (cid, sk) => {
+      const txt = `${cid} ${(sk && sk.name) || ""} ${(sk && sk.desc) || ""}`;
+      if (/blaze|炎|火|燃焼|インフェルノ/.test(txt)) return "fire";
+      if (/viper|ステルス|透明|毒|星/.test(txt)) return "star";
+      if (/titan|shield|バリア|防御|盾|回復/.test(txt)) return "shield";
+      return "bolt";
+    };
+
+    // トロ数に応じたランク盾（500🏆以上はトップランカー盾：宇宙紫×白）
     const rankMeta = (() => {
-      if (trophy >= 500) return { icon: "💎", color: "#38bdf8", label: "ダイヤ盾" };
-      if (trophy >= 300) return { icon: "🥇", color: "#facc15", label: "金盾" };
-      if (trophy >= 100) return { icon: "🥈", color: "#cbd5e1", label: "銀盾" };
-      return { icon: "🥉", color: "#b87333", label: "銅盾" };
+      if (trophy >= 500) return { icon: pixelShieldSvg("cosmic", 32), color: "#c084fc", label: "トップランカー盾" };
+      if (trophy >= 300) return { icon: pixelShieldSvg("gold", 32), color: "#facc15", label: "金盾" };
+      if (trophy >= 100) return { icon: pixelShieldSvg("silver", 32), color: "#cbd5e1", label: "銀盾" };
+      return { icon: pixelShieldSvg("bronze", 32), color: "#b87333", label: "銅盾" };
     })();
 
     const speedMeta = (typeof classifyFiveStep === "function")
@@ -4894,16 +5000,18 @@ if (typeof drawBrawlerModelOnly === "function") {
     const rangeVal = stats.range || brawler.range || stats.attackRange || brawler.attackRange || "-";
     const ultChargeVal = stats.ultCharge || brawler.ultCharge || stats.chargeRate || brawler.chargeRate || stats.ultChargeRate || "-";
 
-    // スペスキ情報・解放/装備状態
+    // スペスキ情報・解放/装備状態（window. 経由でも確実に参照）
     const activeCharId = String(brawler.id || "").toLowerCase();
     const spDb = window.SPECIAL_SKILLS_DB || (typeof SPECIAL_SKILLS_DB === "object" ? SPECIAL_SKILLS_DB : null);
     const skillObj = spDb ? spDb[activeCharId] : null;
     const spLoadFn = window.loadSkillState || (typeof loadSkillState === "function" ? loadSkillState : null);
+    const spSaveFn = window.saveSkillState || (typeof saveSkillState === "function" ? saveSkillState : null);
     const skillState = spLoadFn ? spLoadFn() : { unlocked: {}, equipped: {} };
     const coinBal = (typeof window.getCoinBalance === "function") ? window.getCoinBalance() : 0;
     const spCost = skillObj && typeof skillObj.cost === "number" ? skillObj.cost : 1000;
     const isSpUnlocked = !!(skillObj && skillState.unlocked && skillState.unlocked[activeCharId]);
     const isSpEquipped = !!(skillObj && skillState.equipped && skillState.equipped[activeCharId]);
+    const spIconKind = pickSpIconKind(activeCharId, skillObj);
 
     detailModal.style.display = "flex";
     detailModal.style.background = `radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 65%, #020617 100%)`;
@@ -4930,7 +5038,7 @@ if (typeof drawBrawlerModelOnly === "function") {
       <!-- 3カラム本体 -->
       <div class="bs-detail-main-grid" style="position:relative; z-index:2;">
 
-        <!-- 左カラム：キャラ名・銅盾アイコン＆トロ数・詳細 -->
+        <!-- 左カラム：キャラ名・ドット絵ランク盾＆トロ数・詳細 -->
         <div style="display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:12px; background:rgba(2,6,23,0.72); border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; padding:18px; backdrop-filter:blur(8px); align-self:stretch;">
           <div>
             <span style="display:inline-block; background:rgba(2,6,23,0.88); border:1.5px solid ${theme.accent}; color:${theme.accent}; font-size:11px; font-weight:900; padding:2px 10px; border-radius:999px; margin-bottom:6px;">
@@ -4945,7 +5053,7 @@ if (typeof drawBrawlerModelOnly === "function") {
             style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.2), rgba(15,23,42,0.88)); border:2px solid ${rankMeta.color}; border-radius:16px; padding:10px 12px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
               <div style="display:flex; align-items:center; gap:10px;">
-                <div title="${rankMeta.label}" style="width:42px; height:42px; border-radius:12px; background:rgba(2,6,23,0.85); border:2px solid ${rankMeta.color}; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0;">
+                <div title="${rankMeta.label}" style="width:42px; height:42px; border-radius:12px; background:rgba(2,6,23,0.85); border:2px solid ${rankMeta.color}; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                   ${rankMeta.icon}
                 </div>
                 <span style="font-size:22px; font-weight:900; color:#fbbf24;">🏆 ${trophy}</span>
@@ -4984,8 +5092,8 @@ if (typeof drawBrawlerModelOnly === "function") {
           <div id="bsSpSkillTriggerBtn" style="background:linear-gradient(135deg, rgba(168,85,247,0.22), rgba(15,23,42,0.92)); border:1.5px solid ${skillObj && isSpUnlocked ? skillObj.color : "rgba(192,132,252,0.65)"}; border-radius:16px; padding:11px 14px; flex-shrink:0; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.4);">
             ${!skillObj ? `
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <div style="display:flex; align-items:center; gap:7px;">
-                  <span style="font-size:15px;">⚡</span>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  ${pixelSpIconSvg("bolt", 22)}
                   <span style="font-size:12px; font-weight:900; color:#94a3b8;">スペシャルスキル</span>
                 </div>
                 <span style="font-size:10px; font-weight:900; color:#64748b; background:rgba(30,41,59,0.9); border:1px solid #334155; padding:2px 9px; border-radius:999px;">
@@ -4994,9 +5102,9 @@ if (typeof drawBrawlerModelOnly === "function") {
               </div>
             ` : `
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <div style="display:flex; align-items:center; gap:8px;">
-                  <div style="width:36px; height:36px; border-radius:10px; background:rgba(2,6,23,0.75); border:1.5px solid ${skillObj.color}; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">
-                    ${skillObj.icon}
+                <div style="display:flex; align-items:center; gap:9px;">
+                  <div style="width:38px; height:38px; border-radius:10px; background:rgba(2,6,23,0.75); border:1.5px solid ${skillObj.color}; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    ${pixelSpIconSvg(spIconKind, 26)}
                   </div>
                   <div>
                     <div style="font-size:10px; font-weight:900; color:#e9d5ff;">スペスキ</div>
@@ -5096,10 +5204,10 @@ if (typeof drawBrawlerModelOnly === "function") {
           <button id="bsSpBigCloseBtn" type="button" style="position:absolute; top:12px; right:12px; width:34px; height:34px; border-radius:999px; background:rgba(15,23,42,0.9); border:1.5px solid #64748b; color:#e2e8f0; font-size:16px; font-weight:900; cursor:pointer;">×</button>
 
           ${skillObj ? `
-            <!-- 左：アイコン ／ 右：詳細 -->
+            <!-- 左：ドット絵大アイコン ／ 右：詳細 -->
             <div style="display:flex; gap:18px; align-items:center; flex-wrap:nowrap;">
-              <div style="width:108px; height:108px; border-radius:20px; background:rgba(2,6,23,0.85); border:2.5px solid ${skillObj.color}; box-shadow:0 0 24px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; font-size:54px; flex-shrink:0;">
-                ${skillObj.icon}
+              <div style="width:108px; height:108px; border-radius:20px; background:rgba(2,6,23,0.85); border:2.5px solid ${skillObj.color}; box-shadow:0 0 24px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                ${pixelSpIconSvg(spIconKind, 72)}
               </div>
 
               <div style="flex:1; display:flex; flex-direction:column; gap:6px; padding-right:26px;">
@@ -5142,7 +5250,7 @@ if (typeof drawBrawlerModelOnly === "function") {
     function renderSpBigButtons() {
       if (!spBtnSlot || !skillObj) return;
       const latestCoin = (typeof window.getCoinBalance === "function") ? window.getCoinBalance() : 0;
-      const latestState = (typeof loadSkillState === "function") ? loadSkillState() : { unlocked: {}, equipped: {} };
+      const latestState = spLoadFn ? spLoadFn() : { unlocked: {}, equipped: {} };
       const unlocked = !!(latestState.unlocked && latestState.unlocked[activeCharId]);
       const equipped = !!(latestState.equipped && latestState.equipped[activeCharId]);
       if (spCoinText) spCoinText.textContent = latestCoin.toLocaleString();
@@ -5157,9 +5265,10 @@ if (typeof drawBrawlerModelOnly === "function") {
         if (eqBtn) {
           eqBtn.onclick = (e) => {
             e.stopPropagation();
-            const st = loadSkillState();
+            if (!spLoadFn || !spSaveFn) return;
+            const st = spLoadFn();
             st.equipped[activeCharId] = !st.equipped[activeCharId];
-            saveSkillState(st);
+            spSaveFn(st);
             renderSpBigButtons();
           };
         }
@@ -5205,12 +5314,12 @@ if (typeof drawBrawlerModelOnly === "function") {
           confirmBtn.onclick = (e) => {
             e.stopPropagation();
             const curCoin = (typeof window.getCoinBalance === "function") ? window.getCoinBalance() : 0;
-            if (curCoin < spCost) return;
+            if (curCoin < spCost || !spLoadFn || !spSaveFn) return;
             window.setCoinBalance(curCoin - spCost);
-            const st = loadSkillState();
+            const st = spLoadFn();
             st.unlocked[activeCharId] = true;
             st.equipped[activeCharId] = true;
-            saveSkillState(st);
+            spSaveFn(st);
             confirmPurchaseStep = false;
             renderSpBigButtons();
           };
@@ -5273,9 +5382,7 @@ if (typeof drawBrawlerModelOnly === "function") {
       e.stopPropagation();
       openBrawlerTrophyRewardsModal(brawler);
     });
-  }
-
-  
+  } 
   function buildTrophyRewardSteps(brawler) {
     const title500 = getBrawler500Title(brawler);
     const steps = [];
