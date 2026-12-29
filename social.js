@@ -4850,12 +4850,28 @@ if (typeof drawBrawlerModelOnly === "function") {
     const next10Milestone = Math.min(500, (Math.floor(trophy / 10) + 1) * 10);
     const pctTo500 = Math.min(100, Math.round((trophy / 500) * 100));
 
+    // トロ数に応じた盾アイコン（銅盾・銀盾・金盾・ダイヤ盾）
+    const rankMeta = (() => {
+      if (trophy >= 500) return { icon: "💎", color: "#38bdf8", label: "ダイヤ盾" };
+      if (trophy >= 300) return { icon: "🥇", color: "#facc15", label: "金盾" };
+      if (trophy >= 100) return { icon: "🥈", color: "#cbd5e1", label: "銀盾" };
+      return { icon: "🥉", color: "#b87333", label: "銅盾" };
+    })();
+
+    const speedMeta = (typeof classifyFiveStep === "function")
+      ? classifyFiveStep(stats.speed)
+      : { label: String(stats.speed || "普通"), step: 3, color: "#38bdf8" };
+    const reloadMeta = (typeof classifyFiveStep === "function")
+      ? classifyFiveStep(stats.reload)
+      : { label: String(stats.reload || "普通"), step: 3, color: "#fbbf24" };
+
     detailModal.style.display = "flex";
     detailModal.style.background = `radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 65%, #020617 100%)`;
     detailModal.innerHTML = `
       <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.32; pointer-events:none;"></div>
       <div style="position:absolute; inset:0; background:${theme.pattern}; pointer-events:none;"></div>
 
+      <!-- 上部ヘッダー -->
       <div style="position:relative; z-index:10; display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:rgba(2,6,23,0.86); border-bottom:2px solid ${theme.accent}; flex-shrink:0;">
         <button id="bsDetailCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:13px; padding:7px 14px; border-radius:12px; cursor:pointer;">
           ◀ 一覧へ戻る
@@ -4871,110 +4887,149 @@ if (typeof drawBrawlerModelOnly === "function") {
         </button>
       </div>
 
+      <!-- 3カラム本体 -->
       <div class="bs-detail-main-grid" style="position:relative; z-index:2;">
-        <div style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:12px; background:rgba(2,6,23,0.72); border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; padding:18px; backdrop-filter:blur(8px);">
-          <div style="display:flex; align-items:center; gap:12px; width:100%;">
-            <div style="width:62px; height:62px; border-radius:14px; overflow:hidden; border:2px solid ${theme.accent}; background:${theme.cardBg}; padding:3px; box-sizing:border-box; flex-shrink:0;">
-              ${buildPixelPortraitSvg(brawler.id)}
-            </div>
-            <div>
-              <span style="display:inline-block; background:rgba(2,6,23,0.88); border:1.5px solid ${theme.accent}; color:${theme.accent}; font-size:11px; font-weight:900; padding:2px 10px; border-radius:999px; margin-bottom:4px;">
-                ${categoryText}
-              </span>
-              <div style="font-size:clamp(24px, 3.2vw, 32px); font-weight:900; color:#ffffff; text-shadow:0 3px 12px rgba(0,0,0,0.8); line-height:1.1;">
-                ${brawler.name}
-              </div>
+
+        <!-- 左カラム：キャラ名・銅盾アイコン＆トロ数・詳細 -->
+        <div style="display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:12px; background:rgba(2,6,23,0.72); border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; padding:18px; backdrop-filter:blur(8px); align-self:stretch;">
+          <div>
+            <span style="display:inline-block; background:rgba(2,6,23,0.88); border:1.5px solid ${theme.accent}; color:${theme.accent}; font-size:11px; font-weight:900; padding:2px 10px; border-radius:999px; margin-bottom:6px;">
+              ${categoryText}
+            </span>
+            <div style="font-size:clamp(24px, 3.2vw, 32px); font-weight:900; color:#ffffff; text-shadow:0 3px 12px rgba(0,0,0,0.8); line-height:1.1;">
+              ${brawler.name}
             </div>
           </div>
 
-          <div style="font-size:12px; font-weight:800; color:#cbd5e1; line-height:1.4;">
-            ${brawler.tagline || ""}
-          </div>
-
+          <!-- 銅盾アイコン ＋ 右にトロ数（クリックで報酬モーダル） -->
           <button id="bsOpenTrophyRewardsBtn" type="button"
-            style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.24), rgba(180,83,9,0.35)); border:2px solid #f59e0b; border-radius:16px; padding:12px 14px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45);">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <span style="font-size:22px; font-weight:900; color:#fbbf24;">🏆 ${trophy}</span>
+            style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.2), rgba(15,23,42,0.88)); border:2px solid ${rankMeta.color}; border-radius:16px; padding:10px 12px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div title="${rankMeta.label}" style="width:42px; height:42px; border-radius:12px; background:rgba(2,6,23,0.85); border:2px solid ${rankMeta.color}; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0;">
+                  ${rankMeta.icon}
+                </div>
+                <span style="font-size:22px; font-weight:900; color:#fbbf24;">🏆 ${trophy}</span>
+              </div>
               <span style="background:#fbbf24; color:#090d16; font-size:10px; font-weight:900; padding:3px 9px; border-radius:999px;">
-                報酬を見る ▸
+                報酬 ▸
               </span>
             </div>
 
-            <div style="width:100%; height:7px; background:rgba(2,6,23,0.8); border-radius:999px; overflow:hidden; margin-bottom:6px;">
+            <div style="width:100%; height:6px; background:rgba(2,6,23,0.8); border-radius:999px; overflow:hidden; margin:8px 0 5px;">
               <div style="width:${pctTo500}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
             </div>
-
-            <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; color:#fef08a;">
-              <span>10🏆ごと: 🎒ダークアワード (次:${next10Milestone}🏆)</span>
-              <span>500🏆フレーズ</span>
+            <div style="font-size:10px; font-weight:800; color:#fef08a;">
+              次報酬: ${next10Milestone}🏆 / 500🏆で「${title500}」
             </div>
           </button>
 
-          <div style="width:100%; background:rgba(15,23,42,0.85); border:1px dashed ${trophy >= 500 ? "#fde047" : "rgba(148,163,184,0.35)"}; border-radius:12px; padding:9px 12px;">
-            <div style="font-size:10px; font-weight:900; color:${trophy >= 500 ? "#fde047" : "#94a3b8"};">
-              👑 500🏆 限定フレーズ ${trophy >= 500 ? "【解放済み！】" : `（あと ${500 - trophy} 🏆）`}
-            </div>
-            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-top:2px;">
-              「${title500}」
-            </div>
+          <!-- 詳細 -->
+          <div style="width:100%; flex:1; background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:12px; font-size:12.5px; font-weight:700; color:#e2e8f0; line-height:1.6; overflow-y:auto;">
+            ${brawler.tagline || brawler.desc || "キャラクターの詳細情報です。"}
           </div>
         </div>
 
+        <!-- 中央カラム：キャラ表示 -->
         <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; height:100%; min-height:210px;">
           <div style="position:absolute; width:220px; height:220px; border-radius:999px; background:radial-gradient(circle, ${theme.glow}, transparent 70%); pointer-events:none;"></div>
-<div id="bsSpinningHeroBox" class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
+          <div id="bsSpinningHeroBox" class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
             ${getBrawlerMainSvgHtml(brawler)}
           </div>
           <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
         </div>
 
-        <div style="max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right:2px;">
-          <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:10px 14px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <span style="font-size:12px; font-weight:900; color:#4ade80;">❤️ 体力（HP）</span>
-              <span style="font-size:18px; font-weight:900; color:#ffffff;">${hpNum.toLocaleString()}</span>
+        <!-- 右カラム：スペスキ（HPの上）＋ HP・攻撃力・リロード速度・足の速さ（押すと詳細展開） -->
+        <div style="max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:9px; padding-right:2px;">
+
+          <!-- スペスキ（HPの上） -->
+          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.55); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:2px;">
+              <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 スペスキ（ウルト）</span>
+              <span style="background:rgba(250,204,21,0.22); border:1px solid #facc15; color:#fef08a; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">
+                ⚡ 火力：${stats.ultPower || "-"}
+              </span>
             </div>
-            <div style="width:100%; height:7px; background:#1e293b; border-radius:999px; overflow:hidden;">
-              <div style="width:${hpBarPct}%; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80);"></div>
+            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:2px;">${brawler.ultName || ""}</div>
+            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.ultDesc || ""}</div>
+          </div>
+
+          <!-- HP（クリックで詳細展開） -->
+          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(74,222,128,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; font-weight:900; color:#4ade80;">❤️ HP</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:17px; font-weight:900; color:#ffffff;">${hpNum.toLocaleString()}</span>
+                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
+              </div>
+            </div>
+            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
+              <div style="width:100%; height:7px; background:#1e293b; border-radius:999px; overflow:hidden; margin-bottom:5px;">
+                <div style="width:${hpBarPct}%; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80);"></div>
+              </div>
+              <div style="font-size:11px; color:#cbd5e1;">最大体力：${hpNum.toLocaleString()}</div>
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
-            <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.4); border-radius:14px; padding:9px 11px;">
-              <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:3px;">👟 移動速度</div>
-              ${renderFiveStepScale(stats.speed)}
+          <!-- 攻撃力（クリックで詳細展開） -->
+          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(244,63,94,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; font-weight:900; color:#fb7185;">💥 攻撃力</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:17px; font-weight:900; color:#ffffff;">${stats.power || "-"}</span>
+                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
+              </div>
             </div>
+            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
+              <div style="font-size:13px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.attackName || ""}</div>
+              <div style="font-size:11px; color:#cbd5e1; line-height:1.45;">${brawler.attackDesc || ""}</div>
+            </div>
+          </div>
 
-            <div style="background:rgba(15,23,42,0.9); border:1px solid rgba(251,191,36,0.4); border-radius:14px; padding:9px 11px;">
-              <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:3px;">🔄 リロード速度</div>
+          <!-- リロード速度（クリックで詳細展開） -->
+          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(251,191,36,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; font-weight:900; color:#fbbf24;">🔄 リロード速度</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:16px; font-weight:900; color:${reloadMeta.color};">${reloadMeta.label}</span>
+                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
+              </div>
+            </div>
+            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
               ${renderFiveStepScale(stats.reload)}
             </div>
           </div>
 
-          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(244,63,94,0.45); border-left:5px solid #f43f5e; border-radius:14px; padding:10px 13px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
-              <span style="font-size:11px; font-weight:900; color:#fb7185;">🔴 通常攻撃</span>
-              <span style="background:rgba(244,63,94,0.22); border:1px solid #f43f5e; color:#fecdd3; font-size:11px; font-weight:900; padding:2px 8px; border-radius:999px;">
-                💥 火力：${stats.power || "-"}
-              </span>
+          <!-- 足の速さ（クリックで詳細展開） -->
+          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(56,189,248,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; font-weight:900; color:#38bdf8;">👟 足の速さ</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:16px; font-weight:900; color:${speedMeta.color};">${speedMeta.label}</span>
+                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
+              </div>
             </div>
-            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.attackName || ""}</div>
-            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.attackDesc || ""}</div>
+            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
+              ${renderFiveStepScale(stats.speed)}
+            </div>
           </div>
 
-          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.45); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:3px;">
-              <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 ウルト（必殺技）</span>
-              <span style="background:rgba(250,204,21,0.22); border:1px solid #facc15; color:#fef08a; font-size:11px; font-weight:900; padding:2px 8px; border-radius:999px;">
-                ⚡ 火力：${stats.ultPower || "-"}
-              </span>
-            </div>
-            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.ultName || ""}</div>
-            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.ultDesc || ""}</div>
-          </div>
         </div>
       </div>
     `;
+
+    // 4つのステータスを押したら細かい詳細を開閉
+    detailModal.querySelectorAll(".bs-stat-accordion").forEach((card) => {
+      card.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const extra = card.querySelector(".bs-stat-extra");
+        const arrow = card.querySelector(".bs-stat-arrow");
+        if (!extra) return;
+        const isOpen = extra.style.display === "block";
+        extra.style.display = isOpen ? "none" : "block";
+        if (arrow) arrow.textContent = isOpen ? "▾" : "▴";
+      });
+    });
 
     document.getElementById("bsDetailCloseBtn").addEventListener("click", (e) => {
       e.preventDefault();
