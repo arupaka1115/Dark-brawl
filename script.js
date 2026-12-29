@@ -3571,6 +3571,21 @@ if (shooter.isPlayer) {
                     : gameState.knockout.active
                     ? "ノックアウト5本勝負で先に3本先取した！"
                     : "ダイヤモンドを守り抜き、闇のアリーナを制覇！";
+                // ▼ クエスト進捗の記録（勝利時）
+                if (gameState.dangerZone.active) {
+                    window.addQuestProgress?.("zoneWin3", 1); // 2番：危険地帯で勝利
+                } else if (gameState.knockout.active) {
+                    window.addQuestProgress?.("koWin3", 1);   // 5番：ノックアウトで勝利
+                } else if (!gameState.soccer.active) {
+                    window.addQuestProgress?.("gemWin3", 1);  // 4番：ダイヤハントで勝利
+                }
+
+                // 3番：特定キャラでの勝利記録
+                const myFighter = gameState.fighters?.find(f => f.isPlayer);
+                const myRole = myFighter?.role || gameState.selectedRole;
+                if (myRole) {
+                    window.recordCharWin?.(myRole);
+                }
             } else {
                 badgeEl.textContent = "DEFEAT";
                 badgeEl.className = "px-2.5 py-0.5 rounded-lg text-[10px] sm:text-xs font-black tracking-widest bg-rose-500 text-white";
