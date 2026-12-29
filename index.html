@@ -726,11 +726,13 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
 });
 
 // ==========================================================================
-// パス画面 ＆ クエスト画面（モーダル）
+// バトルパス ＆ クエスト画面（全画面表示・進捗連動・自動保存）
 // ==========================================================================
 (function () {
-  const pixelCoinMini = (size = 16) => `
-    <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:inline-block; vertical-align:middle; image-rendering:pixelated;">
+  const PASS_STORAGE_KEY = "bs_pass_quest_state_v1";
+
+  const pixelCoinMini = (size = 18) => `
+    <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:inline-block; vertical-align:middle; image-rendering:pixelated; flex-shrink:0;">
       <rect x="3" y="0" width="6" height="1" fill="#78350f"/>
       <rect x="1" y="1" width="2" height="1" fill="#78350f"/>
       <rect x="9" y="1" width="2" height="1" fill="#78350f"/>
@@ -747,106 +749,232 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     </svg>
   `;
 
-  // --- パス画面 ---
+  // バトルパス報酬テーブル（500XPごとに1ティア進む）
+  const PASS_TIERS = [
+    { tier: 1, reward: 200 },
+    { tier: 2, reward: 300 },
+    { tier: 3, reward: 500 },
+    { tier: 4, reward: 400 },
+    { tier: 5, reward: 800 },
+    { tier: 6, reward: 600 },
+    { tier: 7, reward: 1000 },
+    { tier: 8, reward: 800 },
+    { tier: 9, reward: 1200 },
+    { tier: 10, reward: 2000 }
+  ];
+
+  // 初期クエスト定義（1つ達成で 500 XP もらえる）
+  const DEFAULT_QUESTS = [
+    { id: "win3",   title: "バトルに3回勝利する",     cur: 0, max: 3,  xp: 500, claimed: false },
+    { id: "kill10", title: "敵を10体倒す",           cur: 0, max: 10, xp: 500, claimed: false },
+    { id: "ult5",   title: "ウルトを5回発動する",     cur: 0, max: 5,  xp: 500, claimed: false },
+    { id: "play5",  title: "バトルを5回プレイする",   cur: 0, max: 5,  xp: 500, claimed: false }
+  ];
+
+  function loadPassState() {
+    try {
+      const raw = localStorage.getItem(PASS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.xp === "number" && Array.isArray(parsed.quests)) {
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return {
+      xp: 0,
+      claimedTiers: {},
+      quests: DEFAULT_QUESTS.map(q => ({ ...q }))
+    };
+  }
+
+  function savePassState(st) {
+    try {
+      localStorage.setItem(PASS_STORAGE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  // ★ ゲーム側からクエスト進捗を進めるためのグローバル関数
+  // 使い方: window.addQuestProgress("win3", 1); / ("kill10", 1) / ("ult5", 1) / ("play5", 1)
+  window.addQuestProgress = function (questId, amount = 1) {
+    const st = loadPassState();
+    const q = st.quests.find(item => item.id === questId);
+    if (!q || q.claimed) return;
+    q.cur = Math.min(q.max, q.cur + amount);
+    savePassState(st);
+  };
+
+  // --- バトルパス画面（全画面） ---
   window.openPassModal = function () {
     let modal = document.getElementById("bsPassModal");
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "bsPassModal";
-      modal.style.cssText = "display:none; position:fixed; inset:0; z-index:10090; background:rgba(2,6,23,0.82); backdrop-filter:blur(6px); align-items:center; justify-content:center; padding:16px; box-sizing:border-box;";
+      modal.style.cssText = "display:none; position:fixed; inset:0; z-index:10090; background:linear-gradient(155deg,#1e1b4b 0%,#0f172a 55%,#020617 100%); flex-direction:column; color:#fff; box-sizing:border-box;";
       document.body.appendChild(modal);
     }
 
-    const coinBal = typeof window.getCoinBalance === "function" ? window.getCoinBalance() : 0;
-    const tiers = [
-      { tier: 1, req: 100, reward: 200, claimed: false },
-      { tier: 2, req: 250, reward: 300, claimed: false },
-      { tier: 3, req: 500, reward: 500, claimed: false },
-      { tier: 4, req: 800, reward: 800, claimed: false },
-      { tier: 5, req: 1200, reward: 1000, claimed: false }
-    ];
+    function renderPass() {
+      const st = loadPassState();
+      const coinBal = typeof window.getCoinBalance === "function" ? window.getCoinBalance() : 0;
+      const currentTier = Math.floor(st.xp / 500);
+      const xpInTier = st.xp % 500;
+      const tierPct = Math.min(100, Math.round((xpInTier / 500) * 100));
 
-    modal.innerHTML = `
-      <div style="width:min(680px, 95vw); background:linear-gradient(155deg,#1e1b4b 0%,#0f172a 100%); border:2.5px solid #facc15; border-radius:24px; padding:20px; box-shadow:0 20px 50px rgba(0,0,0,0.85); color:#fff;">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span style="font-size:20px; font-weight:900; color:#fde047;">バトルパス</span>
-            <span style="font-size:12px; font-weight:800; color:#e2e8f0; background:rgba(255,255,255,0.1); padding:3px 10px; border-radius:999px;">
-              所持 ${pixelCoinMini(14)} ${coinBal.toLocaleString()}
-            </span>
+      modal.innerHTML = `
+        <!-- 上部ヘッダー -->
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:rgba(2,6,23,0.88); border-bottom:2px solid #facc15; flex-shrink:0;">
+          <button id="bsPassCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#fff; font-weight:900; font-size:13px; padding:8px 16px; border-radius:12px; cursor:pointer;">
+            ◀ ロビーへ戻る
+          </button>
+
+          <div style="font-size:18px; font-weight:900; color:#fde047; letter-spacing:1px;">バトルパス</div>
+
+          <div style="display:flex; align-items:center; gap:8px; background:rgba(15,23,42,0.9); border:1.5px solid #facc15; border-radius:999px; padding:5px 14px; font-size:13px; font-weight:900; color:#fde047;">
+            ${pixelCoinMini(16)}
+            <span>${coinBal.toLocaleString()}</span>
           </div>
-          <button id="bsPassCloseBtn" type="button" style="width:34px; height:34px; border-radius:999px; background:#1e293b; border:1.5px solid #64748b; color:#fff; font-weight:900; font-size:16px; cursor:pointer;">×</button>
         </div>
 
-        <div style="display:flex; gap:12px; overflow-x:auto; padding-bottom:8px;">
-          ${tiers.map(t => `
-            <div style="min-width:120px; background:rgba(15,23,42,0.85); border:2px solid #ca8a04; border-radius:16px; padding:12px; text-align:center; flex-shrink:0;">
-              <div style="font-size:11px; font-weight:900; color:#fde047; margin-bottom:6px;">TIER ${t.tier}</div>
-              <div style="margin:8px 0;">${pixelCoinMini(30)}</div>
-              <div style="font-size:14px; font-weight:900; color:#fff; margin-bottom:8px;">${t.reward}</div>
-              <div style="font-size:10px; color:#94a3b8; font-weight:800;">必要XP: ${t.req}</div>
-            </div>
-          `).join("")}
+        <!-- 進捗バー（500XPごとに1ティア進む） -->
+        <div style="padding:14px 20px; background:rgba(15,23,42,0.75); border-bottom:1px solid rgba(255,255,255,0.12); flex-shrink:0;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-size:13px; font-weight:900;">
+            <span style="color:#fde047;">現在 TIER ${currentTier}</span>
+            <span style="color:#e2e8f0;">次のティアまで ${xpInTier} / 500 XP（累計 ${st.xp} XP）</span>
+          </div>
+          <div style="width:100%; height:14px; background:rgba(2,6,23,0.9); border-radius:999px; overflow:hidden; border:1px solid rgba(250,204,21,0.4);">
+            <div style="width:${tierPct}%; height:100%; background:linear-gradient(90deg,#f59e0b,#fde047); transition:width 0.25s ease;"></div>
+          </div>
         </div>
-      </div>
-    `;
 
+        <!-- ティア一覧（横スクロール） -->
+        <div style="flex:1; display:flex; align-items:center; overflow-x:auto; padding:24px 20px; gap:16px;">
+          ${PASS_TIERS.map(t => {
+            const reqXp = t.tier * 500;
+            const unlocked = st.xp >= reqXp;
+            const claimed = !!st.claimedTiers[t.tier];
+            return `
+              <div style="min-width:150px; height:240px; background:${unlocked ? "linear-gradient(180deg, rgba(161,98,7,0.45), rgba(15,23,42,0.95))" : "rgba(15,23,42,0.72)"}; border:2.5px solid ${claimed ? "#22c55e" : (unlocked ? "#facc15" : "#334155")}; border-radius:20px; padding:16px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; flex-shrink:0; box-shadow:0 10px 26px rgba(0,0,0,0.45);">
+                <div style="font-size:13px; font-weight:900; color:${unlocked ? "#fde047" : "#94a3b8"};">TIER ${t.tier}</div>
+
+                <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+                  ${pixelCoinMini(42)}
+                  <div style="font-size:18px; font-weight:900; color:#fff;">${t.reward}</div>
+                </div>
+
+                <div style="font-size:11px; font-weight:800; color:#cbd5e1;">必要: ${reqXp} XP</div>
+
+                ${claimed
+                  ? `<div style="width:100%; text-align:center; padding:8px 0; border-radius:10px; background:#14532d; border:1px solid #4ade80; font-size:12px; font-weight:900; color:#86efac;">受取済</div>`
+                  : unlocked
+                    ? `<button data-claim-tier="${t.tier}" data-reward="${t.reward}" type="button" style="width:100%; padding:8px 0; border-radius:10px; background:linear-gradient(180deg,#facc15,#ca8a04); border:2px solid #fef08a; font-size:13px; font-weight:900; color:#090d16; cursor:pointer;">受け取る</button>`
+                    : `<div style="width:100%; text-align:center; padding:8px 0; border-radius:10px; background:rgba(30,41,59,0.9); border:1px solid #475569; font-size:11px; font-weight:900; color:#64748b;">ロック中</div>`
+                }
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      document.getElementById("bsPassCloseBtn").onclick = () => { modal.style.display = "none"; };
+      modal.querySelectorAll("[data-claim-tier]").forEach(btn => {
+        btn.onclick = () => {
+          const tier = Number(btn.getAttribute("data-claim-tier"));
+          const reward = Number(btn.getAttribute("data-reward"));
+          const curSt = loadPassState();
+          if (curSt.claimedTiers[tier]) return;
+          curSt.claimedTiers[tier] = true;
+          savePassState(curSt);
+          if (typeof window.getCoinBalance === "function" && typeof window.setCoinBalance === "function") {
+            window.setCoinBalance(window.getCoinBalance() + reward);
+          }
+          renderPass();
+        };
+      });
+    }
+
+    renderPass();
     modal.style.display = "flex";
-    document.getElementById("bsPassCloseBtn").onclick = () => { modal.style.display = "none"; };
-    modal.onclick = (e) => { if (e.target === modal) modal.style.display = "none"; };
   };
 
-  // --- クエスト画面 ---
+  // --- クエスト画面（全画面） ---
   window.openQuestModal = function () {
     let modal = document.getElementById("bsQuestModal");
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "bsQuestModal";
-      modal.style.cssText = "display:none; position:fixed; inset:0; z-index:10090; background:rgba(2,6,23,0.82); backdrop-filter:blur(6px); align-items:center; justify-content:center; padding:16px; box-sizing:border-box;";
+      modal.style.cssText = "display:none; position:fixed; inset:0; z-index:10090; background:linear-gradient(155deg,#0c4a6e 0%,#0f172a 55%,#020617 100%); flex-direction:column; color:#fff; box-sizing:border-box;";
       document.body.appendChild(modal);
     }
 
-    const quests = [
-      { title: "バトルに3回勝利する", cur: 1, max: 3, reward: 200 },
-      { title: "敵を10体倒す", cur: 4, max: 10, reward: 300 },
-      { title: "ウルトを5回発動する", cur: 2, max: 5, reward: 150 }
-    ];
+    function renderQuests() {
+      const st = loadPassState();
+      const currentTier = Math.floor(st.xp / 500);
 
-    modal.innerHTML = `
-      <div style="width:min(560px, 95vw); background:linear-gradient(155deg,#0c4a6e 0%,#0f172a 100%); border:2.5px solid #38bdf8; border-radius:24px; padding:20px; box-shadow:0 20px 50px rgba(0,0,0,0.85); color:#fff;">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-          <span style="font-size:20px; font-weight:900; color:#bae6fd;">クエスト</span>
-          <button id="bsQuestCloseBtn" type="button" style="width:34px; height:34px; border-radius:999px; background:#1e293b; border:1.5px solid #64748b; color:#fff; font-weight:900; font-size:16px; cursor:pointer;">×</button>
+      modal.innerHTML = `
+        <!-- 上部ヘッダー -->
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:rgba(2,6,23,0.88); border-bottom:2px solid #38bdf8; flex-shrink:0;">
+          <button id="bsQuestCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#fff; font-weight:900; font-size:13px; padding:8px 16px; border-radius:12px; cursor:pointer;">
+            ◀ ロビーへ戻る
+          </button>
+
+          <div style="font-size:18px; font-weight:900; color:#bae6fd; letter-spacing:1px;">クエスト</div>
+
+          <div style="background:rgba(15,23,42,0.9); border:1.5px solid #38bdf8; border-radius:999px; padding:5px 14px; font-size:12px; font-weight:900; color:#bae6fd;">
+            パス TIER ${currentTier}（${st.xp} XP）
+          </div>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          ${quests.map(q => {
+        <!-- クエスト一覧 -->
+        <div style="flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:12px; max-width:860px; width:100%; margin:0 auto; box-sizing:border-box;">
+          ${st.quests.map(q => {
             const pct = Math.min(100, Math.round((q.cur / q.max) * 100));
+            const done = q.cur >= q.max;
             return `
-              <div style="background:rgba(15,23,42,0.88); border:1.5px solid rgba(56,189,248,0.45); border-radius:14px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                <div style="flex:1;">
-                  <div style="font-size:13px; font-weight:900; color:#fff; margin-bottom:6px;">${q.title}</div>
-                  <div style="width:100%; height:8px; background:rgba(2,6,23,0.8); border-radius:999px; overflow:hidden;">
-                    <div style="width:${pct}%; height:100%; background:linear-gradient(90deg,#0284c7,#38bdf8);"></div>
+              <div style="background:rgba(15,23,42,0.88); border:2px solid ${q.claimed ? "#22c55e" : (done ? "#facc15" : "rgba(56,189,248,0.45)")}; border-radius:16px; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+                <div style="flex:1; min-width:0;">
+                  <div style="font-size:15px; font-weight:900; color:#fff; margin-bottom:8px;">${q.title}</div>
+                  <div style="width:100%; height:10px; background:rgba(2,6,23,0.85); border-radius:999px; overflow:hidden;">
+                    <div style="width:${pct}%; height:100%; background:${done ? "linear-gradient(90deg,#f59e0b,#fde047)" : "linear-gradient(90deg,#0284c7,#38bdf8)"}; transition:width 0.25s ease;"></div>
                   </div>
-                  <div style="font-size:10px; font-weight:800; color:#94a3b8; margin-top:4px;">${q.cur} / ${q.max}</div>
+                  <div style="font-size:11px; font-weight:800; color:#94a3b8; margin-top:5px;">進捗: ${q.cur} / ${q.max}</div>
                 </div>
-                <div style="display:flex; align-items:center; gap:5px; background:rgba(250,204,21,0.16); border:1px solid #facc15; border-radius:10px; padding:6px 10px; font-size:12px; font-weight:900; color:#fde047; shrink:0;">
-                  ${pixelCoinMini(14)} ${q.reward}
+
+                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                  <div style="font-size:12px; font-weight:900; color:#fde047;">+${q.xp} XP</div>
+                  ${q.claimed
+                    ? `<div style="padding:7px 14px; border-radius:10px; background:#14532d; border:1px solid #4ade80; font-size:12px; font-weight:900; color:#86efac;">受取済</div>`
+                    : done
+                      ? `<button data-claim-quest="${q.id}" type="button" style="padding:8px 16px; border-radius:10px; background:linear-gradient(180deg,#facc15,#ca8a04); border:2px solid #fef08a; font-size:13px; font-weight:900; color:#090d16; cursor:pointer;">XP受取 (+1ティア)</button>`
+                      : `<div style="padding:7px 14px; border-radius:10px; background:rgba(30,41,59,0.9); border:1px solid #475569; font-size:11px; font-weight:900; color:#94a3b8;">進行中</div>`
+                  }
                 </div>
               </div>
             `;
           }).join("")}
         </div>
-      </div>
-    `;
+      `;
 
+      document.getElementById("bsQuestCloseBtn").onclick = () => { modal.style.display = "none"; };
+      modal.querySelectorAll("[data-claim-quest]").forEach(btn => {
+        btn.onclick = () => {
+          const qid = btn.getAttribute("data-claim-quest");
+          const curSt = loadPassState();
+          const q = curSt.quests.find(item => item.id === qid);
+          if (!q || q.claimed || q.cur < q.max) return;
+          q.claimed = true;
+          curSt.xp += q.xp; // 500XP 加算 → 自動でバトルパスが1ティア進む
+          savePassState(curSt);
+          renderQuests();
+        };
+      });
+    }
+
+    renderQuests();
     modal.style.display = "flex";
-    document.getElementById("bsQuestCloseBtn").onclick = () => { modal.style.display = "none"; };
-    modal.onclick = (e) => { if (e.target === modal) modal.style.display = "none"; };
   };
 
-  // ボタンにクリックイベントを登録
+  // ロビー下部ボタンにクリックイベントを登録
   document.getElementById("openPassBtn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     window.openPassModal();
