@@ -1138,7 +1138,7 @@ if (shooter.isPlayer) {
                 if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.dashAngle = angle;
-                shooter.dashTimer = 0.6;
+                shooter.dashTimer = 0.8;
                 shooter.dashSpeed = 1250;
                 shooter.dashHitIds.clear();
                 shooter.dashType = "eric_ult";
@@ -1173,7 +1173,7 @@ if (shooter.isPlayer) {
                     type: "frost_ult",
                     x: targetX,
                     y: targetY,
-                    radius: 215, // 3分の2に縮小
+                    radius: 215,
                     damagePerSec: 250,
                     life: 7.0,
                     maxLife: 7.0,
