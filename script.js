@@ -2180,6 +2180,7 @@ if (shooter.isPlayer) {
                 } else {
                     // 青チーム得点！
                     sc.blueGoals += 1;
+                    window.addQuestProgress?.("soccerGoal5", 1);
                     sc.lastConcedingTeam = "red";
                     document.getElementById("blueGemCount").textContent = sc.blueGoals;
                     gameState.camera.shake = 12;
