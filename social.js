@@ -4901,7 +4901,6 @@ if (typeof drawBrawlerModelOnly === "function") {
             </div>
           </div>
 
-          <!-- 銅盾アイコン ＋ 右にトロ数（クリックで報酬モーダル） -->
           <button id="bsOpenTrophyRewardsBtn" type="button"
             style="width:100%; text-align:left; background:linear-gradient(135deg, rgba(245,158,11,0.2), rgba(15,23,42,0.88)); border:2px solid ${rankMeta.color}; border-radius:16px; padding:10px 12px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.45);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
@@ -4924,7 +4923,6 @@ if (typeof drawBrawlerModelOnly === "function") {
             </div>
           </button>
 
-          <!-- 詳細 -->
           <div style="width:100%; flex:1; background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.12); border-radius:14px; padding:12px; font-size:12.5px; font-weight:700; color:#e2e8f0; line-height:1.6; overflow-y:auto;">
             ${brawler.tagline || brawler.desc || "キャラクターの詳細情報です。"}
           </div>
@@ -4939,11 +4937,11 @@ if (typeof drawBrawlerModelOnly === "function") {
           <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
         </div>
 
-        <!-- 右カラム：スペスキ（HPの上）＋ HP・攻撃力・リロード速度・足の速さ（押すと詳細展開） -->
-        <div style="max-height:100%; overflow-y:auto; display:flex; flex-direction:column; gap:9px; padding-right:2px;">
+        <!-- 右カラム：右上スペスキ ＋ 真ん中下に透過薄灰色の大きな四角（HP＋2x2十字） -->
+        <div style="display:flex; flex-direction:column; gap:10px; align-self:stretch; justify-content:flex-start; padding-top:4px; overflow-y:auto;">
 
-          <!-- スペスキ（HPの上） -->
-          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.55); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px;">
+          <!-- 全体の右上：スペスキ -->
+          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.55); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px; flex-shrink:0;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:2px;">
               <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 スペスキ（ウルト）</span>
               <span style="background:rgba(250,204,21,0.22); border:1px solid #facc15; color:#fef08a; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">
@@ -4954,63 +4952,73 @@ if (typeof drawBrawlerModelOnly === "function") {
             <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.ultDesc || ""}</div>
           </div>
 
-          <!-- HP（クリックで詳細展開） -->
-          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(74,222,128,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:12px; font-weight:900; color:#4ade80;">❤️ HP</span>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:17px; font-weight:900; color:#ffffff;">${hpNum.toLocaleString()}</span>
-                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
+          <!-- 右の真ん中〜下：透過した薄灰色の大きな四角形（全体タップで詳細展開） -->
+          <div id="bsStatsBigCard" style="flex:1; display:flex; flex-direction:column; gap:10px; background:rgba(148,163,184,0.16); backdrop-filter:blur(8px); border:1.5px solid rgba(226,232,240,0.28); border-radius:18px; padding:14px; cursor:pointer; transition:border-color 0.15s ease;">
+
+            <!-- 上側：HPを大きく表示 -->
+            <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(15,23,42,0.55); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:10px 12px;">
+              <div style="display:flex; align-items:baseline; gap:8px;">
+                <span style="font-size:13px; font-weight:900; color:#4ade80;">❤️ HP</span>
+                <span style="font-size:28px; font-weight:900; color:#ffffff; letter-spacing:0.02em; line-height:1;">
+                  ${hpNum.toLocaleString()}
+                </span>
               </div>
-            </div>
-            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
-              <div style="width:100%; height:7px; background:#1e293b; border-radius:999px; overflow:hidden; margin-bottom:5px;">
+              <div style="width:100%; height:7px; background:rgba(2,6,23,0.65); border-radius:999px; overflow:hidden; margin-top:8px;">
                 <div style="width:${hpBarPct}%; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80);"></div>
               </div>
-              <div style="font-size:11px; color:#cbd5e1;">最大体力：${hpNum.toLocaleString()}</div>
             </div>
-          </div>
 
-          <!-- 攻撃力（クリックで詳細展開） -->
-          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(244,63,94,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:12px; font-weight:900; color:#fb7185;">💥 攻撃力</span>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:17px; font-weight:900; color:#ffffff;">${stats.power || "-"}</span>
-                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
+            <!-- 下側：十字（2×2グリッド・隙間あり） -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:1;">
+              <!-- 通常攻撃 -->
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(244,63,94,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#fb7185; margin-bottom:4px;">🔴 通常攻撃</div>
+                <div style="font-size:15px; font-weight:900; color:#ffffff;">${stats.power || "-"}</div>
+              </div>
+
+              <!-- ウルト -->
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(250,204,21,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#fde047; margin-bottom:4px;">🟡 ウルト</div>
+                <div style="font-size:15px; font-weight:900; color:#ffffff;">${stats.ultPower || "-"}</div>
+              </div>
+
+              <!-- 移動速度 -->
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(56,189,248,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:4px;">👟 移動速度</div>
+                <div style="font-size:15px; font-weight:900; color:${speedMeta.color};">${speedMeta.label}</div>
+              </div>
+
+              <!-- リロード速度 -->
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(251,191,36,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:4px;">🔄 リロード速度</div>
+                <div style="font-size:15px; font-weight:900; color:${reloadMeta.color};">${reloadMeta.label}</div>
               </div>
             </div>
-            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
-              <div style="font-size:13px; font-weight:900; color:#ffffff; margin-bottom:3px;">${brawler.attackName || ""}</div>
-              <div style="font-size:11px; color:#cbd5e1; line-height:1.45;">${brawler.attackDesc || ""}</div>
-            </div>
-          </div>
 
-          <!-- リロード速度（クリックで詳細展開） -->
-          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(251,191,36,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:12px; font-weight:900; color:#fbbf24;">🔄 リロード速度</span>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:16px; font-weight:900; color:${reloadMeta.color};">${reloadMeta.label}</span>
-                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
+            <!-- タップで開く細かい詳細エリア -->
+            <div id="bsStatsBigExtra" style="display:none; margin-top:2px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.2); font-size:11px; color:#e2e8f0; line-height:1.5;">
+              <div style="margin-bottom:8px;">
+                <div style="font-weight:900; color:#fb7185;">🔴 ${brawler.attackName || "通常攻撃"}</div>
+                <div>${brawler.attackDesc || ""}</div>
+              </div>
+              <div style="margin-bottom:8px;">
+                <div style="font-weight:900; color:#fde047;">🟡 ${brawler.ultName || "ウルト"}</div>
+                <div>${brawler.ultDesc || ""}</div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div style="background:rgba(15,23,42,0.65); border-radius:10px; padding:7px;">
+                  <div style="font-weight:900; color:#38bdf8; margin-bottom:2px;">👟 移動速度詳細</div>
+                  ${renderFiveStepScale(stats.speed)}
+                </div>
+                <div style="background:rgba(15,23,42,0.65); border-radius:10px; padding:7px;">
+                  <div style="font-weight:900; color:#fbbf24; margin-bottom:2px;">🔄 リロード詳細</div>
+                  ${renderFiveStepScale(stats.reload)}
+                </div>
               </div>
             </div>
-            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
-              ${renderFiveStepScale(stats.reload)}
-            </div>
-          </div>
 
-          <!-- 足の速さ（クリックで詳細展開） -->
-          <div class="bs-stat-accordion" style="background:rgba(15,23,42,0.9); border:1.5px solid rgba(56,189,248,0.45); border-radius:14px; padding:10px 14px; cursor:pointer;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:12px; font-weight:900; color:#38bdf8;">👟 足の速さ</span>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:16px; font-weight:900; color:${speedMeta.color};">${speedMeta.label}</span>
-                <span class="bs-stat-arrow" style="font-size:11px; color:#94a3b8;">▾</span>
-              </div>
-            </div>
-            <div class="bs-stat-extra" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
-              ${renderFiveStepScale(stats.speed)}
+            <div id="bsStatsBigHint" style="text-align:center; font-size:10px; font-weight:800; color:#cbd5e1; opacity:0.85;">
+              ▾ タップしてさらに詳しく見る
             </div>
           </div>
 
@@ -5018,18 +5026,20 @@ if (typeof drawBrawlerModelOnly === "function") {
       </div>
     `;
 
-    // 4つのステータスを押したら細かい詳細を開閉
-    detailModal.querySelectorAll(".bs-stat-accordion").forEach((card) => {
-      card.addEventListener("click", (e) => {
+    // 大きな四角全体をタップしたら詳細を開閉
+    const bigCard = document.getElementById("bsStatsBigCard");
+    if (bigCard) {
+      bigCard.addEventListener("click", (e) => {
         e.stopPropagation();
-        const extra = card.querySelector(".bs-stat-extra");
-        const arrow = card.querySelector(".bs-stat-arrow");
+        const extra = document.getElementById("bsStatsBigExtra");
+        const hint = document.getElementById("bsStatsBigHint");
         if (!extra) return;
         const isOpen = extra.style.display === "block";
         extra.style.display = isOpen ? "none" : "block";
-        if (arrow) arrow.textContent = isOpen ? "▾" : "▴";
+        if (hint) hint.textContent = isOpen ? "▾ タップしてさらに詳しく見る" : "▴ 詳細を閉じる";
+        bigCard.style.borderColor = isOpen ? "rgba(226,232,240,0.28)" : theme.accent;
       });
-    });
+    }
 
     document.getElementById("bsDetailCloseBtn").addEventListener("click", (e) => {
       e.preventDefault();
@@ -5052,7 +5062,6 @@ if (typeof drawBrawlerModelOnly === "function") {
       openBrawlerTrophyRewardsModal(brawler);
     });
   }
-
   function buildTrophyRewardSteps(brawler) {
     const title500 = getBrawler500Title(brawler);
     const steps = [];
