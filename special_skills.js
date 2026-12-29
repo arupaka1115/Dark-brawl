@@ -2186,7 +2186,6 @@
     if (inLobby) {
       updateCoinHudUI();
     }
-    syncCharDetailSpecialSkillCard();
     updateBattleSkillHud(inBattle);
     renderSpecialSkillOverlay(inBattle);
     requestAnimationFrame(frameLoop);
