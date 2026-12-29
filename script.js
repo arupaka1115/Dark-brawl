@@ -2022,6 +2022,7 @@ if (shooter.isPlayer) {
             const sc = gameState.soccer;
             if (sc.suddenDeath) return;
             sc.suddenDeath = true;
+            window.addQuestProgress?.("suddenDeath", 1);
             gameState.camera.shake = 14;
             sound.playPiercingUlt();
             showToast("サドンデス突入！フィールドの壁がすべて消滅！");
