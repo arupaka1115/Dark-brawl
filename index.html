@@ -726,7 +726,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
 });
 
 // ==========================================================================
-// バトルパス ＆ クエスト画面（全画面表示・9種クエスト対応・自動保存）
+// バトルパス ＆ クエスト画面（ブロスタ本家風UI・毎日9時/21時に3つ自動追加）
 // ==========================================================================
 (function () {
   const PASS_STORAGE_KEY = "bs_pass_quest_state_v2";
@@ -763,6 +763,22 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     { tier: 10, reward: 2000 }
   ];
 
+  // クエスト種別ごとのアイコン（本家カード左側用）
+  function getQuestIcon(id) {
+    const map = {
+      goal5: "⚽",
+      zone3: "🚩",
+      charWin5: "👑",
+      gem10Win: "💎",
+      ko3_0: "💀",
+      suddenDeath: "🔥",
+      kill10: "⚔️",
+      kill5Match: "🎯",
+      ult5: "⚡"
+    };
+    return map[id] || "🎮";
+  }
+
   // ランダム指定キャラの選出
   function pickRandomBrawler() {
     const list =
@@ -773,7 +789,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
         { id: "forever", name: "フォーエバー" },
         { id: "titan", name: "タイタン" },
         { id: "centaur", name: "ケンタウロス" },
-        { id: "magnats", name: "マグナーツ" },       
+        { id: "magnats", name: "マグナーツ" },
         { id: "braze", name: "ブレイズ" },
         { id: "viper", name: "ヴァイパー" },
         { id: "saital", name: "サイタル" },
@@ -803,21 +819,101 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     ];
   }
 
+  // 毎日 9:00 / 21:00 のスロットIDを計算（例: "2026-12-29_09" / "2026-12-29_21"）
+  function getCurrentQuestSlot(now = new Date()) {
+    const d = new Date(now);
+    const hour = d.getHours();
+    let slot = "09";
+    if (hour >= 21) {
+      slot = "21";
+    } else if (hour < 9) {
+      d.setDate(d.getDate() - 1);
+      slot = "21";
+    }
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}_${slot}`;
+  }
+
+  // 次の更新（9:00 または 21:00）までの残り時間テキスト
+  function getNextRefreshText(now = new Date()) {
+    const next = new Date(now);
+    const hour = now.getHours();
+    if (hour < 9) {
+      next.setHours(9, 0, 0, 0);
+    } else if (hour < 21) {
+      next.setHours(21, 0, 0, 0);
+    } else {
+      next.setDate(next.getDate() + 1);
+      next.setHours(9, 0, 0, 0);
+    }
+    const diff = Math.max(0, next - now);
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    return `${h}h ${m}m`;
+  }
+
+  // 9時・21時を過ぎていたらランダムで3つクエストを追加
+  function checkAndAddScheduledQuests(st) {
+    const currentSlot = getCurrentQuestSlot();
+    if (st.lastQuestSlot === currentSlot) return false;
+
+    const pool = createDefaultQuests();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const picked = pool.slice(0, 3);
+    const ts = Date.now();
+
+    picked.forEach((tpl, idx) => {
+      st.quests.unshift({
+        ...tpl,
+        uid: `${tpl.id}_${ts}_${idx}`,
+        cur: 0,
+        claimed: false,
+        addedSlot: currentSlot,
+        isNew: true
+      });
+    });
+
+    st.lastQuestSlot = currentSlot;
+    return true;
+  }
+
   function loadPassState() {
+    let st = null;
     try {
       const raw = localStorage.getItem(PASS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed.xp === "number" && Array.isArray(parsed.quests)) {
-          return parsed;
+          st = parsed;
         }
       }
     } catch (e) {}
-    return {
-      xp: 0,
-      claimedTiers: {},
-      quests: createDefaultQuests()
-    };
+
+    if (!st) {
+      st = {
+        xp: 0,
+        claimedTiers: {},
+        quests: createDefaultQuests(),
+        lastQuestSlot: getCurrentQuestSlot()
+      };
+      savePassState(st);
+      return st;
+    }
+
+    // 既存セーブデータでまだ lastQuestSlot がなければ今のスロットを設定、
+    // すでに設定されていて9時・21時をまたいでいたら3つ追加！
+    if (!st.lastQuestSlot) {
+      st.lastQuestSlot = getCurrentQuestSlot();
+      savePassState(st);
+    } else if (checkAndAddScheduledQuests(st)) {
+      savePassState(st);
+    }
+    return st;
   }
 
   function savePassState(st) {
@@ -828,23 +924,31 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
 
   // ★ ゲーム本編から呼び出すグローバル関数
   // 1) 通常加算: window.addQuestProgress("goal5", 1);
+  //    同じIDのクエストが複数追加されていても、未受取のものをすべて進める
   window.addQuestProgress = function (questId, amount = 1) {
     const st = loadPassState();
-    const q = st.quests.find(item => item.id === questId);
-    if (!q || q.claimed) return;
-    q.cur = Math.min(q.max, q.cur + amount);
-    savePassState(st);
+    let changed = false;
+    st.quests.forEach(q => {
+      if (q.id === questId && !q.claimed && q.cur < q.max) {
+        q.cur = Math.min(q.max, q.cur + amount);
+        changed = true;
+      }
+    });
+    if (changed) savePassState(st);
   };
 
   // 2) 特定キャラ勝利の判定用: window.recordCharWin(characterId);
   window.recordCharWin = function (characterId) {
     const st = loadPassState();
-    const q = st.quests.find(item => item.id === "charWin5");
-    if (!q || q.claimed) return;
-    if (String(characterId || "").toLowerCase() === q.targetCharId) {
-      q.cur = Math.min(q.max, q.cur + 1);
-      savePassState(st);
-    }
+    const targetId = String(characterId || "").toLowerCase();
+    let changed = false;
+    st.quests.forEach(q => {
+      if (q.id === "charWin5" && !q.claimed && q.cur < q.max && q.targetCharId === targetId) {
+        q.cur = Math.min(q.max, q.cur + 1);
+        changed = true;
+      }
+    });
+    if (changed) savePassState(st);
   };
 
   // 3) 1試合のキル数判定用: window.recordMatchKills(killsInThisMatch);
@@ -853,6 +957,72 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
       window.addQuestProgress("kill5Match", 1);
     }
   };
+
+  // ブロスタ風クエスト画面用スタイル（1回だけ注入）
+  function ensureQuestStyles() {
+    if (document.getElementById("bsQuestCustomStyle")) return;
+    const style = document.createElement("style");
+    style.id = "bsQuestCustomStyle";
+    style.textContent = `
+      .bsq-bg {
+        background-color: #2f23a8;
+        background-image:
+          radial-gradient(circle at 20% 20%, rgba(124,58,237,0.45), transparent 55%),
+          radial-gradient(circle at 80% 80%, rgba(37,99,235,0.45), transparent 55%),
+          repeating-linear-gradient(-35deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 26px, transparent 26px, transparent 62px);
+      }
+      .bsq-outline {
+        text-shadow:
+          -2px -2px 0 #090d16,
+           2px -2px 0 #090d16,
+          -2px  2px 0 #090d16,
+           2px  2px 0 #090d16,
+           0px  3px 0 #090d16;
+      }
+      .bsq-outline-sm {
+        text-shadow:
+          -1.5px -1.5px 0 #090d16,
+           1.5px -1.5px 0 #090d16,
+          -1.5px  1.5px 0 #090d16,
+           1.5px  1.5px 0 #090d16,
+           0px    2px   0 #090d16;
+      }
+      .bsq-card {
+        width: 268px;
+        height: 112px;
+        background: linear-gradient(180deg, #2fb6ff 0%, #168be8 52%, #0d6fc9 100%);
+        border: 3px solid #090d16;
+        border-radius: 10px;
+        box-shadow: 0 4px 0 #090d16;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+        flex-shrink: 0;
+        transition: transform 0.12s ease;
+      }
+      .bsq-card.done {
+        background: linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #d97706 100%);
+      }
+      .bsq-card.claimed {
+        background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+        opacity: 0.72;
+      }
+      .bsq-grid {
+        display: grid;
+        grid-auto-flow: column;
+        grid-template-rows: repeat(3, 112px);
+        gap: 14px 16px;
+        width: max-content;
+      }
+      @media (max-height: 480px) {
+        .bsq-grid {
+          grid-template-rows: repeat(2, 112px);
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
 
   // --- バトルパス画面（全画面） ---
   window.openPassModal = function () {
@@ -939,68 +1109,123 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     modal.style.display = "flex";
   };
 
-  // --- クエスト画面（全画面） ---
+  // --- クエスト画面（ブロスタ本家風・全画面） ---
   window.openQuestModal = function () {
+    ensureQuestStyles();
     let modal = document.getElementById("bsQuestModal");
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "bsQuestModal";
-      modal.style.cssText = "display:none; position:fixed; inset:0; z-index:10090; background:linear-gradient(155deg,#0c4a6e 0%,#0f172a 55%,#020617 100%); flex-direction:column; color:#fff; box-sizing:border-box;";
+      modal.className = "bsq-bg";
+      modal.style.cssText = "display:none; position:fixed; inset:0; z-index:10090; flex-direction:column; color:#fff; box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif;";
       document.body.appendChild(modal);
     }
 
     function renderQuests() {
       const st = loadPassState();
       const currentTier = Math.floor(st.xp / 500);
+      const nextRefresh = getNextRefreshText();
 
       modal.innerHTML = `
-        <div style="display:flex; align-items:center; justify-content:space-between; padding:12px 20px; background:rgba(2,6,23,0.88); border-bottom:2px solid #38bdf8; flex-shrink:0;">
-          <button id="bsQuestCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#fff; font-weight:900; font-size:13px; padding:8px 16px; border-radius:12px; cursor:pointer;">
-            ◀ ロビーへ戻る
-          </button>
-          <div style="font-size:18px; font-weight:900; color:#bae6fd; letter-spacing:1px;">クエスト</div>
-          <div style="background:rgba(15,23,42,0.9); border:1.5px solid #38bdf8; border-radius:999px; padding:5px 14px; font-size:12px; font-weight:900; color:#bae6fd;">
-            パス TIER ${currentTier}（${st.xp} XP）
+        <!-- 上部ヘッダーバー -->
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 16px; background:rgba(15,23,42,0.55); border-bottom:3px solid #090d16; flex-shrink:0;">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <button id="bsQuestCloseBtn" type="button" style="width:46px; height:40px; background:linear-gradient(180deg,#475569,#1e293b); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:8px; color:#fff; font-weight:900; font-size:20px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+              ◀
+            </button>
+            <div class="bsq-outline" style="font-size:26px; font-weight:900; color:#ffffff; letter-spacing:1.5px;">QUESTS</div>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="background:rgba(15,23,42,0.85); border:2px solid #090d16; border-radius:8px; padding:5px 12px; font-size:12px; font-weight:900; color:#bae6fd;">
+              TIER ${currentTier}（${st.xp} XP）
+            </div>
+            <button id="bsQuestHomeBtn" type="button" style="width:46px; height:40px; background:linear-gradient(180deg,#475569,#1e293b); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:8px; color:#fff; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+              🏠
+            </button>
           </div>
         </div>
 
-        <div style="flex:1; overflow-y:auto; padding:16px 20px; display:flex; flex-direction:column; gap:10px; max-width:900px; width:100%; margin:0 auto; box-sizing:border-box;">
-          ${st.quests.map(q => {
-            const pct = Math.min(100, Math.round((q.cur / q.max) * 100));
-            const done = q.cur >= q.max;
-            return `
-              <div style="background:rgba(15,23,42,0.88); border:2px solid ${q.claimed ? "#22c55e" : (done ? "#facc15" : "rgba(56,189,248,0.45)")}; border-radius:16px; padding:13px 16px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
-                <div style="flex:1; min-width:0;">
-                  <div style="font-size:14px; font-weight:900; color:#fff; margin-bottom:7px;">${q.title}</div>
-                  <div style="width:100%; height:9px; background:rgba(2,6,23,0.85); border-radius:999px; overflow:hidden;">
-                    <div style="width:${pct}%; height:100%; background:${done ? "linear-gradient(90deg,#f59e0b,#fde047)" : "linear-gradient(90deg,#0284c7,#38bdf8)"}; transition:width 0.25s ease;"></div>
-                  </div>
-                  <div style="font-size:11px; font-weight:800; color:#94a3b8; margin-top:4px;">進捗: ${q.cur} / ${q.max}</div>
-                </div>
+        <!-- サブヘッダー（SEASON QUESTS & 次回更新タイマー） -->
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 22px 6px; flex-shrink:0;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; background:#fff; color:#1e1b4b; border:2px solid #090d16; border-radius:5px; font-size:14px; font-weight:900;">✓</span>
+            <span class="bsq-outline-sm" style="font-size:16px; font-weight:900; color:#fff; letter-spacing:0.8px;">SEASON QUESTS</span>
+            <span style="font-size:11px; font-weight:800; color:#cbd5e1; margin-left:4px;">（${st.quests.length}件）</span>
+          </div>
 
-                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
-                  <div style="font-size:12px; font-weight:900; color:#fde047;">+${q.xp} XP</div>
-                  ${q.claimed
-                    ? `<div style="padding:6px 14px; border-radius:10px; background:#14532d; border:1px solid #4ade80; font-size:12px; font-weight:900; color:#86efac;">受取済</div>`
-                    : done
-                      ? `<button data-claim-quest="${q.id}" type="button" style="padding:7px 14px; border-radius:10px; background:linear-gradient(180deg,#facc15,#ca8a04); border:2px solid #fef08a; font-size:12px; font-weight:900; color:#090d16; cursor:pointer;">XP受取 (+1ティア)</button>`
-                      : `<div style="padding:6px 12px; border-radius:10px; background:rgba(30,41,59,0.9); border:1px solid #475569; font-size:11px; font-weight:900; color:#94a3b8;">進行中</div>`
-                  }
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div style="text-align:right; line-height:1.15;">
+              <div style="font-size:10px; font-weight:800; color:#e2e8f0;">New Quests in</div>
+              <div class="bsq-outline-sm" style="font-size:15px; font-weight:900; color:#fde047;">${nextRefresh}</div>
+            </div>
+            <div style="background:linear-gradient(180deg,#fde047,#eab308); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:8px; padding:5px 10px; font-size:10px; font-weight:900; color:#090d16; text-align:center; line-height:1.1;">
+              9:00 / 21:00<br/>+3 QUESTS
+            </div>
+          </div>
+        </div>
+
+        <!-- カード一覧（横スクロール 3段グリッド） -->
+        <div style="flex:1; overflow-x:auto; overflow-y:hidden; padding:8px 22px 18px; display:flex; align-items:flex-start;">
+          <div class="bsq-grid">
+            ${st.quests.map((q, idx) => {
+              const pct = Math.min(100, Math.round((q.cur / q.max) * 100));
+              const done = q.cur >= q.max;
+              const claimKey = q.uid || `${q.id}__${idx}`;
+              const cardClass = q.claimed ? "bsq-card claimed" : (done ? "bsq-card done" : "bsq-card");
+
+              return `
+                <div class="${cardClass}">
+                  ${q.isNew && !q.claimed ? `<div style="position:absolute; top:4px; left:6px; background:#ef4444; color:#fff; border:1.5px solid #090d16; border-radius:4px; font-size:9px; font-weight:900; padding:1px 5px; z-index:2;">NEW</div>` : ""}
+
+                  <!-- カード上部：左アイコン + 右タイトル -->
+                  <div style="flex:1; display:flex; align-items:center; gap:8px; padding:8px 10px 4px;">
+                    <div style="width:46px; height:46px; background:rgba(9,13,22,0.28); border:2px solid #090d16; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:24px; flex-shrink:0;">
+                      ${getQuestIcon(q.id)}
+                    </div>
+                    <div class="bsq-outline-sm" style="flex:1; font-size:12px; font-weight:900; color:#ffffff; line-height:1.25; text-align:center; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">
+                      ${q.title}
+                    </div>
+                  </div>
+
+                  <!-- カード下部：進捗バー + XPバッジ / 受取ボタン -->
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 8px; background:rgba(9,13,22,0.38); border-top:2px solid #090d16;">
+                    <div style="flex:1; height:22px; background:#0b1220; border:2px solid #090d16; border-radius:5px; overflow:hidden; position:relative;">
+                      <div style="width:${pct}%; height:100%; background:${done ? "linear-gradient(90deg,#f59e0b,#fde047)" : "linear-gradient(90deg,#38bdf8,#7dd3fc)"}; transition:width 0.25s ease;"></div>
+                      <div class="bsq-outline-sm" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; color:#fff;">
+                        ${q.cur} / ${q.max}
+                      </div>
+                    </div>
+
+                    ${q.claimed
+                      ? `<div style="padding:3px 9px; border-radius:5px; background:#14532d; border:2px solid #090d16; font-size:11px; font-weight:900; color:#86efac; flex-shrink:0;">受取済</div>`
+                      : done
+                        ? `<button data-claim-uid="${claimKey}" type="button" style="padding:3px 10px; border-radius:5px; background:linear-gradient(180deg,#4ade80,#16a34a); border:2px solid #090d16; box-shadow:0 2px 0 #090d16; font-size:11px; font-weight:900; color:#090d16; cursor:pointer; flex-shrink:0;">受取 +${q.xp}</button>`
+                        : `<div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
+                             <span style="background:#0ea5e9; color:#fff; border:2px solid #090d16; border-radius:4px; padding:1px 4px; font-size:10px; font-weight:900;">XP</span>
+                             <span class="bsq-outline-sm" style="font-size:14px; font-weight:900; color:#fff;">${q.xp}</span>
+                           </div>`
+                    }
+                  </div>
                 </div>
-              </div>
-            `;
-          }).join("")}
+              `;
+            }).join("")}
+          </div>
         </div>
       `;
 
-      document.getElementById("bsQuestCloseBtn").onclick = () => { modal.style.display = "none"; };
-      modal.querySelectorAll("[data-claim-quest]").forEach(btn => {
+      const closeFn = () => { modal.style.display = "none"; };
+      document.getElementById("bsQuestCloseBtn").onclick = closeFn;
+      document.getElementById("bsQuestHomeBtn").onclick = closeFn;
+
+      modal.querySelectorAll("[data-claim-uid]").forEach(btn => {
         btn.onclick = () => {
-          const qid = btn.getAttribute("data-claim-quest");
+          const key = btn.getAttribute("data-claim-uid");
           const curSt = loadPassState();
-          const q = curSt.quests.find(item => item.id === qid);
+          const q = curSt.quests.find((item, i) => (item.uid || `${item.id}__${i}`) === key);
           if (!q || q.claimed || q.cur < q.max) return;
           q.claimed = true;
+          q.isNew = false;
           curSt.xp += q.xp;
           savePassState(curSt);
           renderQuests();
