@@ -991,9 +991,10 @@ if (shooter.isPlayer) {
 
             if (shooter.role === "blaze") {
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.dashAngle = angle;
-                shooter.dashTimer = 0.25;
+                shooter.dashTimer = 0.5;
                 shooter.dashHitIds.clear();
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
@@ -1007,6 +1008,7 @@ if (shooter.isPlayer) {
                 spawnParticles(shooter.x, shooter.y, "#ef4444", 14, 180);
             } else if (shooter.role === "viper") {
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
@@ -1047,6 +1049,7 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "titan") {
                 // タイタンのウルト（タイタン・ノヴァ）：周りの敵を吹き飛ばし＆2800回復！
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
 
@@ -1094,6 +1097,7 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "saital") {
                 // サイタルのウルト（サンクチュアリ・ヒール）：範囲内の味方を2800回復！
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
 
@@ -1131,9 +1135,10 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "eric") {
                 // エリックのウルト（紅蓮・影縫いの疾風斬）：ロングダッシュ＆敵1体ごと1000回復＆1340ダメージ
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.dashAngle = angle;
-                shooter.dashTimer = 0.32;
+                shooter.dashTimer = 0.6;
                 shooter.dashSpeed = 1250;
                 shooter.dashHitIds.clear();
                 shooter.dashType = "eric_ult";
@@ -1150,6 +1155,7 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "frost") {
                 // フロストのウルト（アブソリュート・ゼロ）：投擲で指定位置に氷結エリアを生成
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
 
@@ -1167,7 +1173,7 @@ if (shooter.isPlayer) {
                     type: "frost_ult",
                     x: targetX,
                     y: targetY,
-                    radius: 165, // 3分の2に縮小
+                    radius: 215, // 3分の2に縮小
                     damagePerSec: 250,
                     life: 7.0,
                     maxLife: 7.0,
@@ -1176,6 +1182,7 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "pom") {
                 // ポムのウルト（カモン！リル）：リルを召喚する
                 shooter.ultCharge -= 100; // 300%のうち100%を消費
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
 
@@ -1200,6 +1207,7 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "centaur") {
                 // ケンタウロスのウルト（15m疾風突撃）：15m/秒の速度で前方へ15m突撃（1m=32px換算: 480px/s × 1.0s）
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.dashAngle = angle;
                 shooter.dashSpeed = 480; // 15m/s
@@ -1220,6 +1228,7 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "rearn") {
                 // レアーンのウルト（ブラッドムーン・パペット）：円の範囲内を真っ黒のブラッドムーンにし、自身を3秒間くるくる回らせる
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.rearnUltTimer = 3.0;
                 shooter.revealedTimer = 3.2;
                 shooter.outOfCombatTimer = 0;
@@ -1242,6 +1251,7 @@ if (shooter.isPlayer) {
             } else if (shooter.role === "forever") {
                 // フォーエバーのウルト（ホーネット・ラッシュ）：前方へ毎秒15の速度(480px/s)でダッシュ＆5秒間リロード4＆広角600連撃
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.dashAngle = angle;
                 shooter.dashSpeed = 480; // 15m/s
@@ -1265,6 +1275,7 @@ if (shooter.isPlayer) {
                 // マグナーツのウルト（マグネティック・オーバードライブ）：
                 // 1.0秒かけて範囲420px内の敵全員を足元まで引き寄せ＋5秒間リロード3発・1.0秒リロード・半径70pxの500ダメ強化通常攻撃
                 shooter.ultCharge = 0;
+                if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.magnartsPullTimer = 1.0;
                 shooter.magnartsUltTimer = 5.0;
