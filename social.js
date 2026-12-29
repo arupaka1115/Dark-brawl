@@ -4850,6 +4850,31 @@ if (typeof drawBrawlerModelOnly === "function") {
     const next10Milestone = Math.min(500, (Math.floor(trophy / 10) + 1) * 10);
     const pctTo500 = Math.min(100, Math.round((trophy / 500) * 100));
 
+    // ドット絵コインSVG（絵文字なし）
+    const pixelCoinSvg = (size = 18) => `
+      <svg viewBox="0 0 12 12" width="${size}" height="${size}" shape-rendering="crispEdges" style="display:block; flex-shrink:0; image-rendering:pixelated;">
+        <rect x="3" y="0" width="6" height="1" fill="#78350f"/>
+        <rect x="1" y="1" width="2" height="1" fill="#78350f"/>
+        <rect x="9" y="1" width="2" height="1" fill="#78350f"/>
+        <rect x="0" y="3" width="1" height="6" fill="#78350f"/>
+        <rect x="11" y="3" width="1" height="6" fill="#78350f"/>
+        <rect x="1" y="10" width="2" height="1" fill="#78350f"/>
+        <rect x="9" y="10" width="2" height="1" fill="#78350f"/>
+        <rect x="3" y="11" width="6" height="1" fill="#78350f"/>
+        <rect x="3" y="1" width="6" height="10" fill="#facc15"/>
+        <rect x="1" y="3" width="10" height="6" fill="#facc15"/>
+        <rect x="2" y="2" width="8" height="8" fill="#facc15"/>
+        <rect x="3" y="2" width="3" height="1" fill="#fef08a"/>
+        <rect x="2" y="3" width="1" height="4" fill="#fef08a"/>
+        <rect x="5" y="3" width="2" height="6" fill="#ca8a04"/>
+        <rect x="4" y="4" width="1" height="1" fill="#ca8a04"/>
+        <rect x="7" y="7" width="1" height="1" fill="#ca8a04"/>
+        <rect x="8" y="2" width="1" height="1" fill="#eab308"/>
+        <rect x="9" y="3" width="1" height="5" fill="#eab308"/>
+        <rect x="3" y="9" width="6" height="1" fill="#eab308"/>
+      </svg>
+    `;
+
     // トロ数に応じた盾アイコン（銅盾・銀盾・金盾・ダイヤ盾）
     const rankMeta = (() => {
       if (trophy >= 500) return { icon: "💎", color: "#38bdf8", label: "ダイヤ盾" };
@@ -4865,15 +4890,18 @@ if (typeof drawBrawlerModelOnly === "function") {
       ? classifyFiveStep(stats.reload)
       : { label: String(stats.reload || "普通"), step: 3, color: "#fbbf24" };
 
-    // 射程・ウルトチャージ率（キャラデータにある値を自動で拾う）
+    // 射程・ウルトチャージ率
     const rangeVal = stats.range || brawler.range || stats.attackRange || brawler.attackRange || "-";
     const ultChargeVal = stats.ultCharge || brawler.ultCharge || stats.chargeRate || brawler.chargeRate || stats.ultChargeRate || "-";
 
-    // スペスキ情報（別データがあれば優先）
-    const spSkill = brawler.specialSkill || brawler.spSkill || brawler.gadget || null;
-    const spName = (spSkill && spSkill.name) || brawler.specialName || brawler.spName || "スペシャルスキル";
-    const spCt = (spSkill && (spSkill.ct || spSkill.cooldown)) || brawler.specialCt || brawler.spCt || "";
-    const spDesc = (spSkill && spSkill.desc) || brawler.specialDesc || brawler.spDesc || "バトル中に使える特殊スキル";
+    // スペスキ情報・解放/装備状態
+    const activeCharId = String(brawler.id || "").toLowerCase();
+    const skillObj = (typeof SPECIAL_SKILLS_DB === "object" && SPECIAL_SKILLS_DB) ? SPECIAL_SKILLS_DB[activeCharId] : null;
+    const skillState = (typeof loadSkillState === "function") ? loadSkillState() : { unlocked: {}, equipped: {} };
+    const coinBal = (typeof window.getCoinBalance === "function") ? window.getCoinBalance() : 0;
+    const spCost = skillObj && typeof skillObj.cost === "number" ? skillObj.cost : 1000;
+    const isSpUnlocked = !!(skillObj && skillState.unlocked && skillState.unlocked[activeCharId]);
+    const isSpEquipped = !!(skillObj && skillState.equipped && skillState.equipped[activeCharId]);
 
     detailModal.style.display = "flex";
     detailModal.style.background = `radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 65%, #020617 100%)`;
@@ -4947,23 +4975,37 @@ if (typeof drawBrawlerModelOnly === "function") {
           <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
         </div>
 
-        <!-- 右カラム：右上スペスキ（新デザイン） ＋ 半分より下に大きな四角形 -->
+        <!-- 右カラム：右上スペスキ（タップで中央に大表示） ＋ 半分より下に大きな四角形 -->
         <div style="display:flex; flex-direction:column; align-self:stretch; justify-content:space-between; gap:12px; padding-top:4px; overflow-y:auto;">
 
-          <!-- 新スペスキ枠（古いウルト枠は削除） -->
-          <div id="bsNewSpSkillSlot" style="background:linear-gradient(135deg, rgba(168,85,247,0.22), rgba(15,23,42,0.92)); border:1.5px solid rgba(192,132,252,0.65); border-radius:16px; padding:11px 14px; flex-shrink:0; box-shadow:0 6px 18px rgba(0,0,0,0.4);">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span style="font-size:10px; font-weight:900; color:#e9d5ff; background:rgba(168,85,247,0.35); border:1px solid #c084fc; padding:2px 8px; border-radius:999px;">
-                  スペスキ
+          <!-- 右上：スペスキカード（タップで中央大モーダルを開く） -->
+          <div id="bsSpSkillTriggerBtn" style="background:linear-gradient(135deg, rgba(168,85,247,0.22), rgba(15,23,42,0.92)); border:1.5px solid ${skillObj && isSpUnlocked ? skillObj.color : "rgba(192,132,252,0.65)"}; border-radius:16px; padding:11px 14px; flex-shrink:0; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.4);">
+            ${!skillObj ? `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div style="display:flex; align-items:center; gap:7px;">
+                  <span style="font-size:15px;">⚡</span>
+                  <span style="font-size:12px; font-weight:900; color:#94a3b8;">スペシャルスキル</span>
+                </div>
+                <span style="font-size:10px; font-weight:900; color:#64748b; background:rgba(30,41,59,0.9); border:1px solid #334155; padding:2px 9px; border-radius:999px;">
+                  今後実装予定
                 </span>
-                <span style="font-size:13px; font-weight:900; color:#ffffff;">${spName}</span>
               </div>
-              ${spCt ? `<span style="font-size:10px; font-weight:900; color:#fde047; background:rgba(250,204,21,0.16); border:1px solid rgba(250,204,21,0.45); padding:2px 7px; border-radius:999px;">CT ${spCt}</span>` : ""}
-            </div>
-            <div style="font-size:11px; color:#e2e8f0; line-height:1.45;">
-              ${spDesc}
-            </div>
+            ` : `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <div style="width:36px; height:36px; border-radius:10px; background:rgba(2,6,23,0.75); border:1.5px solid ${skillObj.color}; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;">
+                    ${skillObj.icon}
+                  </div>
+                  <div>
+                    <div style="font-size:10px; font-weight:900; color:#e9d5ff;">スペスキ</div>
+                    <div style="font-size:13px; font-weight:900; color:${skillObj.color};">${skillObj.name}</div>
+                  </div>
+                </div>
+                <span style="font-size:10px; font-weight:900; padding:3px 9px; border-radius:999px; background:${isSpUnlocked ? (isSpEquipped ? "#16a34a" : "#334155") : "rgba(250,204,21,0.18)"}; border:1px solid ${isSpUnlocked ? (isSpEquipped ? "#86efac" : "#64748b") : "#facc15"}; color:${isSpUnlocked ? "#ffffff" : "#fef08a"};">
+                  ${isSpUnlocked ? (isSpEquipped ? "装備中" : "未装備") : "詳細・購入 ▸"}
+                </span>
+              </div>
+            `}
           </div>
 
           <!-- 右の半分より下：透過した薄灰色の大きな四角形（全体タップで詳細展開） -->
@@ -5005,7 +5047,7 @@ if (typeof drawBrawlerModelOnly === "function") {
               </div>
             </div>
 
-            <!-- タップで開く詳細エリア（射程・ウルトチャージ率を追加） -->
+            <!-- タップで開く詳細エリア（射程・ウルトチャージ率付き） -->
             <div id="bsStatsBigExtra" style="display:none; margin-top:2px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.2); font-size:11px; color:#e2e8f0; line-height:1.5;">
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                 <div style="background:rgba(15,23,42,0.65); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:7px; text-align:center;">
@@ -5045,7 +5087,154 @@ if (typeof drawBrawlerModelOnly === "function") {
 
         </div>
       </div>
+
+      <!-- スペスキ中央大モーダル（非表示で待機） -->
+      <div id="bsSpSkillBigModal" style="display:none; position:fixed; inset:0; z-index:10080; background:rgba(2,6,23,0.78); backdrop-filter:blur(6px); align-items:center; justify-content:center; padding:18px; box-sizing:border-box;">
+        <div style="width:min(540px, 94vw); background:linear-gradient(155deg, #0f172a 0%, #1e293b 100%); border:2.5px solid ${skillObj ? skillObj.color : "#94a3b8"}; border-radius:24px; padding:22px; box-shadow:0 20px 50px rgba(0,0,0,0.85); position:relative; display:flex; flex-direction:column; gap:14px;">
+          <button id="bsSpBigCloseBtn" type="button" style="position:absolute; top:12px; right:12px; width:34px; height:34px; border-radius:999px; background:rgba(15,23,42,0.9); border:1.5px solid #64748b; color:#e2e8f0; font-size:16px; font-weight:900; cursor:pointer;">×</button>
+
+          ${skillObj ? `
+            <!-- 左：アイコン ／ 右：詳細 -->
+            <div style="display:flex; gap:18px; align-items:center; flex-wrap:nowrap;">
+              <div style="width:108px; height:108px; border-radius:20px; background:rgba(2,6,23,0.85); border:2.5px solid ${skillObj.color}; box-shadow:0 0 24px rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; font-size:54px; flex-shrink:0;">
+                ${skillObj.icon}
+              </div>
+
+              <div style="flex:1; display:flex; flex-direction:column; gap:6px; padding-right:26px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span style="font-size:10px; font-weight:900; color:#e9d5ff; background:rgba(168,85,247,0.3); border:1px solid #c084fc; padding:2px 8px; border-radius:999px;">スペスキ</span>
+                  <span style="font-size:10px; font-weight:900; color:#fde047; background:rgba(250,204,21,0.16); border:1px solid rgba(250,204,21,0.45); padding:2px 8px; border-radius:999px;">
+                    CT ${skillObj.cooldownSec}秒${skillObj.maxCharges > 1 ? ` ・ ${skillObj.maxCharges}回` : ""}
+                  </span>
+                </div>
+                <div style="font-size:20px; font-weight:900; color:${skillObj.color}; line-height:1.2;">${skillObj.name}</div>
+                <div style="font-size:12.5px; color:#e2e8f0; line-height:1.55;">${skillObj.desc}</div>
+              </div>
+            </div>
+
+            <!-- 下：購入ボタン（1000＋ドット絵コイン）→ タップで購入を決定ボタン -->
+            <div id="bsSpBigActionArea" style="display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.14);">
+              <div style="margin-right:auto; display:flex; align-items:center; gap:6px; font-size:12px; font-weight:900; color:#e2e8f0;">
+                <span>所持:</span>
+                ${pixelCoinSvg(16)}
+                <span id="bsSpBigCoinText" style="color:#fde047;">${coinBal.toLocaleString()}</span>
+              </div>
+              <div id="bsSpBigBtnSlot" style="display:flex; align-items:center; gap:8px;"></div>
+            </div>
+          ` : `
+            <div style="text-align:center; padding:20px 0; color:#94a3b8; font-weight:900;">このキャラのスペシャルスキルは今後実装予定です。</div>
+          `}
+        </div>
+      </div>
     `;
+
+    // スペスキ中央大モーダルのボタン描画（購入 → 購入を決定 の2段階／ダイアログなし）
+    const spBigModal = document.getElementById("bsSpSkillBigModal");
+    const spTriggerBtn = document.getElementById("bsSpSkillTriggerBtn");
+    const spBigCloseBtn = document.getElementById("bsSpBigCloseBtn");
+    const spBtnSlot = document.getElementById("bsSpBigBtnSlot");
+    const spCoinText = document.getElementById("bsSpBigCoinText");
+
+    let confirmPurchaseStep = false;
+
+    function renderSpBigButtons() {
+      if (!spBtnSlot || !skillObj) return;
+      const latestCoin = (typeof window.getCoinBalance === "function") ? window.getCoinBalance() : 0;
+      const latestState = (typeof loadSkillState === "function") ? loadSkillState() : { unlocked: {}, equipped: {} };
+      const unlocked = !!(latestState.unlocked && latestState.unlocked[activeCharId]);
+      const equipped = !!(latestState.equipped && latestState.equipped[activeCharId]);
+      if (spCoinText) spCoinText.textContent = latestCoin.toLocaleString();
+
+      if (unlocked) {
+        spBtnSlot.innerHTML = `
+          <button id="bsSpEquipToggleBtn" type="button" style="padding:10px 22px; border-radius:12px; border:2px solid ${equipped ? "#86efac" : "#94a3b8"}; background:${equipped ? "linear-gradient(180deg,#22c55e,#15803d)" : "linear-gradient(180deg,#334155,#1e293b)"}; color:#ffffff; font-size:14px; font-weight:900; cursor:pointer;">
+            ${equipped ? "✔ 装備中" : "⚡ 装備する"}
+          </button>
+        `;
+        const eqBtn = document.getElementById("bsSpEquipToggleBtn");
+        if (eqBtn) {
+          eqBtn.onclick = (e) => {
+            e.stopPropagation();
+            const st = loadSkillState();
+            st.equipped[activeCharId] = !st.equipped[activeCharId];
+            saveSkillState(st);
+            renderSpBigButtons();
+          };
+        }
+        return;
+      }
+
+      if (!confirmPurchaseStep) {
+        const canAfford = latestCoin >= spCost;
+        spBtnSlot.innerHTML = `
+          <button id="bsSpBuyStartBtn" type="button" style="display:flex; align-items:center; gap:8px; padding:10px 20px; border-radius:12px; border:2px solid ${canAfford ? "#fef08a" : "#ef4444"}; background:${canAfford ? "linear-gradient(180deg,#facc15,#ca8a04)" : "linear-gradient(180deg,#7f1d1d,#450a0a)"}; color:${canAfford ? "#090d16" : "#fca5a5"}; font-size:15px; font-weight:900; cursor:${canAfford ? "pointer" : "not-allowed"};">
+            ${pixelCoinSvg(18)}
+            <span>${spCost.toLocaleString()}</span>
+          </button>
+        `;
+        const buyStartBtn = document.getElementById("bsSpBuyStartBtn");
+        if (buyStartBtn) {
+          buyStartBtn.onclick = (e) => {
+            e.stopPropagation();
+            if (latestCoin < spCost) return;
+            confirmPurchaseStep = true;
+            renderSpBigButtons();
+          };
+        }
+      } else {
+        spBtnSlot.innerHTML = `
+          <button id="bsSpBuyCancelBtn" type="button" style="padding:10px 14px; border-radius:12px; border:1.5px solid #64748b; background:rgba(30,41,59,0.9); color:#e2e8f0; font-size:13px; font-weight:900; cursor:pointer;">
+            やめる
+          </button>
+          <button id="bsSpBuyConfirmBtn" type="button" style="display:flex; align-items:center; gap:6px; padding:10px 20px; border-radius:12px; border:2px solid #86efac; background:linear-gradient(180deg,#22c55e,#15803d); color:#ffffff; font-size:14px; font-weight:900; cursor:pointer; box-shadow:0 4px 14px rgba(34,197,94,0.45);">
+            購入を決定
+          </button>
+        `;
+        const cancelBtn = document.getElementById("bsSpBuyCancelBtn");
+        if (cancelBtn) {
+          cancelBtn.onclick = (e) => {
+            e.stopPropagation();
+            confirmPurchaseStep = false;
+            renderSpBigButtons();
+          };
+        }
+        const confirmBtn = document.getElementById("bsSpBuyConfirmBtn");
+        if (confirmBtn) {
+          confirmBtn.onclick = (e) => {
+            e.stopPropagation();
+            const curCoin = (typeof window.getCoinBalance === "function") ? window.getCoinBalance() : 0;
+            if (curCoin < spCost) return;
+            window.setCoinBalance(curCoin - spCost);
+            const st = loadSkillState();
+            st.unlocked[activeCharId] = true;
+            st.equipped[activeCharId] = true;
+            saveSkillState(st);
+            confirmPurchaseStep = false;
+            renderSpBigButtons();
+          };
+        }
+      }
+    }
+
+    if (spTriggerBtn && spBigModal && skillObj) {
+      spTriggerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        confirmPurchaseStep = false;
+        renderSpBigButtons();
+        spBigModal.style.display = "flex";
+      });
+    }
+    if (spBigCloseBtn && spBigModal) {
+      spBigCloseBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        spBigModal.style.display = "none";
+      });
+    }
+    if (spBigModal) {
+      spBigModal.addEventListener("click", (e) => {
+        if (e.target === spBigModal) spBigModal.style.display = "none";
+      });
+    }
 
     // 大きな四角全体をタップしたら詳細を開閉
     const bigCard = document.getElementById("bsStatsBigCard");
