@@ -715,6 +715,15 @@ document.getElementById("loginBtn").onclick = async () => {
     msg.textContent = "エラー: " + e.message;
   }
 };
+ document.getElementById("openPassBtn")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (typeof openPassModal === "function") openPassModal();
+});
+
+document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (typeof openQuestModal === "function") openQuestModal();
+});
 </script>
 <script src="./game-part1.js?v=9"></script>
 <script src="./script.js?v=68"></script>
