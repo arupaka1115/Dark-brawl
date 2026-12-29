@@ -145,6 +145,9 @@
       desc: "5秒間、エイム線が5Wayプリズムラインに変化し、通常攻撃で発射する玉が2つから5つに増加する。（CT: 22秒）"
     }
   };
+  window.SPECIAL_SKILLS_DB = SPECIAL_SKILLS_DB;
+window.loadSkillState = loadSkillState;
+window.saveSkillState = saveSkillState;
 
   if (!document.getElementById("bsSpecialSkillAnimStyle")) {
     const stTag = document.createElement("style");
