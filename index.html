@@ -769,11 +769,17 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
       (Array.isArray(window.BRAWLERS) && window.BRAWLERS.length > 0 && window.BRAWLERS) ||
       (typeof BRAWLERS !== "undefined" && Array.isArray(BRAWLERS) && BRAWLERS.length > 0 && BRAWLERS) ||
       [
-        { id: "pom", name: "ポム＆リル" },
+        { id: "pom & lil", name: "ポム＆リル" },
         { id: "forever", name: "フォーエバー" },
         { id: "titan", name: "タイタン" },
         { id: "centaur", name: "ケンタウロス" },
-        { id: "magnats", name: "マグナーツ" }
+        { id: "magnats", name: "マグナーツ" }        
+        { id: "braze", name: "ブレイズ" },
+        { id: "viper", name: "ヴァイパー" },
+        { id: "saital", name: "サイタル" },
+        { id: "eric", name: "エリック" },
+        { id: "frost", name: "フロスト" }
+        { id: "rearm", name: "レアーン" }
       ];
     const picked = list[Math.floor(Math.random() * list.length)];
     return {
