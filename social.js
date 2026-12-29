@@ -4865,6 +4865,16 @@ if (typeof drawBrawlerModelOnly === "function") {
       ? classifyFiveStep(stats.reload)
       : { label: String(stats.reload || "普通"), step: 3, color: "#fbbf24" };
 
+    // 射程・ウルトチャージ率（キャラデータにある値を自動で拾う）
+    const rangeVal = stats.range || brawler.range || stats.attackRange || brawler.attackRange || "-";
+    const ultChargeVal = stats.ultCharge || brawler.ultCharge || stats.chargeRate || brawler.chargeRate || stats.ultChargeRate || "-";
+
+    // スペスキ情報（別データがあれば優先）
+    const spSkill = brawler.specialSkill || brawler.spSkill || brawler.gadget || null;
+    const spName = (spSkill && spSkill.name) || brawler.specialName || brawler.spName || "スペシャルスキル";
+    const spCt = (spSkill && (spSkill.ct || spSkill.cooldown)) || brawler.specialCt || brawler.spCt || "";
+    const spDesc = (spSkill && spSkill.desc) || brawler.specialDesc || brawler.spDesc || "バトル中に使える特殊スキル";
+
     detailModal.style.display = "flex";
     detailModal.style.background = `radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 65%, #020617 100%)`;
     detailModal.innerHTML = `
@@ -4937,71 +4947,82 @@ if (typeof drawBrawlerModelOnly === "function") {
           <div style="width:150px; height:30px; margin-top:-12px; border-radius:999px; border:2.5px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 22px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
         </div>
 
-        <!-- 右カラム：右上スペスキ ＋ 真ん中下に透過薄灰色の大きな四角（HP＋2x2十字） -->
-        <div style="display:flex; flex-direction:column; gap:10px; align-self:stretch; justify-content:flex-start; padding-top:4px; overflow-y:auto;">
+        <!-- 右カラム：右上スペスキ（新デザイン） ＋ 半分より下に大きな四角形 -->
+        <div style="display:flex; flex-direction:column; align-self:stretch; justify-content:space-between; gap:12px; padding-top:4px; overflow-y:auto;">
 
-          <!-- 全体の右上：スペスキ -->
-          <div style="background:rgba(15,23,42,0.92); border:1.5px solid rgba(250,204,21,0.55); border-left:5px solid #facc15; border-radius:14px; padding:10px 13px; flex-shrink:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:2px;">
-              <span style="font-size:11px; font-weight:900; color:#fde047;">🟡 スペスキ（ウルト）</span>
-              <span style="background:rgba(250,204,21,0.22); border:1px solid #facc15; color:#fef08a; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">
-                ⚡ 火力：${stats.ultPower || "-"}
-              </span>
+          <!-- 新スペスキ枠（古いウルト枠は削除） -->
+          <div id="bsNewSpSkillSlot" style="background:linear-gradient(135deg, rgba(168,85,247,0.22), rgba(15,23,42,0.92)); border:1.5px solid rgba(192,132,252,0.65); border-radius:16px; padding:11px 14px; flex-shrink:0; box-shadow:0 6px 18px rgba(0,0,0,0.4);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:10px; font-weight:900; color:#e9d5ff; background:rgba(168,85,247,0.35); border:1px solid #c084fc; padding:2px 8px; border-radius:999px;">
+                  スペスキ
+                </span>
+                <span style="font-size:13px; font-weight:900; color:#ffffff;">${spName}</span>
+              </div>
+              ${spCt ? `<span style="font-size:10px; font-weight:900; color:#fde047; background:rgba(250,204,21,0.16); border:1px solid rgba(250,204,21,0.45); padding:2px 7px; border-radius:999px;">CT ${spCt}</span>` : ""}
             </div>
-            <div style="font-size:14px; font-weight:900; color:#ffffff; margin-bottom:2px;">${brawler.ultName || ""}</div>
-            <div style="font-size:11px; color:#cbd5e1; line-height:1.4;">${brawler.ultDesc || ""}</div>
+            <div style="font-size:11px; color:#e2e8f0; line-height:1.45;">
+              ${spDesc}
+            </div>
           </div>
 
-          <!-- 右の真ん中〜下：透過した薄灰色の大きな四角形（全体タップで詳細展開） -->
-          <div id="bsStatsBigCard" style="flex:1; display:flex; flex-direction:column; gap:10px; background:rgba(148,163,184,0.16); backdrop-filter:blur(8px); border:1.5px solid rgba(226,232,240,0.28); border-radius:18px; padding:14px; cursor:pointer; transition:border-color 0.15s ease;">
+          <!-- 右の半分より下：透過した薄灰色の大きな四角形（全体タップで詳細展開） -->
+          <div id="bsStatsBigCard" style="margin-top:auto; display:flex; flex-direction:column; gap:10px; background:rgba(148,163,184,0.16); backdrop-filter:blur(8px); border:1.5px solid rgba(226,232,240,0.28); border-radius:18px; padding:13px; cursor:pointer; transition:border-color 0.15s ease;">
 
             <!-- 上側：HPを大きく表示 -->
-            <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(15,23,42,0.55); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:10px 12px;">
+            <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(15,23,42,0.55); border:1px solid rgba(74,222,128,0.4); border-radius:14px; padding:9px 12px;">
               <div style="display:flex; align-items:baseline; gap:8px;">
                 <span style="font-size:13px; font-weight:900; color:#4ade80;">❤️ HP</span>
-                <span style="font-size:28px; font-weight:900; color:#ffffff; letter-spacing:0.02em; line-height:1;">
+                <span style="font-size:26px; font-weight:900; color:#ffffff; letter-spacing:0.02em; line-height:1;">
                   ${hpNum.toLocaleString()}
                 </span>
               </div>
-              <div style="width:100%; height:7px; background:rgba(2,6,23,0.65); border-radius:999px; overflow:hidden; margin-top:8px;">
+              <div style="width:100%; height:6px; background:rgba(2,6,23,0.65); border-radius:999px; overflow:hidden; margin-top:7px;">
                 <div style="width:${hpBarPct}%; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80);"></div>
               </div>
             </div>
 
             <!-- 下側：十字（2×2グリッド・隙間あり） -->
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:1;">
-              <!-- 通常攻撃 -->
-              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(244,63,94,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
-                <div style="font-size:11px; font-weight:900; color:#fb7185; margin-bottom:4px;">🔴 通常攻撃</div>
-                <div style="font-size:15px; font-weight:900; color:#ffffff;">${stats.power || "-"}</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:9px;">
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(244,63,94,0.42); border-radius:12px; padding:9px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#fb7185; margin-bottom:3px;">🔴 通常攻撃</div>
+                <div style="font-size:14px; font-weight:900; color:#ffffff;">${stats.power || "-"}</div>
               </div>
 
-              <!-- ウルト -->
-              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(250,204,21,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
-                <div style="font-size:11px; font-weight:900; color:#fde047; margin-bottom:4px;">🟡 ウルト</div>
-                <div style="font-size:15px; font-weight:900; color:#ffffff;">${stats.ultPower || "-"}</div>
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(250,204,21,0.42); border-radius:12px; padding:9px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#fde047; margin-bottom:3px;">🟡 ウルト</div>
+                <div style="font-size:14px; font-weight:900; color:#ffffff;">${stats.ultPower || "-"}</div>
               </div>
 
-              <!-- 移動速度 -->
-              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(56,189,248,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
-                <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:4px;">👟 移動速度</div>
-                <div style="font-size:15px; font-weight:900; color:${speedMeta.color};">${speedMeta.label}</div>
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(56,189,248,0.42); border-radius:12px; padding:9px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#38bdf8; margin-bottom:3px;">👟 移動速度</div>
+                <div style="font-size:14px; font-weight:900; color:${speedMeta.color};">${speedMeta.label}</div>
               </div>
 
-              <!-- リロード速度 -->
-              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(251,191,36,0.42); border-radius:12px; padding:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
-                <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:4px;">🔄 リロード速度</div>
-                <div style="font-size:15px; font-weight:900; color:${reloadMeta.color};">${reloadMeta.label}</div>
+              <div style="background:rgba(15,23,42,0.58); border:1px solid rgba(251,191,36,0.42); border-radius:12px; padding:9px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+                <div style="font-size:11px; font-weight:900; color:#fbbf24; margin-bottom:3px;">🔄 リロード速度</div>
+                <div style="font-size:14px; font-weight:900; color:${reloadMeta.color};">${reloadMeta.label}</div>
               </div>
             </div>
 
-            <!-- タップで開く細かい詳細エリア -->
-            <div id="bsStatsBigExtra" style="display:none; margin-top:2px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.2); font-size:11px; color:#e2e8f0; line-height:1.5;">
-              <div style="margin-bottom:8px;">
+            <!-- タップで開く詳細エリア（射程・ウルトチャージ率を追加） -->
+            <div id="bsStatsBigExtra" style="display:none; margin-top:2px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.2); font-size:11px; color:#e2e8f0; line-height:1.5;">
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <div style="background:rgba(15,23,42,0.65); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:7px; text-align:center;">
+                  <div style="font-size:10px; font-weight:900; color:#38bdf8;">🎯 射程</div>
+                  <div style="font-size:13px; font-weight:900; color:#ffffff;">${rangeVal}</div>
+                </div>
+                <div style="background:rgba(15,23,42,0.65); border:1px solid rgba(250,204,21,0.3); border-radius:10px; padding:7px; text-align:center;">
+                  <div style="font-size:10px; font-weight:900; color:#fde047;">⚡ ウルトチャージ率</div>
+                  <div style="font-size:13px; font-weight:900; color:#ffffff;">${ultChargeVal}</div>
+                </div>
+              </div>
+
+              <div style="margin-bottom:6px;">
                 <div style="font-weight:900; color:#fb7185;">🔴 ${brawler.attackName || "通常攻撃"}</div>
                 <div>${brawler.attackDesc || ""}</div>
               </div>
-              <div style="margin-bottom:8px;">
+              <div style="margin-bottom:6px;">
                 <div style="font-weight:900; color:#fde047;">🟡 ${brawler.ultName || "ウルト"}</div>
                 <div>${brawler.ultDesc || ""}</div>
               </div>
@@ -5062,6 +5083,8 @@ if (typeof drawBrawlerModelOnly === "function") {
       openBrawlerTrophyRewardsModal(brawler);
     });
   }
+
+  
   function buildTrophyRewardSteps(brawler) {
     const title500 = getBrawler500Title(brawler);
     const steps = [];
