@@ -366,6 +366,7 @@ window.addEventListener("pointerdown", () => {
 
             if (isSuperShot) {
                 kicker.ultCharge = 0;
+         if (kicker.isPlayer) window.addQuestProgress?.("ult5", 1);
                 if (kicker.isPlayer) {
                     sound.playPiercingUlt();
                     gameState.camera.shake = 8;
