@@ -5020,7 +5020,7 @@ if (shooter.isPlayer) {
 
                     ctx.fillStyle = "rgba(34, 211, 238, 0.22)";
                     ctx.beginPath();
-                    ctx.arc(tx, ty, 165, 0, Math.PI * 2);
+                    ctx.arc(tx, ty, 215, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.strokeStyle = "#facc15";
                     ctx.stroke();
