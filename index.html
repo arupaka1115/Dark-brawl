@@ -726,7 +726,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
 });
 
 // ==========================================================================
-// バトルパス ＆ クエスト画面（ブロスタ本家風UI・毎日9時/21時に3つ自動追加）
+// バトルパス ＆ クエスト画面（ブロスタ本家風UI・縦4行・毎日9時/21時に3つ追加）
 // ==========================================================================
 (function () {
   const PASS_STORAGE_KEY = "bs_pass_quest_state_v2";
@@ -763,7 +763,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     { tier: 10, reward: 2000 }
   ];
 
-  // クエスト種別ごとのアイコン（本家カード左側用）
+  // クエスト種別ごとのアイコン
   function getQuestIcon(id) {
     const map = {
       goal5: "⚽",
@@ -804,6 +804,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     };
   }
 
+  // シーズン開始時の9個のクエスト
   function createDefaultQuests() {
     const target = pickRandomBrawler();
     return [
@@ -836,7 +837,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     return `${yyyy}-${mm}-${dd}_${slot}`;
   }
 
-  // 次の更新（9:00 または 21:00）までの残り時間テキスト
+  // 次の更新（9:00 または 21:00）までの残り時間テキスト（日本語）
   function getNextRefreshText(now = new Date()) {
     const next = new Date(now);
     const hour = now.getHours();
@@ -851,7 +852,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     const diff = Math.max(0, next - now);
     const h = Math.floor(diff / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
-    return `${h}h ${m}m`;
+    return `${h}時間${m}分`;
   }
 
   // 9時・21時を過ぎていたらランダムで3つクエストを追加
@@ -905,8 +906,6 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
       return st;
     }
 
-    // 既存セーブデータでまだ lastQuestSlot がなければ今のスロットを設定、
-    // すでに設定されていて9時・21時をまたいでいたら3つ追加！
     if (!st.lastQuestSlot) {
       st.lastQuestSlot = getCurrentQuestSlot();
       savePassState(st);
@@ -923,8 +922,6 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
   }
 
   // ★ ゲーム本編から呼び出すグローバル関数
-  // 1) 通常加算: window.addQuestProgress("goal5", 1);
-  //    同じIDのクエストが複数追加されていても、未受取のものをすべて進める
   window.addQuestProgress = function (questId, amount = 1) {
     const st = loadPassState();
     let changed = false;
@@ -937,7 +934,6 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     if (changed) savePassState(st);
   };
 
-  // 2) 特定キャラ勝利の判定用: window.recordCharWin(characterId);
   window.recordCharWin = function (characterId) {
     const st = loadPassState();
     const targetId = String(characterId || "").toLowerCase();
@@ -951,14 +947,13 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     if (changed) savePassState(st);
   };
 
-  // 3) 1試合のキル数判定用: window.recordMatchKills(killsInThisMatch);
   window.recordMatchKills = function (kills) {
     if (Number(kills) >= 5) {
       window.addQuestProgress("kill5Match", 1);
     }
   };
 
-  // ブロスタ風クエスト画面用スタイル（1回だけ注入）
+  // ブロスタ風クエスト画面用スタイル（縦4行グリッド）
   function ensureQuestStyles() {
     if (document.getElementById("bsQuestCustomStyle")) return;
     const style = document.createElement("style");
@@ -1011,8 +1006,8 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
       .bsq-grid {
         display: grid;
         grid-auto-flow: column;
-        grid-template-rows: repeat(3, 112px);
-        gap: 14px 16px;
+        grid-template-rows: repeat(4, 112px);
+        gap: 12px 16px;
         width: max-content;
       }
       @media (max-height: 480px) {
@@ -1055,7 +1050,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
 
         <div style="padding:14px 20px; background:rgba(15,23,42,0.75); border-bottom:1px solid rgba(255,255,255,0.12); flex-shrink:0;">
           <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-size:13px; font-weight:900;">
-            <span style="color:#fde047;">現在 TIER ${currentTier}</span>
+            <span style="color:#fde047;">現在 ティア ${currentTier}</span>
             <span style="color:#e2e8f0;">次のティアまで ${xpInTier} / 500 XP（累計 ${st.xp} XP）</span>
           </div>
           <div style="width:100%; height:14px; background:rgba(2,6,23,0.9); border-radius:999px; overflow:hidden; border:1px solid rgba(250,204,21,0.4);">
@@ -1070,7 +1065,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
             const claimed = !!st.claimedTiers[t.tier];
             return `
               <div style="min-width:150px; height:240px; background:${unlocked ? "linear-gradient(180deg, rgba(161,98,7,0.45), rgba(15,23,42,0.95))" : "rgba(15,23,42,0.72)"}; border:2.5px solid ${claimed ? "#22c55e" : (unlocked ? "#facc15" : "#334155")}; border-radius:20px; padding:16px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; flex-shrink:0; box-shadow:0 10px 26px rgba(0,0,0,0.45);">
-                <div style="font-size:13px; font-weight:900; color:${unlocked ? "#fde047" : "#94a3b8"};">TIER ${t.tier}</div>
+                <div style="font-size:13px; font-weight:900; color:${unlocked ? "#fde047" : "#94a3b8"};">ティア ${t.tier}</div>
                 <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
                   ${pixelCoinMini(42)}
                   <div style="font-size:18px; font-weight:900; color:#fff;">${t.reward}</div>
@@ -1109,7 +1104,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
     modal.style.display = "flex";
   };
 
-  // --- クエスト画面（ブロスタ本家風・全画面） ---
+  // --- クエスト画面（ブロスタ本家風・全画面・縦4行） ---
   window.openQuestModal = function () {
     ensureQuestStyles();
     let modal = document.getElementById("bsQuestModal");
@@ -1133,12 +1128,12 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
             <button id="bsQuestCloseBtn" type="button" style="width:46px; height:40px; background:linear-gradient(180deg,#475569,#1e293b); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:8px; color:#fff; font-weight:900; font-size:20px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
               ◀
             </button>
-            <div class="bsq-outline" style="font-size:26px; font-weight:900; color:#ffffff; letter-spacing:1.5px;">QUESTS</div>
+            <div class="bsq-outline" style="font-size:24px; font-weight:900; color:#ffffff; letter-spacing:1.5px;">クエスト</div>
           </div>
 
           <div style="display:flex; align-items:center; gap:10px;">
             <div style="background:rgba(15,23,42,0.85); border:2px solid #090d16; border-radius:8px; padding:5px 12px; font-size:12px; font-weight:900; color:#bae6fd;">
-              TIER ${currentTier}（${st.xp} XP）
+              ティア ${currentTier}（${st.xp} XP）
             </div>
             <button id="bsQuestHomeBtn" type="button" style="width:46px; height:40px; background:linear-gradient(180deg,#475569,#1e293b); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:8px; color:#fff; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;">
               🏠
@@ -1146,26 +1141,26 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
           </div>
         </div>
 
-        <!-- サブヘッダー（SEASON QUESTS & 次回更新タイマー） -->
+        <!-- サブヘッダー（シーズンクエスト & 次回更新タイマー） -->
         <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 22px 6px; flex-shrink:0;">
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; background:#fff; color:#1e1b4b; border:2px solid #090d16; border-radius:5px; font-size:14px; font-weight:900;">✓</span>
-            <span class="bsq-outline-sm" style="font-size:16px; font-weight:900; color:#fff; letter-spacing:0.8px;">SEASON QUESTS</span>
+            <span class="bsq-outline-sm" style="font-size:16px; font-weight:900; color:#fff; letter-spacing:0.8px;">シーズンクエスト</span>
             <span style="font-size:11px; font-weight:800; color:#cbd5e1; margin-left:4px;">（${st.quests.length}件）</span>
           </div>
 
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="text-align:right; line-height:1.15;">
-              <div style="font-size:10px; font-weight:800; color:#e2e8f0;">New Quests in</div>
+              <div style="font-size:10px; font-weight:800; color:#e2e8f0;">次のクエスト追加まで</div>
               <div class="bsq-outline-sm" style="font-size:15px; font-weight:900; color:#fde047;">${nextRefresh}</div>
             </div>
             <div style="background:linear-gradient(180deg,#fde047,#eab308); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:8px; padding:5px 10px; font-size:10px; font-weight:900; color:#090d16; text-align:center; line-height:1.1;">
-              9:00 / 21:00<br/>+3 QUESTS
+              毎日 9:00 / 21:00<br/>+3クエスト
             </div>
           </div>
         </div>
 
-        <!-- カード一覧（横スクロール 3段グリッド） -->
+        <!-- カード一覧（横スクロール 縦4行グリッド） -->
         <div style="flex:1; overflow-x:auto; overflow-y:hidden; padding:8px 22px 18px; display:flex; align-items:flex-start;">
           <div class="bsq-grid">
             ${st.quests.map((q, idx) => {
@@ -1176,7 +1171,7 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
 
               return `
                 <div class="${cardClass}">
-                  ${q.isNew && !q.claimed ? `<div style="position:absolute; top:4px; left:6px; background:#ef4444; color:#fff; border:1.5px solid #090d16; border-radius:4px; font-size:9px; font-weight:900; padding:1px 5px; z-index:2;">NEW</div>` : ""}
+                  ${q.isNew && !q.claimed ? `<div style="position:absolute; top:4px; left:6px; background:#ef4444; color:#fff; border:1.5px solid #090d16; border-radius:4px; font-size:9px; font-weight:900; padding:1px 5px; z-index:2;">新着</div>` : ""}
 
                   <!-- カード上部：左アイコン + 右タイトル -->
                   <div style="flex:1; display:flex; align-items:center; gap:8px; padding:8px 10px 4px;">
