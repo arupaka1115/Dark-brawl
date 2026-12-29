@@ -3572,20 +3572,31 @@ if (shooter.isPlayer) {
                     : gameState.knockout.active
                     ? "ノックアウト5本勝負で先に3本先取した！"
                     : "ダイヤモンドを守り抜き、闇のアリーナを制覇！";
-                // ▼ クエスト進捗の記録（勝利時）
+// ▼ クエスト進捗の記録（勝利時）
+                const myFighter = gameState.fighters?.find(f => f.isPlayer);
+
                 if (gameState.dangerZone.active) {
-                    window.addQuestProgress?.("zoneWin3", 1); // 2番：危険地帯で勝利
+                    // 危険地帯を3回制圧する
+                    window.addQuestProgress?.("zone3", 1);
                 } else if (gameState.knockout.active) {
-                    window.addQuestProgress?.("koWin3", 1);   // 5番：ノックアウトで勝利
+                    // ノックアウトで3対0で勝利する（赤チームの勝利数が0のときだけ）
+                    const redWins = gameState.knockout.redWins ?? gameState.knockout.redScore ?? 0;
+                    if (redWins === 0) {
+                        window.addQuestProgress?.("ko3_0", 1);
+                    }
                 } else if (!gameState.soccer.active) {
-                    window.addQuestProgress?.("gemWin3", 1);  // 4番：ダイヤハントで勝利
+                    // ダイヤモンドハントで10個自分が持って勝利する
+                    const myGems = myFighter?.gems ?? 0;
+                    if (myGems >= 10) {
+                        window.addQuestProgress?.("gem10Win", 1);
+                    }
                 }
 
-                // 3番：特定キャラでの勝利記録
-                const myFighter = gameState.fighters?.find(f => f.isPlayer);
-                const myRole = myFighter?.role || gameState.selectedRole;
-                if (myRole) {
-                    window.recordCharWin?.(myRole);
+                // 特定キャラ（「フォーエバー」など）で5回勝利する
+                const myCharId = myFighter?.role || myFighter?.charId || myFighter?.id || gameState.selectedRole;
+                if (myCharId) {
+                    window.recordCharWin?.(myCharId);
+                }
                 }
             } else {
                 badgeEl.textContent = "DEFEAT";
