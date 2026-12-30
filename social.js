@@ -2320,7 +2320,7 @@ document.addEventListener("click", async (e) => {
     }
   }
 
-  // ドット絵の歯車アイコン（12x12）を描画するヘルパー
+// ドット絵の歯車アイコン（12x12）を描画するヘルパー
   function drawPixelGearIcon(canvas, pixelSize = 2) {
     if (!canvas) return;
     const palette = {
@@ -2359,19 +2359,89 @@ document.addEventListener("click", async (e) => {
     }
   }
 
-  // ① プロフィール画面のアイコン表示（選択画面と同じ renderAnyPixelIconToCanvas を使用）
+  // ① ドット絵アイコン描画ヘルパー（背景色 ic.bg・キャラSVG・滲み防止に完全対応）
+  function renderAnyPixelIconToCanvas(canvas, iconId, size = 56) {
+    if (!canvas) return;
+    if (typeof window.renderAnyPixelIconToCanvas === "function" && window.renderAnyPixelIconToCanvas !== renderAnyPixelIconToCanvas) {
+      return window.renderAnyPixelIconToCanvas(canvas, iconId, size);
+    }
+
+    const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
+    const targetId = String(iconId || "").trim();
+    const ic = list.find((item) => String(item.id || "").trim() === targetId);
+    if (!ic) return;
+
+    const bgColor = ic.bg || ic.background || "#0f172a";
+    canvas.style.background = bgColor;
+    canvas.style.imageRendering = "pixelated";
+
+    // エンブレムアイコン（12x12原寸描画で滲みを防止）
+    if (ic.grid && ic.palette) {
+      const rows = ic.grid.length;
+      const cols = ic.grid[0].length;
+      canvas.width = cols;
+      canvas.height = rows;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, cols, rows);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ch = ic.grid[r][c];
+          const color = ic.palette[ch];
+          if (color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(c, r, 1, 1);
+          }
+        }
+      }
+      return;
+    }
+
+    // キャラクター限定アイコン（data URI で SVG を描画）
+    const portraitFn = (typeof window.buildPixelPortraitSvg === "function")
+      ? window.buildPixelPortraitSvg
+      : ((typeof buildPixelPortraitSvg === "function") ? buildPixelPortraitSvg : null);
+
+    if (ic.charId && portraitFn) {
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, size, size);
+
+      let svgStr = portraitFn(ic.charId);
+      if (svgStr && !svgStr.includes("xmlns=")) {
+        svgStr = svgStr.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+      }
+      const img = new Image();
+      img.onload = function() {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, size, size);
+        if (ic.isNeonOutline) {
+          ctx.shadowColor = ic.neonColor || "#38bdf8";
+          ctx.shadowBlur = 6;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+      };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
+    }
+  }
+
+  // ② プロフィール画面のアイコン表示（選択画面と同じ renderAnyPixelIconToCanvas を使用）
   function renderProfileIconPreview() {
     const equippedId =
       window._forcedEquippedIconId ||
-      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : equippedIconId);
+      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : (typeof equippedIconId !== "undefined" ? equippedIconId : ""));
 
     // playerProfileModal 側のスロット
     const bigSlot = document.getElementById("ppmAvatarSlot");
     if (bigSlot) {
-      if (typeof renderAnyPixelIconToCanvas === "function" && equippedId) {
+      if (equippedId) {
         bigSlot.innerHTML = `<canvas id="ppmAvatarCanvas" width="56" height="56" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
         renderAnyPixelIconToCanvas(document.getElementById("ppmAvatarCanvas"), equippedId, 56);
-      } else {
+      } else if (typeof getIconDef === "function") {
         const def = getIconDef(equippedId);
         bigSlot.style.background = def.bg;
         bigSlot.innerHTML = def.svg;
@@ -2381,10 +2451,10 @@ document.addEventListener("click", async (e) => {
     // 右上のミニバッジ
     const btnIcon = document.getElementById("profileBtnIconBox");
     if (btnIcon) {
-      if (typeof renderAnyPixelIconToCanvas === "function" && equippedId) {
+      if (equippedId) {
         btnIcon.innerHTML = `<canvas id="profileBtnIconCanvas" width="26" height="26" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
         renderAnyPixelIconToCanvas(document.getElementById("profileBtnIconCanvas"), equippedId, 26);
-      } else {
+      } else if (typeof getIconDef === "function") {
         const def = getIconDef(equippedId);
         btnIcon.style.background = def.bg;
         btnIcon.innerHTML = def.svg.replace(/width="38" height="38"/g, 'width="24" height="24"');
@@ -2393,25 +2463,26 @@ document.addEventListener("click", async (e) => {
 
     // bsCustomProfileOverlay 右上のアイコン枠（新しいIDに直接描画）
     const bannerCanvas = document.getElementById("bsProfileCustomIconCanvas");
-    if (bannerCanvas && typeof renderAnyPixelIconToCanvas === "function" && equippedId) {
+    if (bannerCanvas && equippedId) {
       renderAnyPixelIconToCanvas(bannerCanvas, equippedId, 40);
     }
   }
 
-  // ② アイコン選択グリッド（重複を1本化し、renderAnyPixelIconToCanvas で統一）
+  // ③ アイコン選択グリッド（重複を1本化し、背景色と renderAnyPixelIconToCanvas で統一）
   function renderProfileIconGrid() {
     const gridEl = document.getElementById("ppmIconGrid");
     if (!gridEl) return;
 
-    const hasSystem10 = (typeof window.getAllPixelIconsList === "function" && typeof renderAnyPixelIconToCanvas === "function");
+    const hasSystem10 = (typeof window.getAllPixelIconsList === "function");
     const equippedId =
       window._forcedEquippedIconId ||
-      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : equippedIconId);
+      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : (typeof equippedIconId !== "undefined" ? equippedIconId : ""));
 
     if (hasSystem10) {
       const list = window.getAllPixelIconsList();
       gridEl.innerHTML = list.map((ic) => {
         const selected = ic.id === equippedId;
+        const bgColor = ic.bg || ic.background || "#0f172a";
         return `
           <button type="button" data-pick-icon="${ic.id}" style="
             display:flex; flex-direction:column; align-items:center; gap:4px;
@@ -2422,7 +2493,7 @@ document.addEventListener("click", async (e) => {
             padding:6px 4px;
             cursor:pointer;
           ">
-            <canvas data-preview-icon="${ic.id}" width="44" height="44" style="width:44px; height:44px; border:2px solid #090d16; border-radius:6px; image-rendering:pixelated; background:#0f172a;"></canvas>
+            <canvas data-preview-icon="${ic.id}" width="44" height="44" style="width:44px; height:44px; border:2px solid #090d16; border-radius:6px; image-rendering:pixelated; background:${bgColor};"></canvas>
             <span class="ppm-outline-sm" style="font-size:10px; font-weight:900; color:#fff;">${ic.name || ic.id}</span>
             ${selected ? `<span style="font-size:9px; font-weight:900; background:#16a34a; color:#fff; border:1.5px solid #090d16; border-radius:4px; padding:0 5px;">選択中</span>` : ""}
           </button>
@@ -2432,7 +2503,7 @@ document.addEventListener("click", async (e) => {
       gridEl.querySelectorAll("canvas[data-preview-icon]").forEach(c => {
         renderAnyPixelIconToCanvas(c, c.getAttribute("data-preview-icon"), 44);
       });
-    } else {
+    } else if (typeof PROFILE_ICONS !== "undefined") {
       gridEl.innerHTML = PROFILE_ICONS.map((ic) => {
         const selected = ic.id === equippedId;
         return `
@@ -2462,14 +2533,16 @@ document.addEventListener("click", async (e) => {
         if (typeof setEquippedPixelIcon === "function") {
           setEquippedPixelIcon(nextId);
         }
-        await equipProfileIconById(nextId);
+        if (typeof equipProfileIconById === "function") {
+          await equipProfileIconById(nextId);
+        }
         renderProfileIconPreview();
         renderProfileIconGrid();
       };
     });
   }
 
-  // ③ プロフィールモーダル生成
+  // ④ プロフィールモーダル生成
   function ensureProfileModal() {
     let modal = document.getElementById("playerProfileModal");
     if (!modal) {
@@ -2494,7 +2567,6 @@ document.addEventListener("click", async (e) => {
             <button id="ppmCloseBtn" type="button" style="background:linear-gradient(180deg,#ef4444,#b91c1c); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; color:#fff; font-weight:900; font-size:12px; padding:5px 14px; border-radius:8px; cursor:pointer;">閉じる</button>
           </div>
 
-          <!-- ① 横に広い長方形カード -->
           <div id="ppmWideBanner" style="
             position:relative;
             width:100%;
@@ -2511,7 +2583,6 @@ document.addEventListener("click", async (e) => {
             gap:12px;
             margin-bottom:12px;
           ">
-            <!-- 左上：ドット絵の設定マーク（称号・アイコン変更ボタン） -->
             <button id="ppmEditGearBtn" type="button" title="称号・アイコンを変更" style="
               position:absolute;
               top:8px;
@@ -2532,7 +2603,6 @@ document.addEventListener("click", async (e) => {
               <canvas id="ppmGearCanvas" style="width:20px; height:20px; image-rendering:pixelated;"></canvas>
             </button>
 
-            <!-- 現在のドット絵アイコン -->
             <div style="display:flex; align-items:center; gap:12px; margin-left:32px;">
               <div id="ppmAvatarSlot" style="width:62px; height:62px; border:3px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; background:#0f172a;"></div>
               <div style="font-size:11px; color:#f8fafc; font-family:monospace;">
@@ -2547,7 +2617,6 @@ document.addEventListener("click", async (e) => {
             </div>
           </div>
 
-          <!-- ② 長方形の下：名前と称号 -->
           <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:14px; padding:0 4px;">
             <div id="ppmPlayerName" class="ppm-outline-sm" style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:0.03em;">プレイヤー</div>
             <div id="ppmCatchphraseBox" style="display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:4px 10px; background:rgba(9,13,22,0.65); border:2px solid #090d16; border-left:4px solid #fbbf24; border-radius:8px;">
@@ -2556,7 +2625,6 @@ document.addEventListener("click", async (e) => {
             </div>
           </div>
 
-          <!-- ③ 設定マークを押すと開閉する「アイコン・称号変更」パネル -->
           <div id="ppmEditPanel" style="display:none; background:rgba(9,13,22,0.45); border:3px solid #090d16; border-radius:14px; padding:12px; margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
               <span class="ppm-outline-sm" style="font-size:13px; font-weight:900; color:#fde047;">アイコン変更</span>
@@ -2599,8 +2667,8 @@ document.addEventListener("click", async (e) => {
         modal.style.display = "none";
       };
       document.getElementById("ppmUnequipBtn").onclick = async () => {
-        await equipCatchphraseByCharId("");
-        window.openPlayerProfileModal(null);
+        if (typeof equipCatchphraseByCharId === "function") await equipCatchphraseByCharId("");
+        if (typeof window.openPlayerProfileModal === "function") window.openPlayerProfileModal(null);
       };
     }
     renderProfileIconPreview();
@@ -2640,7 +2708,9 @@ document.addEventListener("click", async (e) => {
     const unequipBtn = document.getElementById("ppmUnequipBtn");
     if (!listEl) return;
 
-    const entries = getTitleEntriesWithCurrentTrophies(trophyDict, accountName);
+    const entries = (typeof getTitleEntriesWithCurrentTrophies === "function")
+      ? getTitleEntriesWithCurrentTrophies(trophyDict, accountName)
+      : [];
     if (unequipBtn) {
       unequipBtn.style.display = (isSelf && activeCharId) ? "inline-block" : "none";
     }
@@ -2685,16 +2755,19 @@ document.addEventListener("click", async (e) => {
       listEl.querySelectorAll(".ppm-title-row").forEach((row) => {
         if (row.dataset.unlocked === "1") {
           row.onclick = async () => {
-            await equipCatchphraseByCharId(row.dataset.charId);
-            window.openPlayerProfileModal(null);
+            if (typeof equipCatchphraseByCharId === "function") await equipCatchphraseByCharId(row.dataset.charId);
+            if (typeof window.openPlayerProfileModal === "function") window.openPlayerProfileModal(null);
           };
         }
       });
     }
   }
 
-  // スコープ外エラー防止：表示キャラIDの取得・保存ヘルパー
+  // ⑤ 本物のデータ・関数を最優先で継承するヘルパー
   function getProfileDisplayBrawlerId() {
+    if (typeof window.getProfileDisplayBrawlerId === "function" && window.getProfileDisplayBrawlerId !== getProfileDisplayBrawlerId) {
+      return window.getProfileDisplayBrawlerId();
+    }
     try {
       return localStorage.getItem("bs_profile_display_brawler_id") || "blaze";
     } catch (e) {
@@ -2702,9 +2775,88 @@ document.addEventListener("click", async (e) => {
     }
   }
   function setProfileDisplayBrawlerId(id) {
+    if (typeof window.setProfileDisplayBrawlerId === "function" && window.setProfileDisplayBrawlerId !== setProfileDisplayBrawlerId) {
+      return window.setProfileDisplayBrawlerId(id);
+    }
     try {
       localStorage.setItem("bs_profile_display_brawler_id", String(id || "blaze"));
     } catch (e) {}
+  }
+
+  function getVisualTheme(brawler) {
+    if (typeof window.getVisualTheme === "function" && window.getVisualTheme !== getVisualTheme) {
+      return window.getVisualTheme(brawler);
+    }
+    const col = String(brawler?.themeColor || "amber").toLowerCase();
+    const map = {
+      amber:  { accent: "#f59e0b", glow: "rgba(245,158,11,0.45)", cardBg: "linear-gradient(135deg,#78350f,#451a03)" },
+      blue:   { accent: "#3b82f6", glow: "rgba(59,130,246,0.45)", cardBg: "linear-gradient(135deg,#1e3a8a,#172554)" },
+      cyan:   { accent: "#06b6d4", glow: "rgba(6,182,212,0.45)",  cardBg: "linear-gradient(135deg,#164e63,#083344)" },
+      red:    { accent: "#ef4444", glow: "rgba(239,68,68,0.45)",  cardBg: "linear-gradient(135deg,#7f1d1d,#450a0a)" },
+      green:  { accent: "#22c55e", glow: "rgba(34,197,94,0.45)",  cardBg: "linear-gradient(135deg,#14532d,#052e16)" },
+      purple: { accent: "#a855f7", glow: "rgba(168,85,247,0.45)", cardBg: "linear-gradient(135deg,#581c87,#3b0764)" },
+      pink:   { accent: "#ec4899", glow: "rgba(236,72,153,0.45)", cardBg: "linear-gradient(135deg,#831843,#500724)" }
+    };
+    return map[col] || map.amber;
+  }
+
+  function getSyncedTrophyMap() {
+    if (typeof window.getSyncedTrophyMap === "function" && window.getSyncedTrophyMap !== getSyncedTrophyMap) {
+      return window.getSyncedTrophyMap();
+    }
+    if (typeof trophyMap !== "undefined" && trophyMap && Object.keys(trophyMap).length) return trophyMap;
+    if (window.trophyMap && Object.keys(window.trophyMap).length) return window.trophyMap;
+    if (window.brawlerTrophies && Object.keys(window.brawlerTrophies).length) return window.brawlerTrophies;
+    if (window.playerData?.trophies) return window.playerData.trophies;
+    try {
+      const keys = ["brawler_trophies", "bs_trophies", "brawlerTrophies", "trophyMap", "abyss_trophies"];
+      for (const k of keys) {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && Object.keys(parsed).length) return parsed;
+        }
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function getSyncedTotalTrophies() {
+    if (typeof window.getSyncedTotalTrophies === "function" && window.getSyncedTotalTrophies !== getSyncedTotalTrophies) {
+      return window.getSyncedTotalTrophies();
+    }
+    const m = getSyncedTrophyMap();
+    return Object.values(m).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  }
+
+  function getAccountPlayerName() {
+    if (typeof window.getAccountPlayerName === "function" && window.getAccountPlayerName !== getAccountPlayerName) {
+      return window.getAccountPlayerName();
+    }
+    try {
+      return window.currentPlayerName ||
+             window.playerName ||
+             window.playerData?.name ||
+             localStorage.getItem("bs_player_name") ||
+             localStorage.getItem("playerName") ||
+             localStorage.getItem("userName") ||
+             "プレイヤー";
+    } catch (e) {
+      return "プレイヤー";
+    }
+  }
+
+  function getBrawlerMainSvgHtml(brawler) {
+    if (typeof window.getBrawlerMainSvgHtml === "function" && window.getBrawlerMainSvgHtml !== getBrawlerMainSvgHtml) {
+      return window.getBrawlerMainSvgHtml(brawler);
+    }
+    const portraitFn = (typeof window.buildPixelPortraitSvg === "function")
+      ? window.buildPixelPortraitSvg
+      : ((typeof buildPixelPortraitSvg === "function") ? buildPixelPortraitSvg : null);
+    if (portraitFn && brawler?.id) {
+      return `<div style="width:96px; height:96px;">${portraitFn(brawler.id)}</div>`;
+    }
+    return `<div style="width:72px; height:72px; border-radius:16px; background:rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; font-size:36px;">⚔️</div>`;
   }
 
   // === renderCustomProfile 用の安全ヘルパーまとめ ===
