@@ -1,3 +1,6 @@
+window.addEventListener("error", (e) => {
+  alert("エラー: " + e.message + " / 行: " + e.lineno);
+});
 function getCoopFb() {
 const fb = window.firebaseExports || {};
   return {
