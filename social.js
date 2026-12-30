@@ -6015,7 +6015,7 @@ if (typeof drawBrawlerModelOnly === "function") {
 
               <!-- 右上：プレイヤーアイコン（小さく表示） -->
               <div style="position:absolute; top:10px; right:10px; z-index:8; width:40px; height:40px; border-radius:10px; overflow:hidden; border:2px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,0.6);">
-                <canvas id="bsProfileSystem10IconCanvas" style="display:block; width:100%; height:100%; border-radius:8px; image-rendering:pixelated;"></canvas>
+                <canvas id="bsProfileSystem10IconCanvas" width="40" height="40" style="display:block; width:100%; height:100%; border-radius:8px; image-rendering:pixelated;"></canvas>
               </div>
 
               <!-- 長方形の中：表示キャラクターの見た目と台座 -->
@@ -6114,7 +6114,17 @@ if (typeof drawBrawlerModelOnly === "function") {
     `;
 
     drawPixelGearIcon(document.getElementById("bsProfileGearCanvas"), 2);
-    syncPixelIconToProfileBadge(true);
+
+    // ★ 右上のアイコンキャンバスへ、選択画面と同じ renderAnyPixelIconToCanvas で直接描画
+    const equippedIdForDraw = (typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "";
+    const profileIconCanvas = document.getElementById("bsProfileSystem10IconCanvas");
+    if (profileIconCanvas && equippedIdForDraw && typeof renderAnyPixelIconToCanvas === "function") {
+      profileIconCanvas.width = 40;
+      profileIconCanvas.height = 40;
+      renderAnyPixelIconToCanvas(profileIconCanvas, equippedIdForDraw);
+    } else if (typeof syncPixelIconToProfileBadge === "function") {
+      syncPixelIconToProfileBadge(true);
+    }
 
     document.getElementById("bsProfileCloseBtn").addEventListener("click", (e) => {
       e.preventDefault();
@@ -6163,7 +6173,16 @@ if (typeof drawBrawlerModelOnly === "function") {
             if (typeof setEquippedPixelIcon === "function") {
               setEquippedPixelIcon(iconId);
             }
-            syncPixelIconToProfileBadge(true);
+            // 右上のアイコンキャンバスをその場で描き直す
+            const c = document.getElementById("bsProfileSystem10IconCanvas");
+            if (c && typeof renderAnyPixelIconToCanvas === "function") {
+              c.width = 40;
+              c.height = 40;
+              renderAnyPixelIconToCanvas(c, iconId);
+            }
+            if (typeof syncPixelIconToProfileBadge === "function") {
+              syncPixelIconToProfileBadge(true);
+            }
             renderCustomProfile();
           }
         });
