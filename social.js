@@ -2359,24 +2359,21 @@ document.addEventListener("click", async (e) => {
     }
   }
 
-  // ① ドット絵アイコン描画ヘルパー（背景色 ic.bg・キャラSVG・滲み防止に完全対応）
-  function renderAnyPixelIconToCanvas(canvas, iconId, size = 56) {
+  // ★ アイコン描画（背景色 ic.bg・ドット絵・キャラSVG・滲み防止に対応）
+  function renderProfilePixelIcon(canvas, iconId, size = 56) {
     if (!canvas) return;
-    if (typeof window.renderAnyPixelIconToCanvas === "function" && window.renderAnyPixelIconToCanvas !== renderAnyPixelIconToCanvas) {
-      return window.renderAnyPixelIconToCanvas(canvas, iconId, size);
-    }
-
-    const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
     const targetId = String(iconId || "").trim();
-    const ic = list.find((item) => String(item.id || "").trim() === targetId);
-    if (!ic) return;
+    if (!targetId) return;
 
-    const bgColor = ic.bg || ic.background || "#0f172a";
+    // icons.js 等に本物の描画関数があれば背景色も反映しつつ利用
+    const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
+    const ic = list.find((item) => String(item.id || "").trim() === targetId);
+    const bgColor = (ic && (ic.bg || ic.background)) ? (ic.bg || ic.background) : "#0f172a";
+
     canvas.style.background = bgColor;
     canvas.style.imageRendering = "pixelated";
 
-    // エンブレムアイコン（12x12原寸描画で滲みを防止）
-    if (ic.grid && ic.palette) {
+    if (ic && ic.grid && ic.palette) {
       const rows = ic.grid.length;
       const cols = ic.grid[0].length;
       canvas.width = cols;
@@ -2398,12 +2395,11 @@ document.addEventListener("click", async (e) => {
       return;
     }
 
-    // キャラクター限定アイコン（data URI で SVG を描画）
     const portraitFn = (typeof window.buildPixelPortraitSvg === "function")
       ? window.buildPixelPortraitSvg
       : ((typeof buildPixelPortraitSvg === "function") ? buildPixelPortraitSvg : null);
 
-    if (ic.charId && portraitFn) {
+    if (ic && ic.charId && portraitFn) {
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext("2d");
@@ -2426,113 +2422,90 @@ document.addEventListener("click", async (e) => {
         ctx.drawImage(img, 0, 0, size, size);
       };
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
+      return;
+    }
+
+    if (typeof window.renderAnyPixelIconToCanvas === "function") {
+      window.renderAnyPixelIconToCanvas(canvas, targetId, size);
     }
   }
 
-  // ② プロフィール画面のアイコン表示（選択画面と同じ renderAnyPixelIconToCanvas を使用）
+  // ★ 現在装備中のアイコンIDを取得
+  function getCurrentProfileIconId() {
+    if (window._forcedEquippedIconId) return String(window._forcedEquippedIconId).trim();
+    if (typeof getEquippedPixelIcon === "function") {
+      const id = getEquippedPixelIcon();
+      if (id) return String(id).trim();
+    }
+    try {
+      return localStorage.getItem("bs_equipped_pixel_icon") || localStorage.getItem("equippedIconId") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  // ★ プロフィール画面と右上ボタンのアイコンを更新
   function renderProfileIconPreview() {
-    const equippedId =
-      window._forcedEquippedIconId ||
-      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : (typeof equippedIconId !== "undefined" ? equippedIconId : ""));
+    const equippedId = getCurrentProfileIconId();
 
-    // playerProfileModal 側のスロット
     const bigSlot = document.getElementById("ppmAvatarSlot");
-    if (bigSlot) {
-      if (equippedId) {
-        bigSlot.innerHTML = `<canvas id="ppmAvatarCanvas" width="56" height="56" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
-        renderAnyPixelIconToCanvas(document.getElementById("ppmAvatarCanvas"), equippedId, 56);
-      } else if (typeof getIconDef === "function") {
-        const def = getIconDef(equippedId);
-        bigSlot.style.background = def.bg;
-        bigSlot.innerHTML = def.svg;
-      }
+    if (bigSlot && equippedId) {
+      bigSlot.innerHTML = `<canvas id="ppmAvatarCanvas" width="56" height="56" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
+      renderProfilePixelIcon(document.getElementById("ppmAvatarCanvas"), equippedId, 56);
     }
 
-    // 右上のミニバッジ
     const btnIcon = document.getElementById("profileBtnIconBox");
-    if (btnIcon) {
-      if (equippedId) {
-        btnIcon.innerHTML = `<canvas id="profileBtnIconCanvas" width="26" height="26" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
-        renderAnyPixelIconToCanvas(document.getElementById("profileBtnIconCanvas"), equippedId, 26);
-      } else if (typeof getIconDef === "function") {
-        const def = getIconDef(equippedId);
-        btnIcon.style.background = def.bg;
-        btnIcon.innerHTML = def.svg.replace(/width="38" height="38"/g, 'width="24" height="24"');
-      }
-    }
-
-    // bsCustomProfileOverlay 右上のアイコン枠（新しいIDに直接描画）
-    const bannerCanvas = document.getElementById("bsProfileCustomIconCanvas");
-    if (bannerCanvas && equippedId) {
-      renderAnyPixelIconToCanvas(bannerCanvas, equippedId, 40);
+    if (btnIcon && equippedId) {
+      btnIcon.innerHTML = `<canvas id="profileBtnIconCanvas" width="26" height="26" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
+      renderProfilePixelIcon(document.getElementById("profileBtnIconCanvas"), equippedId, 26);
     }
   }
 
-  // ③ アイコン選択グリッド（重複を1本化し、背景色と renderAnyPixelIconToCanvas で統一）
+  // ★ アイコン選択グリッド（背景色 ic.bg 付き）
   function renderProfileIconGrid() {
     const gridEl = document.getElementById("ppmIconGrid");
     if (!gridEl) return;
 
-    const hasSystem10 = (typeof window.getAllPixelIconsList === "function");
-    const equippedId =
-      window._forcedEquippedIconId ||
-      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : (typeof equippedIconId !== "undefined" ? equippedIconId : ""));
+    const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
+    const equippedId = getCurrentProfileIconId();
 
-    if (hasSystem10) {
-      const list = window.getAllPixelIconsList();
-      gridEl.innerHTML = list.map((ic) => {
-        const selected = ic.id === equippedId;
-        const bgColor = ic.bg || ic.background || "#0f172a";
-        return `
-          <button type="button" data-pick-icon="${ic.id}" style="
-            display:flex; flex-direction:column; align-items:center; gap:4px;
-            background:${selected ? "linear-gradient(180deg,#fde047,#d97706)" : "linear-gradient(180deg,#2fb6ff,#0d6fc9)"};
-            border:3px solid ${selected ? "#fef08a" : "#090d16"};
-            box-shadow:0 3px 0 #090d16;
-            border-radius:10px;
-            padding:6px 4px;
-            cursor:pointer;
-          ">
-            <canvas data-preview-icon="${ic.id}" width="44" height="44" style="width:44px; height:44px; border:2px solid #090d16; border-radius:6px; image-rendering:pixelated; background:${bgColor};"></canvas>
-            <span class="ppm-outline-sm" style="font-size:10px; font-weight:900; color:#fff;">${ic.name || ic.id}</span>
-            ${selected ? `<span style="font-size:9px; font-weight:900; background:#16a34a; color:#fff; border:1.5px solid #090d16; border-radius:4px; padding:0 5px;">選択中</span>` : ""}
-          </button>
-        `;
-      }).join("");
-
-      gridEl.querySelectorAll("canvas[data-preview-icon]").forEach(c => {
-        renderAnyPixelIconToCanvas(c, c.getAttribute("data-preview-icon"), 44);
-      });
-    } else if (typeof PROFILE_ICONS !== "undefined") {
-      gridEl.innerHTML = PROFILE_ICONS.map((ic) => {
-        const selected = ic.id === equippedId;
-        return `
-          <button type="button" data-pick-icon="${ic.id}" style="
-            display:flex; flex-direction:column; align-items:center; gap:4px;
-            background:${selected ? "linear-gradient(180deg,#fde047,#d97706)" : "linear-gradient(180deg,#2fb6ff,#0d6fc9)"};
-            border:3px solid ${selected ? "#fef08a" : "#090d16"};
-            box-shadow:0 3px 0 #090d16;
-            border-radius:10px;
-            padding:6px 4px;
-            cursor:pointer;
-          ">
-            <div style="width:46px; height:46px; background:${ic.bg}; border:2px solid #090d16; border-radius:6px; display:flex; align-items:center; justify-content:center;">
-              ${ic.svg}
-            </div>
-            <span class="ppm-outline-sm" style="font-size:10px; font-weight:900; color:#fff;">${ic.name}</span>
-            ${selected ? `<span style="font-size:9px; font-weight:900; background:#16a34a; color:#fff; border:1.5px solid #090d16; border-radius:4px; padding:0 5px;">選択中</span>` : ""}
-          </button>
-        `;
-      }).join("");
+    if (!list.length) {
+      gridEl.innerHTML = `<div style="grid-column:1/-1; font-size:11px; color:#94a3b8; text-align:center;">アイコン一覧が見つかりませんでした</div>`;
+      return;
     }
 
-    gridEl.querySelectorAll("[data-pick-icon]").forEach(btn => {
+    gridEl.innerHTML = list.map((ic) => {
+      const selected = String(ic.id) === String(equippedId);
+      const bgColor = ic.bg || ic.background || "#0f172a";
+      return `
+        <button type="button" data-pick-icon="${ic.id}" style="
+          display:flex; flex-direction:column; align-items:center; gap:4px;
+          background:${selected ? "linear-gradient(180deg,#fde047,#d97706)" : "rgba(30,41,59,0.9)"};
+          border:2px solid ${selected ? "#fef08a" : "rgba(148,163,184,0.35)"};
+          border-radius:10px;
+          padding:6px 4px;
+          cursor:pointer;
+        ">
+          <canvas data-preview-icon="${ic.id}" width="44" height="44" style="width:44px; height:44px; border:2px solid #090d16; border-radius:6px; image-rendering:pixelated; background:${bgColor};"></canvas>
+          <span style="font-size:10px; font-weight:800; color:#f8fafc;">${ic.name || ic.id}</span>
+        </button>
+      `;
+    }).join("");
+
+    gridEl.querySelectorAll("canvas[data-preview-icon]").forEach((c) => {
+      renderProfilePixelIcon(c, c.getAttribute("data-preview-icon"), 44);
+    });
+
+    gridEl.querySelectorAll("[data-pick-icon]").forEach((btn) => {
       btn.onclick = async () => {
-        const nextId = btn.getAttribute("data-pick-icon");
-        window._forcedEquippedIconId = String(nextId || "").trim();
+        const nextId = String(btn.getAttribute("data-pick-icon") || "").trim();
+        window._forcedEquippedIconId = nextId;
         if (typeof setEquippedPixelIcon === "function") {
           setEquippedPixelIcon(nextId);
         }
+        try {
+          localStorage.setItem("bs_equipped_pixel_icon", nextId);
+        } catch (e) {}
         if (typeof equipProfileIconById === "function") {
           await equipProfileIconById(nextId);
         }
@@ -2542,7 +2515,6 @@ document.addEventListener("click", async (e) => {
     });
   }
 
-  // ④ プロフィールモーダル生成
   function ensureProfileModal() {
     let modal = document.getElementById("playerProfileModal");
     if (!modal) {
@@ -2561,34 +2533,36 @@ document.addEventListener("click", async (e) => {
       ].join(";");
 
       modal.innerHTML = `
-        <div class="ppm-bs-bg" style="width:100%; max-width:520px; max-height:90vh; overflow-y:auto; border:3px solid #090d16; box-shadow:0 8px 0 #090d16, 0 20px 50px rgba(0,0,0,0.75); border-radius:20px; padding:18px; color:#f8fafc;">
+        <div style="width:100%; max-width:520px; max-height:90vh; overflow-y:auto; background:linear-gradient(180deg,#0f172a,#1e293b); border:2px solid #38bdf8; border-radius:22px; padding:18px; color:#f8fafc; box-shadow:0 20px 50px rgba(0,0,0,0.75);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div id="ppmHeaderTitle" class="ppm-outline-sm" style="font-size:19px; font-weight:900; color:#fff;">プロフィール</div>
-            <button id="ppmCloseBtn" type="button" style="background:linear-gradient(180deg,#ef4444,#b91c1c); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; color:#fff; font-weight:900; font-size:12px; padding:5px 14px; border-radius:8px; cursor:pointer;">閉じる</button>
+            <div id="ppmHeaderTitle" style="font-size:17px; font-weight:900; color:#38bdf8;">🪪 プレイヤープロフィール</div>
+            <button id="ppmCloseBtn" type="button" style="background:rgba(244,63,94,0.2); border:1px solid #f43f5e; color:#fda4af; font-weight:900; font-size:12px; padding:4px 12px; border-radius:10px; cursor:pointer;">閉じる</button>
           </div>
 
+          <!-- ① 横に広い長方形カード -->
           <div id="ppmWideBanner" style="
             position:relative;
             width:100%;
-            min-height:112px;
-            background:linear-gradient(180deg,#2fb6ff 0%,#168be8 55%,#0d6fc9 100%);
-            border:3px solid #090d16;
-            border-radius:14px;
-            box-shadow:0 5px 0 #090d16;
-            padding:12px 14px;
+            min-height:110px;
+            background:linear-gradient(135deg,#2d1650 0%,#160c28 100%);
+            border:3px solid #c084fc;
+            border-radius:16px;
+            box-shadow:0 6px 0 #090510;
+            padding:14px;
             box-sizing:border-box;
             display:flex;
             align-items:center;
             justify-content:space-between;
-            gap:12px;
+            gap:10px;
             margin-bottom:12px;
           ">
+            <!-- 左上：ドット絵の設定マーク -->
             <button id="ppmEditGearBtn" type="button" title="称号・アイコンを変更" style="
               position:absolute;
-              top:8px;
-              left:8px;
-              width:32px;
-              height:32px;
+              top:10px;
+              left:10px;
+              width:36px;
+              height:36px;
               background:#1e1b2e;
               border:2.5px solid #facc15;
               border-radius:6px;
@@ -2598,50 +2572,50 @@ document.addEventListener("click", async (e) => {
               justify-content:center;
               cursor:pointer;
               padding:0;
-              z-index:2;
             ">
-              <canvas id="ppmGearCanvas" style="width:20px; height:20px; image-rendering:pixelated;"></canvas>
+              <canvas id="ppmGearCanvas" style="width:24px; height:24px; image-rendering:pixelated;"></canvas>
             </button>
 
-            <div style="display:flex; align-items:center; gap:12px; margin-left:32px;">
-              <div id="ppmAvatarSlot" style="width:62px; height:62px; border:3px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; background:#0f172a;"></div>
-              <div style="font-size:11px; color:#f8fafc; font-family:monospace;">
-                <div id="ppmPlayerUid" class="ppm-outline-sm">ID: ---</div>
-                <div id="ppmStreakLine" class="ppm-outline-sm" style="font-weight:900; color:#fde047; margin-top:2px;"></div>
+            <!-- 現在のドット絵アイコン（背景色付き）＋ID -->
+            <div style="display:flex; align-items:center; gap:10px; margin-left:44px;">
+              <div id="ppmAvatarSlot" style="width:56px; height:56px; border:2.5px solid #facc15; border-radius:10px; overflow:hidden; background:#0f172a; flex-shrink:0; display:flex; align-items:center; justify-content:center;"></div>
+              <div style="font-size:11px; color:#cbd5e1; font-family:monospace;">
+                <div id="ppmPlayerUid">ID: ---</div>
+                <div id="ppmStreakLine" style="font-weight:800; color:#fb923c; margin-top:2px;"></div>
               </div>
             </div>
 
-            <div style="text-align:right; background:rgba(9,13,22,0.5); border:2.5px solid #090d16; border-radius:10px; padding:6px 12px;">
-              <div style="font-size:10px; font-weight:900; color:#fde047;">総トロフィー</div>
-              <div id="ppmTotalTrophy" class="ppm-outline-sm" style="font-size:18px; font-weight:900; color:#fbbf24;">🏆 0</div>
+            <div style="text-align:right; background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:12px; padding:6px 12px;">
+              <div style="font-size:10px; font-weight:800; color:#fcd34d;">総トロフィー</div>
+              <div id="ppmTotalTrophy" style="font-size:18px; font-weight:900; color:#fbbf24;">🏆 0</div>
             </div>
           </div>
 
+          <!-- ② 長方形の下：名前と称号 -->
           <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:14px; padding:0 4px;">
-            <div id="ppmPlayerName" class="ppm-outline-sm" style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:0.03em;">プレイヤー</div>
-            <div id="ppmCatchphraseBox" style="display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:4px 10px; background:rgba(9,13,22,0.65); border:2px solid #090d16; border-left:4px solid #fbbf24; border-radius:8px;">
-              <span style="font-size:10px; font-weight:800; color:#cbd5e1;">称号</span>
+            <div id="ppmPlayerName" style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:0.03em;">プレイヤー</div>
+            <div id="ppmCatchphraseBox" style="display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:4px 10px; background:rgba(30,41,59,0.95); border-left:3.5px solid #fbbf24; border-radius:8px;">
+              <span style="font-size:10px; font-weight:800; color:#94a3b8;">称号</span>
               <span id="ppmCatchphraseDisplay" style="font-size:14px; font-weight:900; color:#fbbf24;">（なし）</span>
             </div>
           </div>
 
-          <div id="ppmEditPanel" style="display:none; background:rgba(9,13,22,0.45); border:3px solid #090d16; border-radius:14px; padding:12px; margin-bottom:14px;">
+          <!-- ③ 設定マークを押すと開閉する「アイコン・称号変更」パネル -->
+          <div id="ppmEditPanel" style="display:none; background:rgba(15,23,42,0.92); border:1.5px dashed #facc15; border-radius:14px; padding:12px; margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span class="ppm-outline-sm" style="font-size:13px; font-weight:900; color:#fde047;">アイコン変更</span>
+              <span style="font-size:12px; font-weight:900; color:#facc15;">⚙️ アイコン・称号変更</span>
+              <button id="ppmUnequipBtn" type="button" style="display:none; background:rgba(148,163,184,0.18); border:1px solid #64748b; color:#cbd5e1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:8px; cursor:pointer;">称号を外す</button>
             </div>
-            <div id="ppmIconGrid" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:14px;"></div>
-
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span class="ppm-outline-sm" style="font-size:13px; font-weight:900; color:#fde047;">称号一覧（🏆500で解放）</span>
-              <button id="ppmUnequipBtn" type="button" style="display:none; background:rgba(148,163,184,0.22); border:2px solid #090d16; color:#f8fafc; font-size:10px; font-weight:900; padding:2px 8px; border-radius:6px; cursor:pointer;">称号を外す</button>
-            </div>
+            <div style="font-size:11px; font-weight:800; color:#38bdf8; margin-bottom:6px;">🖼️ アイコン変更</div>
+            <div id="ppmIconGrid" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:12px;"></div>
+            <div style="font-size:11px; font-weight:800; color:#fbbf24; margin-bottom:6px;">🎖️ キャッチフレーズ一覧（🏆500到達で解放）</div>
             <div id="ppmTitlesList" style="display:flex; flex-direction:column; gap:6px;"></div>
           </div>
 
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span class="ppm-outline-sm" style="font-size:13px; font-weight:900; color:#fff;">キャラクター別トロフィー</span>
-              <span id="ppmBestCharBadge" class="ppm-outline-sm" style="font-size:11px; font-weight:900; color:#fde047;"></span>
+              <span style="font-size:12px; font-weight:900; color:#cbd5e1;">🏅 キャラクター別トロフィー</span>
+              <span id="ppmBestCharBadge" style="font-size:11px; font-weight:800; color:#fbbf24;"></span>
             </div>
             <div id="ppmBrawlerGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
           </div>
@@ -2667,8 +2641,8 @@ document.addEventListener("click", async (e) => {
         modal.style.display = "none";
       };
       document.getElementById("ppmUnequipBtn").onclick = async () => {
-        if (typeof equipCatchphraseByCharId === "function") await equipCatchphraseByCharId("");
-        if (typeof window.openPlayerProfileModal === "function") window.openPlayerProfileModal(null);
+        await equipCatchphraseByCharId("");
+        window.openPlayerProfileModal(null);
       };
     }
     renderProfileIconPreview();
@@ -2684,21 +2658,21 @@ document.addEventListener("click", async (e) => {
       dispEl.classList.add("admin-special-title-text");
       if (boxEl) {
         boxEl.style.borderLeftColor = "#ffd93d";
-        boxEl.style.background = "linear-gradient(90deg, rgba(255,107,107,0.18), rgba(77,150,255,0.18), rgba(199,125,255,0.18))";
+        boxEl.style.background = "linear-gradient(90deg, rgba(255,107,107,0.14), rgba(77,150,255,0.14), rgba(199,125,255,0.14))";
       }
     } else if (activeInfo) {
       dispEl.textContent = `「${activeInfo.title}」`;
       dispEl.style.color = "#fbbf24";
       if (boxEl) {
         boxEl.style.borderLeftColor = "#fbbf24";
-        boxEl.style.background = "rgba(9,13,22,0.65)";
+        boxEl.style.background = "rgba(30,41,59,0.95)";
       }
     } else {
       dispEl.textContent = emptyText;
-      dispEl.style.color = "#cbd5e1";
+      dispEl.style.color = "#94a3b8";
       if (boxEl) {
         boxEl.style.borderLeftColor = "#64748b";
-        boxEl.style.background = "rgba(9,13,22,0.65)";
+        boxEl.style.background = "rgba(30,41,59,0.95)";
       }
     }
   }
@@ -2708,9 +2682,7 @@ document.addEventListener("click", async (e) => {
     const unequipBtn = document.getElementById("ppmUnequipBtn");
     if (!listEl) return;
 
-    const entries = (typeof getTitleEntriesWithCurrentTrophies === "function")
-      ? getTitleEntriesWithCurrentTrophies(trophyDict, accountName)
-      : [];
+    const entries = getTitleEntriesWithCurrentTrophies(trophyDict, accountName);
     if (unequipBtn) {
       unequipBtn.style.display = (isSelf && activeCharId) ? "inline-block" : "none";
     }
@@ -2719,31 +2691,33 @@ document.addEventListener("click", async (e) => {
       const isEquipped = item.unlocked && (activeCharId === item.id || activeCharId === item.fallbackKey);
       const remain = Math.max(0, 500 - item.trophy);
 
-      const borderCol = "#090d16";
+      const borderCol = item.isSpecial
+        ? "#ffd93d"
+        : (isEquipped ? "#22c55e" : (item.unlocked ? "#f59e0b" : "rgba(71,85,105,0.45)"));
       const bgCol = item.isSpecial
-        ? "linear-gradient(90deg, rgba(255,107,107,0.28), rgba(77,150,255,0.28), rgba(199,125,255,0.28))"
-        : (isEquipped ? "linear-gradient(180deg,#22c55e,#15803d)" : (item.unlocked ? "linear-gradient(180deg,#fde047,#d97706)" : "rgba(15,23,42,0.75)"));
+        ? "linear-gradient(90deg, rgba(255,107,107,0.18), rgba(77,150,255,0.18), rgba(199,125,255,0.18))"
+        : (isEquipped ? "rgba(22,163,74,0.22)" : (item.unlocked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.65)"));
 
-      const titleClass = item.isSpecial ? "admin-special-title-text" : "ppm-outline-sm";
-      const titleCol = item.isSpecial ? "" : (item.unlocked ? "#fff" : "#94a3b8");
+      const titleClass = item.isSpecial ? "admin-special-title-text" : "";
+      const titleCol = item.isSpecial ? "" : (item.unlocked ? "#fde68a" : "#64748b");
       const subLabel = item.isSpecial ? "👑 管理者特別限定称号" : `${item.name}（🏆${item.trophy}/500）`;
 
       let actionBadge = "";
       if (isEquipped) {
-        actionBadge = `<span style="background:#14532d; color:#86efac; border:2px solid #090d16; font-size:10px; font-weight:900; padding:2px 8px; border-radius:6px;">装備中</span>`;
+        actionBadge = `<span style="background:#16a34a; color:#fff; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">装備中</span>`;
       } else if (item.unlocked) {
         actionBadge = isSelf
-          ? `<span style="background:#0ea5e9; color:#fff; border:2px solid #090d16; font-size:10px; font-weight:900; padding:2px 8px; border-radius:6px;">装備する</span>`
+          ? `<span style="background:#f59e0b; color:#0f172a; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">装備する</span>`
           : `<span style="color:#4ade80; font-size:10px; font-weight:800;">解放済</span>`;
       } else {
-        actionBadge = `<span style="color:#94a3b8; font-size:10px; font-weight:800;">🔒 あと ${remain}🏆</span>`;
+        actionBadge = `<span style="color:#64748b; font-size:10px; font-weight:800;">🔒 あと ${remain}🏆</span>`;
       }
 
       return `
         <div class="ppm-title-row" data-char-id="${item.id}" data-unlocked="${item.unlocked ? "1" : "0"}"
-          style="display:flex; justify-content:space-between; align-items:center; background:${bgCol}; border:2.5px solid ${borderCol}; box-shadow:0 3px 0 #090d16; border-radius:10px; padding:7px 11px; cursor:${(isSelf && item.unlocked) ? "pointer" : "default"};">
+          style="display:flex; justify-content:space-between; align-items:center; background:${bgCol}; border:1.5px solid ${borderCol}; border-radius:10px; padding:7px 11px; cursor:${(isSelf && item.unlocked) ? "pointer" : "default"};">
           <div style="display:flex; flex-direction:column;">
-            <span style="font-size:10px; font-weight:800; color:${item.isSpecial ? "#fde68a" : (item.unlocked ? "#090d16" : "#94a3b8")};">${subLabel}</span>
+            <span style="font-size:10px; font-weight:800; color:${item.isSpecial ? "#fde68a" : "#94a3b8"};">${subLabel}</span>
             <span class="${titleClass}" style="font-size:14px; font-weight:900; color:${titleCol};">「${item.title}」</span>
           </div>
           <div>${actionBadge}</div>
@@ -2755,658 +2729,26 @@ document.addEventListener("click", async (e) => {
       listEl.querySelectorAll(".ppm-title-row").forEach((row) => {
         if (row.dataset.unlocked === "1") {
           row.onclick = async () => {
-            if (typeof equipCatchphraseByCharId === "function") await equipCatchphraseByCharId(row.dataset.charId);
-            if (typeof window.openPlayerProfileModal === "function") window.openPlayerProfileModal(null);
+            await equipCatchphraseByCharId(row.dataset.charId);
+            window.openPlayerProfileModal(null);
           };
         }
       });
     }
   }
 
-  
-  function setProfileDisplayBrawlerId(id) {
-    if (typeof window.setProfileDisplayBrawlerId === "function" && window.setProfileDisplayBrawlerId !== setProfileDisplayBrawlerId) {
-      return window.setProfileDisplayBrawlerId(id);
-    }
-    try {
-      localStorage.setItem("bs_profile_display_brawler_id", String(id || "blaze"));
-    } catch (e) {}
-  }
-
-  function getVisualTheme(brawler) {
-    if (typeof window.getVisualTheme === "function" && window.getVisualTheme !== getVisualTheme) {
-      return window.getVisualTheme(brawler);
-    }
-    const col = String(brawler?.themeColor || "amber").toLowerCase();
-    const map = {
-      amber:  { accent: "#f59e0b", glow: "rgba(245,158,11,0.45)", cardBg: "linear-gradient(135deg,#78350f,#451a03)" },
-      blue:   { accent: "#3b82f6", glow: "rgba(59,130,246,0.45)", cardBg: "linear-gradient(135deg,#1e3a8a,#172554)" },
-      cyan:   { accent: "#06b6d4", glow: "rgba(6,182,212,0.45)",  cardBg: "linear-gradient(135deg,#164e63,#083344)" },
-      red:    { accent: "#ef4444", glow: "rgba(239,68,68,0.45)",  cardBg: "linear-gradient(135deg,#7f1d1d,#450a0a)" },
-      green:  { accent: "#22c55e", glow: "rgba(34,197,94,0.45)",  cardBg: "linear-gradient(135deg,#14532d,#052e16)" },
-      purple: { accent: "#a855f7", glow: "rgba(168,85,247,0.45)", cardBg: "linear-gradient(135deg,#581c87,#3b0764)" },
-      pink:   { accent: "#ec4899", glow: "rgba(236,72,153,0.45)", cardBg: "linear-gradient(135deg,#831843,#500724)" }
-    };
-    return map[col] || map.amber;
-  }
-
-  function getSyncedTrophyMap() {
-    if (typeof window.getSyncedTrophyMap === "function" && window.getSyncedTrophyMap !== getSyncedTrophyMap) {
-      return window.getSyncedTrophyMap();
-    }
-    if (typeof trophyMap !== "undefined" && trophyMap && Object.keys(trophyMap).length) return trophyMap;
-    if (window.trophyMap && Object.keys(window.trophyMap).length) return window.trophyMap;
-    if (window.brawlerTrophies && Object.keys(window.brawlerTrophies).length) return window.brawlerTrophies;
-    if (window.playerData?.trophies) return window.playerData.trophies;
-    try {
-      const keys = ["brawler_trophies", "bs_trophies", "brawlerTrophies", "trophyMap", "abyss_trophies"];
-      for (const k of keys) {
-        const raw = localStorage.getItem(k);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === "object" && Object.keys(parsed).length) return parsed;
-        }
-      }
-    } catch (e) {}
-    return {};
-  }
-
-  function getSyncedTotalTrophies() {
-    if (typeof window.getSyncedTotalTrophies === "function" && window.getSyncedTotalTrophies !== getSyncedTotalTrophies) {
-      return window.getSyncedTotalTrophies();
-    }
-    const m = getSyncedTrophyMap();
-    return Object.values(m).reduce((sum, v) => sum + (Number(v) || 0), 0);
-  }
-
-  function getAccountPlayerName() {
-    if (typeof window.getAccountPlayerName === "function" && window.getAccountPlayerName !== getAccountPlayerName) {
-      return window.getAccountPlayerName();
-    }
-    try {
-      return window.currentPlayerName ||
-             window.playerName ||
-             window.playerData?.name ||
-             localStorage.getItem("bs_player_name") ||
-             localStorage.getItem("playerName") ||
-             localStorage.getItem("userName") ||
-             "プレイヤー";
-    } catch (e) {
-      return "プレイヤー";
-    }
-  }
-
-  function getBrawlerMainSvgHtml(brawler) {
-    if (typeof window.getBrawlerMainSvgHtml === "function" && window.getBrawlerMainSvgHtml !== getBrawlerMainSvgHtml) {
-      return window.getBrawlerMainSvgHtml(brawler);
-    }
-    const portraitFn = (typeof window.buildPixelPortraitSvg === "function")
-      ? window.buildPixelPortraitSvg
-      : ((typeof buildPixelPortraitSvg === "function") ? buildPixelPortraitSvg : null);
-    if (portraitFn && brawler?.id) {
-      return `<div style="width:96px; height:96px;">${portraitFn(brawler.id)}</div>`;
-    }
-    return `<div style="width:72px; height:72px; border-radius:16px; background:rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; font-size:36px;">⚔️</div>`;
-  }
-
-  // === renderCustomProfile 用の安全ヘルパーまとめ ===
-  const ADMIN_EXCLUSIVE_TITLE = window.ADMIN_EXCLUSIVE_TITLE || "Code. Ship. Brawl!";
-
-  function getProfileDisplayBrawlerId() {
-    try {
-      return localStorage.getItem("bs_profile_display_brawler_id") || "blaze";
-    } catch (e) {
-      return "blaze";
-    }
-  }
-  function setProfileDisplayBrawlerId(id) {
-    try {
-      localStorage.setItem("bs_profile_display_brawler_id", String(id || "blaze"));
-    } catch (e) {}
-  }
-
-  function getVisualTheme(brawler) {
-    const col = String(brawler?.themeColor || "amber").toLowerCase();
-    const map = {
-      amber:  { accent: "#f59e0b", glow: "rgba(245,158,11,0.45)", cardBg: "linear-gradient(135deg,#78350f,#451a03)" },
-      blue:   { accent: "#3b82f6", glow: "rgba(59,130,246,0.45)", cardBg: "linear-gradient(135deg,#1e3a8a,#172554)" },
-      cyan:   { accent: "#06b6d4", glow: "rgba(6,182,212,0.45)",  cardBg: "linear-gradient(135deg,#164e63,#083344)" },
-      red:    { accent: "#ef4444", glow: "rgba(239,68,68,0.45)",  cardBg: "linear-gradient(135deg,#7f1d1d,#450a0a)" },
-      green:  { accent: "#22c55e", glow: "rgba(34,197,94,0.45)",  cardBg: "linear-gradient(135deg,#14532d,#052e16)" },
-      purple: { accent: "#a855f7", glow: "rgba(168,85,247,0.45)", cardBg: "linear-gradient(135deg,#581c87,#3b0764)" },
-      pink:   { accent: "#ec4899", glow: "rgba(236,72,153,0.45)", cardBg: "linear-gradient(135deg,#831843,#500724)" }
-    };
-    return map[col] || map.amber;
-  }
-
-  function getSyncedTrophyMap() {
-    try {
-      if (typeof trophyMap !== "undefined" && trophyMap) return trophyMap;
-      if (window.trophyMap) return window.trophyMap;
-      const raw = localStorage.getItem("brawler_trophies") || localStorage.getItem("bs_trophies");
-      return raw ? JSON.parse(raw) : {};
-    } catch (e) {
-      return {};
-    }
-  }
-
-  function getSyncedTotalTrophies() {
-    const m = getSyncedTrophyMap();
-    return Object.values(m).reduce((sum, v) => sum + (Number(v) || 0), 0);
-  }
-
-  function getAccountPlayerName() {
-    try {
-      return localStorage.getItem("bs_player_name") ||
-             localStorage.getItem("playerName") ||
-             window.currentPlayerName ||
-             "プレイヤー";
-    } catch (e) {
-      return "プレイヤー";
-    }
-  }
-
-  function getEquippedTitle() {
-    try {
-      return localStorage.getItem("bs_equipped_title") || "";
-    } catch (e) {
-      return "";
-    }
-  }
-  function setEquippedTitle(phrase) {
-    try {
-      localStorage.setItem("bs_equipped_title", String(phrase || ""));
-    } catch (e) {}
-  }
-
-  function getBrawler500Title(brawler) {
-    return brawler?.title || `${brawler?.name || "ファイター"}の達人`;
-  }
-
-  function getBrawlerMainSvgHtml(brawler) {
-    if (typeof buildPixelPortraitSvg === "function" && brawler?.id) {
-      return `<div style="width:96px; height:96px;">${buildPixelPortraitSvg(brawler.id)}</div>`;
-    }
-    return `<div style="width:72px; height:72px; border-radius:16px; background:rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; font-size:36px;">⚔️</div>`;
-  }
-  
-  function renderCustomProfile(overrideIconId = "") {
-    const overlay = document.getElementById("bsCustomProfileOverlay");
-    if (!overlay) return;
-
-    const roster = (typeof BRAWLER_ROSTER !== "undefined" && Array.isArray(BRAWLER_ROSTER)) ? BRAWLER_ROSTER : [];
-    const showcaseId = getProfileDisplayBrawlerId();
-    const showcaseBrawler = roster.find((b) => String(b.id).toLowerCase() === String(showcaseId).toLowerCase()) || roster[0] || { id: "blaze", name: "ブレイズ", themeColor: "amber" };
-    const theme = getVisualTheme(showcaseBrawler);
-
-    const allTrophies = getSyncedTrophyMap();
-    const totalTrophies = getSyncedTotalTrophies();
-    const accountName = getAccountPlayerName();
-    const equippedPhrase = getEquippedTitle();
-
-    if (overrideIconId) {
-      window._forcedEquippedIconId = String(overrideIconId).trim();
-    }
-
-    if (!document.getElementById("selfProfShieldGridStyle")) {
-      const st = document.createElement("style");
-      st.id = "selfProfShieldGridStyle";
-      st.textContent = `
-        .bs-profile-split {
-          position: relative;
-          z-index: 10;
-          flex: 1;
-          min-height: 0;
-          display: grid;
-          grid-template-columns: 340px 1fr;
-          gap: 14px;
-          padding: 14px;
-          box-sizing: border-box;
-          overflow: hidden;
-        }
-        @media (max-width: 760px) {
-          .bs-profile-split {
-            grid-template-columns: 1fr;
-            overflow-y: auto;
-          }
-        }
-        .self-shield-grid {
-          display: grid;
-          grid-template-columns: repeat(6, 1fr);
-          gap: 7px;
-          padding-top: 26px;
-        }
-        .self-shield-card {
-          position: relative;
-          z-index: 1;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          padding: 5px 2px 6px;
-          border-radius: 10px 10px 16px 16px;
-          cursor: pointer;
-          user-select: none;
-          transition: transform 0.12s ease;
-        }
-        .self-shield-card:active {
-          transform: scale(0.94);
-        }
-        .self-shield-speech {
-          position: absolute;
-          bottom: calc(100% + 6px);
-          left: 50%;
-          transform: translateX(-50%) translateY(4px);
-          background: #0f172a;
-          color: #ffffff;
-          border: 1.5px solid #38bdf8;
-          border-radius: 8px;
-          padding: 4px 8px;
-          font-size: 10px;
-          font-weight: 900;
-          line-height: 1.25;
-          white-space: nowrap;
-          text-align: center;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.75);
-          pointer-events: none;
-          opacity: 0;
-          transition: opacity 0.15s ease, transform 0.15s ease;
-          z-index: 15;
-        }
-        .self-shield-speech::after {
-          content: "";
-          position: absolute;
-          top: 100%;
-          left: 50%;
-          margin-left: -5px;
-          border-width: 5px;
-          border-style: solid;
-          border-color: #38bdf8 transparent transparent transparent;
-        }
-        .self-shield-card.show-speech .self-shield-speech {
-          opacity: 1;
-          transform: translateX(-50%) translateY(0);
-        }
-      `;
-      document.head.appendChild(st);
-    }
-
-    const getSelfShieldRankStyle = (trophy) => {
-      const t = Number(trophy) || 0;
-      if (t >= 500) {
-        return {
-          bg: "linear-gradient(180deg, rgba(88,28,135,0.65), rgba(59,7,100,0.92))",
-          border: "#c084fc",
-          glow: "0 0 10px rgba(192,132,252,0.5)",
-          textColor: "#f3e8ff"
-        };
-      }
-      if (t >= 300) {
-        return {
-          bg: "linear-gradient(180deg, rgba(161,98,7,0.55), rgba(113,63,18,0.92))",
-          border: "#facc15",
-          glow: "0 0 8px rgba(250,204,21,0.38)",
-          textColor: "#fef08a"
-        };
-      }
-      if (t >= 200) {
-        return {
-          bg: "linear-gradient(180deg, rgba(71,85,105,0.6), rgba(30,41,59,0.94))",
-          border: "#cbd5e1",
-          glow: "none",
-          textColor: "#f1f5f9"
-        };
-      }
-      if (t >= 100) {
-        return {
-          bg: "linear-gradient(180deg, rgba(154,52,18,0.58), rgba(67,20,7,0.94))",
-          border: "#d97706",
-          glow: "none",
-          textColor: "#fed7aa"
-        };
-      }
-      return {
-        bg: "linear-gradient(180deg, rgba(92,64,51,0.65), rgba(45,30,22,0.95))",
-        border: "#8d6e63",
-        glow: "none",
-        textColor: "#d7ccc8"
-      };
-    };
-
-    overlay.innerHTML = `
-      <div style="position:relative; z-index:40; display:flex; align-items:center; justify-content:space-between; padding:8px 16px; background:#090d16; border-bottom:2px solid rgba(251,191,36,0.35); flex-shrink:0;">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <button id="bsProfileCloseBtn" type="button" style="background:linear-gradient(180deg,#334155,#0f172a); border:1.5px solid #94a3b8; color:#ffffff; font-weight:900; font-size:12px; padding:7px 14px; border-radius:10px; cursor:pointer;">
-            ◀ 戻る
-          </button>
-          <span style="font-size:16px; font-weight:900; color:#ffffff;">プレイヤープロフィール</span>
-        </div>
-
-        <div style="background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:10px; padding:4px 12px; font-size:13px; font-weight:900; color:#fbbf24;">
-          🏆 総トロ: ${totalTrophies}
-        </div>
-      </div>
-
-      <div class="bs-profile-split">
-        <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; background:radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 80%); border:2px solid ${theme.accent}; border-radius:22px; padding:14px; position:relative; z-index:30; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
-          <div style="position:absolute; inset:0; background:${theme.cardBg}; opacity:0.28; pointer-events:none;"></div>
-
-          <div style="position:relative; z-index:2; width:100%;">
-            <div style="
-              position:relative;
-              width:100%;
-              height:190px;
-              background:radial-gradient(circle at 50% 55%, ${theme.glow}, rgba(15,23,42,0.95) 68%), linear-gradient(135deg, #2b1a4f 0%, #0f172a 100%);
-              border:2.5px solid ${theme.accent};
-              border-radius:18px;
-              box-shadow:0 6px 0 rgba(0,0,0,0.55), inset 0 0 28px ${theme.glow};
-              overflow:hidden;
-              display:flex;
-              flex-direction:column;
-              align-items:center;
-              justify-content:center;
-              box-sizing:border-box;
-            ">
-              <button id="bsProfileGearBtn" type="button" title="アイコン・称号・キャラを変更" style="
-                position:absolute;
-                top:10px;
-                left:10px;
-                z-index:10;
-                width:36px;
-                height:36px;
-                background:#1e1b2e;
-                border:2.5px solid #facc15;
-                border-radius:6px;
-                box-shadow:2px 2px 0 #000;
-                display:flex;
-                align-items:center;
-                justify-content:center;
-                cursor:pointer;
-                padding:0;
-              ">
-                <canvas id="bsProfileGearCanvas" style="width:24px; height:24px; image-rendering:pixelated;"></canvas>
-              </button>
-
-              <div style="position:absolute; top:10px; right:10px; z-index:8; width:40px; height:40px; border-radius:10px; overflow:hidden; border:2px solid ${theme.accent}; background:#0f172a; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 10px rgba(0,0,0,0.6);">
-                <canvas id="bsProfileCustomIconCanvas" width="40" height="40" style="display:block; width:100%; height:100%; border-radius:8px; image-rendering:pixelated;"></canvas>
-              </div>
-
-              <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; transform:scale(0.88); transform-origin:center center;">
-                <div class="bs-spinning-hero" style="animation:none !important; transform:none !important; overflow:visible !important;">
-                  ${getBrawlerMainSvgHtml(showcaseBrawler)}
-                </div>
-                <div style="width:120px; height:20px; margin-top:-10px; border-radius:999px; border:2px solid ${theme.accent}; background:radial-gradient(ellipse at center, ${theme.glow}, rgba(2,6,23,0.85)); box-shadow:0 0 18px ${theme.glow}; animation:bsPedestalPulse 2.4s ease-in-out infinite;"></div>
-              </div>
-            </div>
-
-            <div id="bsProfileEditDrawer" style="display:none; position:relative; z-index:35; margin-top:8px; background:rgba(2,6,23,0.95); border:1.5px dashed #facc15; border-radius:12px; padding:10px; gap:6px; flex-wrap:wrap; align-items:center; justify-content:center;">
-              <button id="bsCycleShowcaseBrawlerBtn" type="button" style="flex:1; min-width:110px; background:linear-gradient(180deg,#a855f7,#7e22ce); border:1.5px solid #d8b4fe; color:#ffffff; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
-                🔄 キャラ変更 (${showcaseBrawler.name})
-              </button>
-              <button id="bsChangeProfileIconBtn" type="button" style="flex:1; min-width:100px; background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1.5px solid #93c5fd; color:#ffffff; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
-                🖼️ アイコン変更
-              </button>
-              <button id="bsFocusTitlesBtn" type="button" style="flex:1; min-width:90px; background:linear-gradient(180deg,#f59e0b,#b45309); border:1.5px solid #fde047; color:#090d16; font-size:11px; font-weight:900; padding:7px 8px; border-radius:8px; cursor:pointer;">
-                ✨ 称号変更
-              </button>
-              ${equippedPhrase ? `<button id="bsUnequipTitleBtn" type="button" style="background:rgba(148,163,184,0.2); border:1px solid #64748b; color:#cbd5e1; font-size:10px; font-weight:900; padding:6px 10px; border-radius:8px; cursor:pointer;">称号を外す</button>` : ""}
-            </div>
-
-            <div style="margin-top:10px; padding:0 4px; display:flex; flex-direction:column; gap:5px; text-align:center;">
-              <div style="font-size:22px; font-weight:900; color:#ffffff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 2px 6px rgba(0,0,0,0.8);">
-                ${accountName}
-              </div>
-              <div style="display:inline-flex; align-items:center; justify-content:center; align-self:center; padding:4px 14px; border-radius:999px; background:${equippedPhrase ? "rgba(245,158,11,0.22)" : "rgba(15,23,42,0.75)"}; border:1.5px solid ${equippedPhrase ? "#fbbf24" : "rgba(148,163,184,0.35)"};">
-                <span style="font-size:13px; font-weight:900; color:${equippedPhrase ? "#fde047" : "#94a3b8"};">
-                  ${equippedPhrase ? `「${equippedPhrase}」` : "称号未装備"}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div id="bsTitlesRightPanel" style="position:relative; z-index:5; display:flex; flex-direction:column; min-height:0; background:#090d16; border:1.5px solid rgba(255,255,255,0.16); border-radius:22px; overflow:hidden; transition:box-shadow 0.25s ease;">
-          <div style="padding:10px 16px; background:rgba(15,23,42,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:space-between; flex-shrink:0;">
-            <span style="font-size:14px; font-weight:900; color:#ffffff;">🏆 キャラクター別トロフィー ＆ 称号</span>
-            <span style="font-size:11px; font-weight:800; color:#94a3b8;">タップで吹き出し＆装備</span>
-          </div>
-
-          <div style="flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:10px;">
-            <div class="bs-profile-title-row" data-phrase="${ADMIN_EXCLUSIVE_TITLE}" data-unlocked="1"
-              style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:14px; background:linear-gradient(90deg, rgba(245,158,11,0.22), rgba(15,23,42,0.95)); border:2px solid ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#4ade80" : "#facc15"}; cursor:pointer;">
-              <div>
-                <div style="font-size:10px; font-weight:900; color:#facc15;">👑 管理者特別限定称号</div>
-                <div style="font-size:15px; font-weight:900; color:#ffffff; margin-top:2px;">「${ADMIN_EXCLUSIVE_TITLE}」</div>
-              </div>
-              <span style="background:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#22c55e" : "#facc15"}; color:${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "#ffffff" : "#090d16"}; font-size:11px; font-weight:900; padding:4px 10px; border-radius:999px; flex-shrink:0;">
-                ${equippedPhrase === ADMIN_EXCLUSIVE_TITLE ? "装備中" : "装備する"}
-              </span>
-            </div>
-
-            <div class="self-shield-grid">
-              ${roster.map((b) => {
-                const tVal = Number(allTrophies[b.id]) || 0;
-                const rank = getSelfShieldRankStyle(tVal);
-                const phrase = getBrawler500Title(b);
-                const isUnlocked = tVal >= 500;
-                const isEquippedPhrase = equippedPhrase === phrase;
-
-                const finalBorder = isEquippedPhrase ? "#22c55e" : rank.border;
-                const finalGlow = isEquippedPhrase ? "0 0 12px rgba(34,197,94,0.7)" : rank.glow;
-
-                return `
-                  <div class="bs-profile-title-row self-shield-card"
-                    data-phrase="${phrase}"
-                    data-name="${b.name}"
-                    data-trophy="${tVal}"
-                    data-unlocked="${isUnlocked ? "1" : "0"}"
-                    style="background:${rank.bg}; border:2px solid ${finalBorder}; box-shadow:${finalGlow};">
-                    <div class="self-shield-speech">
-                      <div>${b.name} (${tVal}/500)</div>
-                      <div style="color:${isUnlocked ? "#fde047" : "#94a3b8"}; font-size:9px;">
-                        ${isUnlocked ? `「${phrase}」` : `🔒「${phrase}」`}
-                      </div>
-                    </div>
-                    ${isEquippedPhrase ? `<div style="position:absolute; top:-6px; right:-4px; background:#22c55e; color:#fff; font-size:8px; font-weight:900; padding:1px 4px; border-radius:999px; box-shadow:0 2px 4px rgba(0,0,0,0.5);">装備</div>` : ""}
-                    <div style="width:36px; height:36px; border-radius:8px; overflow:hidden; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; margin-bottom:3px; padding:1px; box-sizing:border-box;">
-                      ${(typeof window.buildPixelPortraitSvg === "function") ? window.buildPixelPortraitSvg(b.id) : ((typeof buildPixelPortraitSvg === "function") ? buildPixelPortraitSvg(b.id) : `<span style="font-size:11px;font-weight:900;color:#fde047;">${String(b.name || b.id || "?").slice(0, 2)}</span>`)}
-                    </div>
-                    <div style="font-size:10px; font-weight:900; color:${rank.textColor}; line-height:1; letter-spacing:-0.3px;">
-                      🏆${tVal}
-                    </div>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    drawPixelGearIcon(document.getElementById("bsProfileGearCanvas"), 2);
-
-    const equippedIdForDraw =
-      window._forcedEquippedIconId ||
-      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "");
-    const profileIconCanvas = document.getElementById("bsProfileCustomIconCanvas");
-    if (profileIconCanvas && equippedIdForDraw && typeof renderAnyPixelIconToCanvas === "function") {
-      renderAnyPixelIconToCanvas(profileIconCanvas, equippedIdForDraw, 40);
-    }
-
-    document.getElementById("bsProfileCloseBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof closeCustomProfileModal === "function") {
-        closeCustomProfileModal();
-      } else {
-        overlay.style.display = "none";
-      }
-    });
-
-    document.getElementById("bsProfileGearBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const drawer = document.getElementById("bsProfileEditDrawer");
-      if (!drawer) return;
-      drawer.style.display = (drawer.style.display === "none") ? "flex" : "none";
-    });
-
-    document.getElementById("bsCycleShowcaseBrawlerBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!roster.length) return;
-      const curIdx = roster.findIndex((b) => String(b.id).toLowerCase() === String(showcaseBrawler.id).toLowerCase());
-      const nextBrawler = roster[(curIdx + 1) % roster.length];
-      setProfileDisplayBrawlerId(nextBrawler.id);
-      renderCustomProfile();
-    });
-
-    document.getElementById("bsChangeProfileIconBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (typeof window.openFullScreenIconPickerModal === "function") {
-        const unlocked = (typeof getUnlockedPixelIcons === "function")
-          ? new Set(getUnlockedPixelIcons())
-          : new Set(window.getAllPixelIconsList ? window.getAllPixelIconsList().map((i) => i.id) : []);
-        const equipped =
-          window._forcedEquippedIconId ||
-          ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "");
-
-        window.openFullScreenIconPickerModal({
-          unlockedSet: unlocked,
-          equippedIconId: equipped,
-          rarities: (typeof RARITIES !== "undefined") ? RARITIES : [],
-          renderIconFn: (typeof renderAnyPixelIconToCanvas === "function")
-            ? renderAnyPixelIconToCanvas
-            : ((typeof window.renderAnyPixelIconToCanvas === "function") ? window.renderAnyPixelIconToCanvas : null),
-          onSelectIcon: (iconId) => {
-            window._forcedEquippedIconId = String(iconId || "").trim();
-            if (typeof setEquippedPixelIcon === "function") {
-              setEquippedPixelIcon(iconId);
-            }
-            renderCustomProfile(iconId);
-          }
-        });
-      } else if (typeof openSystem10IconPickerModal === "function") {
-        openSystem10IconPickerModal();
-      } else {
-        alert("icons.js の openFullScreenIconPickerModal が読み込まれていません。");
-      }
-    });
-
-    document.getElementById("bsFocusTitlesBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const rightPanel = document.getElementById("bsTitlesRightPanel");
-      if (rightPanel) {
-        rightPanel.style.boxShadow = "0 0 0 3px #facc15, 0 0 24px rgba(250,204,21,0.5)";
-        rightPanel.scrollIntoView({ behavior: "smooth", block: "center" });
-        setTimeout(() => {
-          rightPanel.style.boxShadow = "none";
-        }, 1200);
-      }
-    });
-
-    const unequipBtn = document.getElementById("bsUnequipTitleBtn");
-    if (unequipBtn) {
-      unequipBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setEquippedTitle("");
-        renderCustomProfile();
-      });
-    }
-
-    overlay.querySelectorAll(".bs-profile-title-row").forEach((row) => {
-      row.addEventListener("click", (e) => {
-        e.stopPropagation();
-
-        if (row.classList.contains("self-shield-card")) {
-          const wasShown = row.classList.contains("show-speech");
-          overlay.querySelectorAll(".self-shield-card.show-speech").forEach((el) => {
-            el.classList.remove("show-speech");
-          });
-          if (!wasShown) {
-            row.classList.add("show-speech");
-          }
-        }
-
-        const phrase = row.dataset.phrase;
-        const unlocked = row.dataset.unlocked === "1";
-        if (!unlocked) {
-          return;
-        }
-        if (phrase && equippedPhrase !== phrase) {
-          setEquippedTitle(phrase);
-          renderCustomProfile();
-        }
-      });
-    });
-  }
-
-  window.openCustomProfileModal = function() {
-    let overlay = document.getElementById("bsCustomProfileOverlay");
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "bsCustomProfileOverlay";
-      overlay.style.cssText = [
-        "position:fixed",
-        "inset:0",
-        "z-index:10050",
-        "display:flex",
-        "flex-direction:column",
-        "background:#05080f",
-        "overflow:hidden"
-      ].join(";");
-      document.body.appendChild(overlay);
-    }
-    overlay.style.display = "flex";
-    renderCustomProfile();
-  };
-
-  // トロフィー数に応じたランクスタイル（木・銅・銀・金・紫）を返す
   function getTrophyRankStyle(trophies) {
     const tr = Number(trophies) || 0;
     if (tr >= 500) {
-      // 500以上：紫
-      return {
-        bg: "linear-gradient(145deg, rgba(88,28,135,0.92), rgba(59,7,100,0.96))",
-        border: "#c084fc",
-        glow: "0 0 10px rgba(192,132,252,0.55)",
-        textColor: "#f3e8ff"
-      };
+      return { bg: "linear-gradient(145deg, rgba(88,28,135,0.92), rgba(59,7,100,0.96))", border: "#c084fc", glow: "0 0 10px rgba(192,132,252,0.55)", textColor: "#f3e8ff" };
     } else if (tr >= 300) {
-      // 300〜499：金
-      return {
-        bg: "linear-gradient(145deg, rgba(161,98,7,0.92), rgba(113,63,18,0.96))",
-        border: "#facc15",
-        glow: "0 0 9px rgba(250,204,21,0.5)",
-        textColor: "#fef9c3"
-      };
+      return { bg: "linear-gradient(145deg, rgba(161,98,7,0.92), rgba(113,63,18,0.96))", border: "#facc15", glow: "0 0 9px rgba(250,204,21,0.5)", textColor: "#fef9c3" };
     } else if (tr >= 200) {
-      // 200〜299：銀
-      return {
-        bg: "linear-gradient(145deg, rgba(71,85,105,0.92), rgba(30,41,59,0.96))",
-        border: "#e2e8f0",
-        glow: "0 0 8px rgba(226,232,240,0.4)",
-        textColor: "#f8fafc"
-      };
+      return { bg: "linear-gradient(145deg, rgba(71,85,105,0.92), rgba(30,41,59,0.96))", border: "#e2e8f0", glow: "0 0 8px rgba(226,232,240,0.4)", textColor: "#f8fafc" };
     } else if (tr >= 100) {
-      // 100〜199：銅
-      return {
-        bg: "linear-gradient(145deg, rgba(154,52,18,0.92), rgba(124,45,18,0.96))",
-        border: "#fb923c",
-        glow: "0 0 7px rgba(251,146,60,0.35)",
-        textColor: "#ffedd5"
-      };
+      return { bg: "linear-gradient(145deg, rgba(154,52,18,0.92), rgba(124,45,18,0.96))", border: "#fb923c", glow: "0 0 7px rgba(251,146,60,0.35)", textColor: "#ffedd5" };
     } else {
-      // 0〜99：木
-      return {
-        bg: "linear-gradient(145deg, rgba(92,64,51,0.92), rgba(62,39,35,0.96))",
-        border: "#a1887f",
-        glow: "none",
-        textColor: "#efebe9"
-      };
+      return { bg: "linear-gradient(145deg, rgba(92,64,51,0.92), rgba(62,39,35,0.96))", border: "#a1887f", glow: "none", textColor: "#efebe9" };
     }
   }
 
@@ -3515,7 +2857,6 @@ document.addEventListener("click", async (e) => {
         </div>
       `;
 
-      // タップ・クリックで上にキャラ名の吹き出しを表示
       card.addEventListener("click", (e) => {
         e.stopPropagation();
         const wasShown = card.classList.contains("show-speech");
