@@ -5875,12 +5875,17 @@ if (typeof drawBrawlerModelOnly === "function") {
     }
   }
 
-  // SELECT ICON モーダル用のドット絵描画ヘルパー（ボヤけ防止・キャラSVG対応）
+  // SELECT ICON モーダル用のドット絵描画ヘルパー（ボヤけ防止・キャラSVG対応・確実に同期）
   function renderAnyPixelIconToCanvas(canvas, iconId, size = 56) {
-    if (!canvas || !iconId) return;
+    if (!canvas) return;
     const list = (typeof window.getAllPixelIconsList === "function") ? window.getAllPixelIconsList() : [];
-    const ic = list.find((item) => item.id === iconId);
-    if (!ic) return;
+    const targetId = String(iconId || "").trim();
+    const ic = list.find((item) => String(item.id || "").trim() === targetId);
+
+    if (!ic) {
+      console.warn("[renderAnyPixelIconToCanvas] アイコンIDが見つかりません:", targetId, "一覧:", list.map((i) => i.id));
+      return;
+    }
 
     canvas.style.imageRendering = "pixelated";
 
@@ -5931,7 +5936,7 @@ if (typeof drawBrawlerModelOnly === "function") {
     }
   }
 
-  function renderCustomProfile() {
+  function renderCustomProfile(overrideIconId = "") {
     const overlay = document.getElementById("bsCustomProfileOverlay");
     if (!overlay) return;
 
@@ -5944,6 +5949,10 @@ if (typeof drawBrawlerModelOnly === "function") {
     const totalTrophies = getSyncedTotalTrophies();
     const accountName = getAccountPlayerName();
     const equippedPhrase = getEquippedTitle();
+
+    if (overrideIconId) {
+      window._forcedEquippedIconId = String(overrideIconId).trim();
+    }
 
     if (!document.getElementById("selfProfShieldGridStyle")) {
       const st = document.createElement("style");
@@ -6229,12 +6238,12 @@ if (typeof drawBrawlerModelOnly === "function") {
     drawPixelGearIcon(document.getElementById("bsProfileGearCanvas"), 2);
 
     // ★ 右上のアイコンキャンバスへ、選択画面と同じ renderAnyPixelIconToCanvas で直接描画
-    const equippedIdForDraw = (typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "";
+    const equippedIdForDraw =
+      window._forcedEquippedIconId ||
+      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "");
     const profileIconCanvas = document.getElementById("bsProfileSystem10IconCanvas");
-    if (profileIconCanvas && equippedIdForDraw && typeof renderAnyPixelIconToCanvas === "function") {
-      profileIconCanvas.width = 40;
-      profileIconCanvas.height = 40;
-      renderAnyPixelIconToCanvas(profileIconCanvas, equippedIdForDraw);
+    if (profileIconCanvas && equippedIdForDraw) {
+      renderAnyPixelIconToCanvas(profileIconCanvas, equippedIdForDraw, 40);
     } else if (typeof syncPixelIconToProfileBadge === "function") {
       syncPixelIconToProfileBadge(true);
     }
@@ -6275,7 +6284,9 @@ if (typeof drawBrawlerModelOnly === "function") {
         const unlocked = (typeof getUnlockedPixelIcons === "function")
           ? new Set(getUnlockedPixelIcons())
           : new Set(window.getAllPixelIconsList ? window.getAllPixelIconsList().map((i) => i.id) : []);
-        const equipped = (typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "";
+        const equipped =
+          window._forcedEquippedIconId ||
+          ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : "");
 
         window.openFullScreenIconPickerModal({
           unlockedSet: unlocked,
@@ -6283,20 +6294,14 @@ if (typeof drawBrawlerModelOnly === "function") {
           rarities: (typeof RARITIES !== "undefined") ? RARITIES : [],
           renderIconFn: renderAnyPixelIconToCanvas,
           onSelectIcon: (iconId) => {
+            window._forcedEquippedIconId = String(iconId || "").trim();
             if (typeof setEquippedPixelIcon === "function") {
               setEquippedPixelIcon(iconId);
-            }
-            // 右上のアイコンキャンバスをその場で描き直す
-            const c = document.getElementById("bsProfileSystem10IconCanvas");
-            if (c && typeof renderAnyPixelIconToCanvas === "function") {
-              c.width = 40;
-              c.height = 40;
-              renderAnyPixelIconToCanvas(c, iconId);
             }
             if (typeof syncPixelIconToProfileBadge === "function") {
               syncPixelIconToProfileBadge(true);
             }
-            renderCustomProfile();
+            renderCustomProfile(iconId);
           }
         });
       } else if (typeof openSystem10IconPickerModal === "function") {
