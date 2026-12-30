@@ -2359,51 +2359,18 @@ document.addEventListener("click", async (e) => {
     }
   }
 
-  function renderProfileIconGrid() {
-    const gridEl = document.getElementById("ppmIconGrid");
-    if (!gridEl) return;
-    gridEl.innerHTML = PROFILE_ICONS.map((ic) => {
-      const selected = ic.id === equippedIconId;
-      return `
-        <button type="button" data-pick-icon="${ic.id}" style="
-          display:flex; flex-direction:column; align-items:center; gap:4px;
-          background:${selected ? "linear-gradient(180deg,#fde047,#d97706)" : "linear-gradient(180deg,#2fb6ff,#0d6fc9)"};
-          border:3px solid ${selected ? "#fef08a" : "#090d16"};
-          box-shadow:0 3px 0 #090d16;
-          border-radius:10px;
-          padding:6px 4px;
-          cursor:pointer;
-        ">
-          <div style="width:46px; height:46px; background:${ic.bg}; border:2px solid #090d16; border-radius:6px; display:flex; align-items:center; justify-content:center;">
-            ${ic.svg}
-          </div>
-          <span class="ppm-outline-sm" style="font-size:10px; font-weight:900; color:#fff;">${ic.name}</span>
-          ${selected ? `<span style="font-size:9px; font-weight:900; background:#16a34a; color:#fff; border:1.5px solid #090d16; border-radius:4px; padding:0 5px;">選択中</span>` : ""}
-        </button>
-      `;
-    }).join("");
-
-    gridEl.querySelectorAll("[data-pick-icon]").forEach(btn => {
-      btn.onclick = async () => {
-        const nextId = btn.getAttribute("data-pick-icon");
-        await equipProfileIconById(nextId);
-        renderProfileIconGrid();
-      };
-    });
-  }
-
   // ① プロフィール画面のアイコン表示（選択画面と同じ renderAnyPixelIconToCanvas を使用）
   function renderProfileIconPreview() {
-    const equippedId = (typeof getEquippedPixelIcon === "function")
-      ? getEquippedPixelIcon()
-      : equippedIconId;
+    const equippedId =
+      window._forcedEquippedIconId ||
+      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : equippedIconId);
 
     // playerProfileModal 側のスロット
     const bigSlot = document.getElementById("ppmAvatarSlot");
     if (bigSlot) {
       if (typeof renderAnyPixelIconToCanvas === "function" && equippedId) {
         bigSlot.innerHTML = `<canvas id="ppmAvatarCanvas" width="56" height="56" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
-        renderAnyPixelIconToCanvas(document.getElementById("ppmAvatarCanvas"), equippedId);
+        renderAnyPixelIconToCanvas(document.getElementById("ppmAvatarCanvas"), equippedId, 56);
       } else {
         const def = getIconDef(equippedId);
         bigSlot.style.background = def.bg;
@@ -2416,7 +2383,7 @@ document.addEventListener("click", async (e) => {
     if (btnIcon) {
       if (typeof renderAnyPixelIconToCanvas === "function" && equippedId) {
         btnIcon.innerHTML = `<canvas id="profileBtnIconCanvas" width="26" height="26" style="width:100%; height:100%; image-rendering:pixelated; display:block;"></canvas>`;
-        renderAnyPixelIconToCanvas(document.getElementById("profileBtnIconCanvas"), equippedId);
+        renderAnyPixelIconToCanvas(document.getElementById("profileBtnIconCanvas"), equippedId, 26);
       } else {
         const def = getIconDef(equippedId);
         btnIcon.style.background = def.bg;
@@ -2424,22 +2391,22 @@ document.addEventListener("click", async (e) => {
       }
     }
 
-    // bsCustomProfileOverlay 右上の王冠枠
-    const bannerCanvas = document.getElementById("bsProfileSystem10IconCanvas");
+    // bsCustomProfileOverlay 右上のアイコン枠（新しいIDに直接描画）
+    const bannerCanvas = document.getElementById("bsProfileCustomIconCanvas");
     if (bannerCanvas && typeof renderAnyPixelIconToCanvas === "function" && equippedId) {
-      bannerCanvas.width = 40;
-      bannerCanvas.height = 40;
-      renderAnyPixelIconToCanvas(bannerCanvas, equippedId);
+      renderAnyPixelIconToCanvas(bannerCanvas, equippedId, 40);
     }
   }
 
-  // ② アイコン選択グリッド（こちらも renderAnyPixelIconToCanvas で統一）
+  // ② アイコン選択グリッド（重複を1本化し、renderAnyPixelIconToCanvas で統一）
   function renderProfileIconGrid() {
     const gridEl = document.getElementById("ppmIconGrid");
     if (!gridEl) return;
 
     const hasSystem10 = (typeof window.getAllPixelIconsList === "function" && typeof renderAnyPixelIconToCanvas === "function");
-    const equippedId = (typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : equippedIconId;
+    const equippedId =
+      window._forcedEquippedIconId ||
+      ((typeof getEquippedPixelIcon === "function") ? getEquippedPixelIcon() : equippedIconId);
 
     if (hasSystem10) {
       const list = window.getAllPixelIconsList();
@@ -2463,7 +2430,7 @@ document.addEventListener("click", async (e) => {
       }).join("");
 
       gridEl.querySelectorAll("canvas[data-preview-icon]").forEach(c => {
-        renderAnyPixelIconToCanvas(c, c.getAttribute("data-preview-icon"));
+        renderAnyPixelIconToCanvas(c, c.getAttribute("data-preview-icon"), 44);
       });
     } else {
       gridEl.innerHTML = PROFILE_ICONS.map((ic) => {
@@ -2491,13 +2458,11 @@ document.addEventListener("click", async (e) => {
     gridEl.querySelectorAll("[data-pick-icon]").forEach(btn => {
       btn.onclick = async () => {
         const nextId = btn.getAttribute("data-pick-icon");
+        window._forcedEquippedIconId = String(nextId || "").trim();
         if (typeof setEquippedPixelIcon === "function") {
           setEquippedPixelIcon(nextId);
         }
         await equipProfileIconById(nextId);
-        if (typeof syncPixelIconToProfileBadge === "function") {
-          syncPixelIconToProfileBadge(true);
-        }
         renderProfileIconPreview();
         renderProfileIconGrid();
       };
