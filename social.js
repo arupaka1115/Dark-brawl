@@ -2693,6 +2693,20 @@ document.addEventListener("click", async (e) => {
     }
   }
 
+  // スコープ外エラー防止：表示キャラIDの取得・保存ヘルパー
+  function getProfileDisplayBrawlerId() {
+    try {
+      return localStorage.getItem("bs_profile_display_brawler_id") || "blaze";
+    } catch (e) {
+      return "blaze";
+    }
+  }
+  function setProfileDisplayBrawlerId(id) {
+    try {
+      localStorage.setItem("bs_profile_display_brawler_id", String(id || "blaze"));
+    } catch (e) {}
+  }
+  
   function renderCustomProfile(overrideIconId = "") {
     const overlay = document.getElementById("bsCustomProfileOverlay");
     if (!overlay) return;
