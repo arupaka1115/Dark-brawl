@@ -5860,7 +5860,6 @@ if (typeof drawBrawlerModelOnly === "function") {
         pBtn.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopImmediatePropagation();
-
           if (typeof window.openCustomProfileModal === "function") {
             window.openCustomProfileModal();
           } else {
@@ -5882,8 +5881,6 @@ if (typeof drawBrawlerModelOnly === "function") {
             overlay.style.display = "flex";
             if (typeof renderCustomProfile === "function") {
               renderCustomProfile();
-            } else if (typeof window.openPlayerProfileModal === "function") {
-              window.openPlayerProfileModal(null);
             }
           }
         }, true);
