@@ -4189,6 +4189,7 @@ function renderPixelIconToCanvas(canvas, iconId, sizePx = 36) {
     }
     return result;
   }
+  window.getSyncedTrophyMap = getSyncedTrophyMap;
 
   function getSyncedTotalTrophies() {
     const map = getSyncedTrophyMap();
