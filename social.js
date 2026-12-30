@@ -1815,36 +1815,155 @@ document.addEventListener("click", async (e) => {
 })();
 
 // ============================================================================
-// 9. プロフィール機能（アカウントUID別完全分離 ＋ 右上配置 ＋ フレンド閲覧 ＋ 管理者称号）
+// 9. プロフィール機能（アカウントUID別完全分離 ＋ ドット絵アイコン選択 ＋ 管理者称号）
 // ============================================================================
 (function installPlayerProfileSystem() {
   if (window._playerProfileSystemInstalled) return;
   window._playerProfileSystemInstalled = true;
 
   const BASE_EQUIPPED_KEY = "shadowBrawl_equippedTitleCharId_v2";
+  const BASE_ICON_KEY = "shadowBrawl_profileIconId_v2";
   const ADMIN_ACCOUNT_NAME = "あるぱか";
   const ADMIN_SPECIAL_ID = "__admin_code_ship_brawl__";
   const ADMIN_SPECIAL_TITLE = "Code. Ship. Brawl!";
 
   let profileUid = null;
   let equippedTitleCharId = "";
+  let equippedIconId = "default_sword";
   let cachedServerAccountName = "";
 
   function getTitleKey(uid) {
     return uid ? `${BASE_EQUIPPED_KEY}_${uid}` : `${BASE_EQUIPPED_KEY}_guest`;
   }
+  function getIconKey(uid) {
+    return uid ? `${BASE_ICON_KEY}_${uid}` : `${BASE_ICON_KEY}_guest`;
+  }
+
+  // ドット絵アイコン定義（10x10 SVG・本家風の濃い黒枠＋ビビッド配色）
+  const PROFILE_ICONS = [
+    {
+      id: "default_sword",
+      name: "アビスソード",
+      bg: "linear-gradient(180deg,#2fb6ff,#0d6fc9)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="7" y="1" width="2" height="2" fill="#e2e8f0"/>
+        <rect x="6" y="2" width="2" height="2" fill="#f8fafc"/>
+        <rect x="5" y="3" width="2" height="2" fill="#cbd5e1"/>
+        <rect x="4" y="4" width="2" height="2" fill="#94a3b8"/>
+        <rect x="2" y="4" width="2" height="1" fill="#facc15"/>
+        <rect x="5" y="7" width="1" height="2" fill="#facc15"/>
+        <rect x="3" y="5" width="2" height="2" fill="#ca8a04"/>
+        <rect x="2" y="7" width="2" height="2" fill="#78350f"/>
+      </svg>`
+    },
+    {
+      id: "blaze",
+      name: "ブレイズ",
+      bg: "linear-gradient(180deg,#fb923c,#dc2626)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="4" y="1" width="2" height="2" fill="#fef08a"/>
+        <rect x="3" y="3" width="4" height="2" fill="#f97316"/>
+        <rect x="2" y="5" width="6" height="3" fill="#ef4444"/>
+        <rect x="3" y="8" width="4" height="1" fill="#b91c1c"/>
+        <rect x="4" y="5" width="2" height="2" fill="#fde047"/>
+      </svg>`
+    },
+    {
+      id: "frost",
+      name: "フロスト",
+      bg: "linear-gradient(180deg,#67e8f9,#0284c7)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="4" y="1" width="2" height="8" fill="#e0f2fe"/>
+        <rect x="1" y="4" width="8" height="2" fill="#e0f2fe"/>
+        <rect x="2" y="2" width="2" height="2" fill="#7dd3fc"/>
+        <rect x="6" y="2" width="2" height="2" fill="#7dd3fc"/>
+        <rect x="2" y="6" width="2" height="2" fill="#7dd3fc"/>
+        <rect x="6" y="6" width="2" height="2" fill="#7dd3fc"/>
+        <rect x="4" y="4" width="2" height="2" fill="#38bdf8"/>
+      </svg>`
+    },
+    {
+      id: "titan",
+      name: "タイタン",
+      bg: "linear-gradient(180deg,#94a3b8,#334155)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="2" y="1" width="6" height="2" fill="#cbd5e1"/>
+        <rect x="1" y="3" width="8" height="4" fill="#64748b"/>
+        <rect x="2" y="7" width="6" height="2" fill="#475569"/>
+        <rect x="3" y="4" width="4" height="1" fill="#38bdf8"/>
+        <rect x="4" y="2" width="2" height="1" fill="#facc15"/>
+      </svg>`
+    },
+    {
+      id: "viper",
+      name: "ヴァイパー",
+      bg: "linear-gradient(180deg,#f472b6,#9333ea)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="4" y="1" width="2" height="2" fill="#fde047"/>
+        <rect x="3" y="3" width="4" height="2" fill="#fde047"/>
+        <rect x="1" y="4" width="8" height="2" fill="#facc15"/>
+        <rect x="3" y="6" width="4" height="2" fill="#eab308"/>
+        <rect x="2" y="8" width="2" height="1" fill="#ca8a04"/>
+        <rect x="6" y="8" width="2" height="1" fill="#ca8a04"/>
+      </svg>`
+    },
+    {
+      id: "gem_crown",
+      name: "クラウン",
+      bg: "linear-gradient(180deg,#fde047,#ca8a04)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="1" y="3" width="2" height="4" fill="#fef08a"/>
+        <rect x="4" y="1" width="2" height="6" fill="#fef08a"/>
+        <rect x="7" y="3" width="2" height="4" fill="#fef08a"/>
+        <rect x="1" y="6" width="8" height="3" fill="#eab308"/>
+        <rect x="4" y="7" width="2" height="1" fill="#38bdf8"/>
+      </svg>`
+    },
+    {
+      id: "skull",
+      name: "ノックアウト",
+      bg: "linear-gradient(180deg,#a855f7,#4c1d95)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="2" y="1" width="6" height="5" fill="#f8fafc"/>
+        <rect x="1" y="2" width="8" height="3" fill="#f8fafc"/>
+        <rect x="3" y="6" width="4" height="2" fill="#e2e8f0"/>
+        <rect x="2" y="3" width="2" height="2" fill="#090d16"/>
+        <rect x="6" y="3" width="2" height="2" fill="#090d16"/>
+        <rect x="4" y="5" width="2" height="1" fill="#090d16"/>
+      </svg>`
+    },
+    {
+      id: "diamond",
+      name: "ダイヤ",
+      bg: "linear-gradient(180deg,#c084fc,#6d28d9)",
+      svg: `<svg viewBox="0 0 10 10" width="38" height="38" shape-rendering="crispEdges" style="image-rendering:pixelated;">
+        <rect x="4" y="1" width="2" height="1" fill="#f5d0fe"/>
+        <rect x="3" y="2" width="4" height="2" fill="#e879f9"/>
+        <rect x="2" y="4" width="6" height="2" fill="#c026d3"/>
+        <rect x="3" y="6" width="4" height="2" fill="#a21caf"/>
+        <rect x="4" y="8" width="2" height="1" fill="#701a75"/>
+      </svg>`
+    }
+  ];
+
+  function getIconDef(iconId) {
+    return PROFILE_ICONS.find(i => i.id === iconId) || PROFILE_ICONS[0];
+  }
 
   window._onAccountChangedForProfile = function(nextUid) {
     profileUid = nextUid;
     equippedTitleCharId = "";
+    equippedIconId = "default_sword";
     cachedServerAccountName = "";
     if (typeof playerStats !== "undefined" && playerStats) {
       playerStats.catchphrase = "";
     }
     try {
       equippedTitleCharId = localStorage.getItem(getTitleKey(nextUid)) || "";
+      equippedIconId = localStorage.getItem(getIconKey(nextUid)) || "default_sword";
     } catch (e) {
       equippedTitleCharId = "";
+      equippedIconId = "default_sword";
     }
     updateProfileButtonBadge();
   };
@@ -1868,6 +1987,21 @@ document.addEventListener("click", async (e) => {
         animation: adminTitleShimmer 3.2s ease infinite;
         text-shadow: 0 0 12px rgba(255, 217, 61, 0.35);
         font-weight: 900;
+      }
+      .ppm-bs-bg {
+        background-color: #2f23a8;
+        background-image:
+          radial-gradient(circle at 20% 20%, rgba(124,58,237,0.45), transparent 55%),
+          radial-gradient(circle at 80% 80%, rgba(37,99,235,0.45), transparent 55%),
+          repeating-linear-gradient(-35deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 26px, transparent 26px, transparent 62px);
+      }
+      .ppm-outline-sm {
+        text-shadow:
+          -1.5px -1.5px 0 #090d16,
+           1.5px -1.5px 0 #090d16,
+          -1.5px  1.5px 0 #090d16,
+           1.5px  1.5px 0 #090d16,
+           0px    2px   0 #090d16;
       }
     `;
     document.head.appendChild(style);
@@ -1983,6 +2117,13 @@ document.addEventListener("click", async (e) => {
     const serverName = (serverUserData && (serverUserData.username || serverUserData.name)) || "";
     if (serverName) cachedServerAccountName = String(serverName).trim();
 
+    if (serverUserData && serverUserData.profileIconId) {
+      equippedIconId = serverUserData.profileIconId;
+      try { localStorage.setItem(getIconKey(uid), equippedIconId); } catch (e) {}
+    } else {
+      try { equippedIconId = localStorage.getItem(getIconKey(uid)) || equippedIconId; } catch (e) {}
+    }
+
     const effectiveName = cachedServerAccountName || getCurrentMyName();
     const serverEquipped = (serverUserData && typeof serverUserData.equippedTitleCharId === "string")
       ? serverUserData.equippedTitleCharId
@@ -2006,6 +2147,31 @@ document.addEventListener("click", async (e) => {
     }
     updateProfileButtonBadge();
   };
+
+  async function equipProfileIconById(iconId) {
+    const def = getIconDef(iconId);
+    equippedIconId = def.id;
+    const uid = (typeof coopAuth !== "undefined" && coopAuth.currentUser) ? coopAuth.currentUser.uid : profileUid;
+
+    try {
+      localStorage.setItem(getIconKey(uid), equippedIconId);
+    } catch (e) {}
+
+    try {
+      if (typeof coopDb !== "undefined" && typeof coopAuth !== "undefined" && coopAuth.currentUser) {
+        const userRef = coopDoc(coopDb, "users", coopAuth.currentUser.uid);
+        const payload = { profileIconId: equippedIconId, updatedAt: Date.now() };
+        if (typeof coopSetDoc === "function") {
+          await coopSetDoc(userRef, payload, { merge: true });
+        } else {
+          await coopUpdateDoc(userRef, payload);
+        }
+      }
+    } catch (e) {}
+
+    updateProfileButtonBadge();
+    renderProfileIconPreview();
+  }
 
   async function equipCatchphraseByCharId(charId, skipLocalCheck = false) {
     const myName = getCurrentMyName();
@@ -2032,6 +2198,7 @@ document.addEventListener("click", async (e) => {
         const payload = {
           equippedTitleCharId: equippedTitleCharId,
           catchphrase: validTitle,
+          profileIconId: equippedIconId,
           totalTrophies: typeof window.getTotalBrawlerTrophies === "function" ? window.getTotalBrawlerTrophies() : 0,
           brawlerTrophies: myTrophies,
           updatedAt: Date.now()
@@ -2044,6 +2211,20 @@ document.addEventListener("click", async (e) => {
       }
     } catch (e) {}
     updateProfileButtonBadge();
+  }
+
+  function renderProfileIconPreview() {
+    const def = getIconDef(equippedIconId);
+    const bigSlot = document.getElementById("ppmAvatarSlot");
+    if (bigSlot) {
+      bigSlot.style.background = def.bg;
+      bigSlot.innerHTML = def.svg;
+    }
+    const btnIcon = document.getElementById("profileBtnIconBox");
+    if (btnIcon) {
+      btnIcon.style.background = def.bg;
+      btnIcon.innerHTML = def.svg.replace(/width="38" height="38"/g, 'width="24" height="24"');
+    }
   }
 
   function ensureProfileTriggerButton() {
@@ -2063,7 +2244,7 @@ document.addEventListener("click", async (e) => {
         "background:rgba(15,23,42,0.92)",
         "border:2px solid #38bdf8",
         "border-radius:14px",
-        "padding:6px 12px",
+        "padding:5px 12px 5px 6px",
         "color:#f8fafc",
         "font-weight:900",
         "font-size:12px",
@@ -2072,7 +2253,7 @@ document.addEventListener("click", async (e) => {
         "backdrop-filter:blur(6px)"
       ].join(";");
       btn.innerHTML = `
-        <span style="font-size:16px;">🪪</span>
+        <div id="profileBtnIconBox" style="width:30px; height:30px; border:2px solid #090d16; border-radius:7px; display:flex; align-items:center; justify-content:center; flex-shrink:0;"></div>
         <div style="display:flex; flex-direction:column; align-items:flex-start; line-height:1.2;">
           <span id="profileBtnName" style="font-size:12px; color:#f8fafc;">プロフィール</span>
           <span id="profileBtnPhrase" style="font-size:10px; color:#94a3b8; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">称号なし</span>
@@ -2099,6 +2280,8 @@ document.addEventListener("click", async (e) => {
       return;
     }
     btn.style.display = "flex";
+
+    renderProfileIconPreview();
 
     const myName = getCurrentMyName();
     const myTrophies = typeof window.getAllBrawlerTrophies === "function" ? window.getAllBrawlerTrophies() : {};
@@ -2176,6 +2359,39 @@ document.addEventListener("click", async (e) => {
     }
   }
 
+  function renderProfileIconGrid() {
+    const gridEl = document.getElementById("ppmIconGrid");
+    if (!gridEl) return;
+    gridEl.innerHTML = PROFILE_ICONS.map((ic) => {
+      const selected = ic.id === equippedIconId;
+      return `
+        <button type="button" data-pick-icon="${ic.id}" style="
+          display:flex; flex-direction:column; align-items:center; gap:4px;
+          background:${selected ? "linear-gradient(180deg,#fde047,#d97706)" : "linear-gradient(180deg,#2fb6ff,#0d6fc9)"};
+          border:3px solid ${selected ? "#fef08a" : "#090d16"};
+          box-shadow:0 3px 0 #090d16;
+          border-radius:10px;
+          padding:6px 4px;
+          cursor:pointer;
+        ">
+          <div style="width:46px; height:46px; background:${ic.bg}; border:2px solid #090d16; border-radius:6px; display:flex; align-items:center; justify-content:center;">
+            ${ic.svg}
+          </div>
+          <span class="ppm-outline-sm" style="font-size:10px; font-weight:900; color:#fff;">${ic.name}</span>
+          ${selected ? `<span style="font-size:9px; font-weight:900; background:#16a34a; color:#fff; border:1.5px solid #090d16; border-radius:4px; padding:0 5px;">選択中</span>` : ""}
+        </button>
+      `;
+    }).join("");
+
+    gridEl.querySelectorAll("[data-pick-icon]").forEach(btn => {
+      btn.onclick = async () => {
+        const nextId = btn.getAttribute("data-pick-icon");
+        await equipProfileIconById(nextId);
+        renderProfileIconGrid();
+      };
+    });
+  }
+
   function ensureProfileModal() {
     let modal = document.getElementById("playerProfileModal");
     if (!modal) {
@@ -2194,35 +2410,36 @@ document.addEventListener("click", async (e) => {
       ].join(";");
 
       modal.innerHTML = `
-        <div style="width:100%; max-width:520px; max-height:90vh; overflow-y:auto; background:linear-gradient(180deg,#0f172a,#1e293b); border:2px solid #38bdf8; border-radius:22px; padding:18px; color:#f8fafc; box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+        <div class="ppm-bs-bg" style="width:100%; max-width:520px; max-height:90vh; overflow-y:auto; border:3px solid #090d16; box-shadow:0 8px 0 #090d16, 0 20px 50px rgba(0,0,0,0.75); border-radius:20px; padding:18px; color:#f8fafc;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div id="ppmHeaderTitle" style="font-size:17px; font-weight:900; color:#38bdf8;">🪪 プレイヤープロフィール</div>
-            <button id="ppmCloseBtn" type="button" style="background:rgba(244,63,94,0.2); border:1px solid #f43f5e; color:#fda4af; font-weight:900; font-size:12px; padding:4px 12px; border-radius:10px; cursor:pointer;">閉じる</button>
+            <div id="ppmHeaderTitle" class="ppm-outline-sm" style="font-size:19px; font-weight:900; color:#fff;">プロフィール</div>
+            <button id="ppmCloseBtn" type="button" style="background:linear-gradient(180deg,#ef4444,#b91c1c); border:2.5px solid #090d16; box-shadow:0 3px 0 #090d16; color:#fff; font-weight:900; font-size:12px; padding:5px 14px; border-radius:8px; cursor:pointer;">閉じる</button>
           </div>
 
           <!-- ① 横に広い長方形カード -->
           <div id="ppmWideBanner" style="
             position:relative;
             width:100%;
-            min-height:110px;
-            background:linear-gradient(135deg,#2d1650 0%,#160c28 100%);
-            border:3px solid #c084fc;
-            border-radius:16px;
-            box-shadow:0 6px 0 #090510;
-            padding:14px;
+            min-height:112px;
+            background:linear-gradient(180deg,#2fb6ff 0%,#168be8 55%,#0d6fc9 100%);
+            border:3px solid #090d16;
+            border-radius:14px;
+            box-shadow:0 5px 0 #090d16;
+            padding:12px 14px;
             box-sizing:border-box;
             display:flex;
-            align-items:flex-end;
+            align-items:center;
             justify-content:space-between;
+            gap:12px;
             margin-bottom:12px;
           ">
             <!-- 左上：ドット絵の設定マーク（称号・アイコン変更ボタン） -->
             <button id="ppmEditGearBtn" type="button" title="称号・アイコンを変更" style="
               position:absolute;
-              top:10px;
-              left:10px;
-              width:36px;
-              height:36px;
+              top:8px;
+              left:8px;
+              width:32px;
+              height:32px;
               background:#1e1b2e;
               border:2.5px solid #facc15;
               border-radius:6px;
@@ -2232,45 +2449,53 @@ document.addEventListener("click", async (e) => {
               justify-content:center;
               cursor:pointer;
               padding:0;
+              z-index:2;
             ">
-              <canvas id="ppmGearCanvas" style="width:24px; height:24px; image-rendering:pixelated;"></canvas>
+              <canvas id="ppmGearCanvas" style="width:20px; height:20px; image-rendering:pixelated;"></canvas>
             </button>
 
-            <div style="margin-left:44px; font-size:11px; color:#cbd5e1; font-family:monospace;">
-              <div id="ppmPlayerUid">ID: ---</div>
-              <div id="ppmStreakLine" style="font-weight:800; color:#fb923c; margin-top:2px;"></div>
+            <!-- 現在のドット絵アイコン -->
+            <div style="display:flex; align-items:center; gap:12px; margin-left:32px;">
+              <div id="ppmAvatarSlot" style="width:62px; height:62px; border:3px solid #090d16; box-shadow:0 3px 0 #090d16; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0;"></div>
+              <div style="font-size:11px; color:#f8fafc; font-family:monospace;">
+                <div id="ppmPlayerUid" class="ppm-outline-sm">ID: ---</div>
+                <div id="ppmStreakLine" class="ppm-outline-sm" style="font-weight:900; color:#fde047; margin-top:2px;"></div>
+              </div>
             </div>
 
-            <div style="text-align:right; background:rgba(245,158,11,0.18); border:1.5px solid #f59e0b; border-radius:12px; padding:6px 12px;">
-              <div style="font-size:10px; font-weight:800; color:#fcd34d;">総トロフィー</div>
-              <div id="ppmTotalTrophy" style="font-size:18px; font-weight:900; color:#fbbf24;">🏆 0</div>
+            <div style="text-align:right; background:rgba(9,13,22,0.5); border:2.5px solid #090d16; border-radius:10px; padding:6px 12px;">
+              <div style="font-size:10px; font-weight:900; color:#fde047;">総トロフィー</div>
+              <div id="ppmTotalTrophy" class="ppm-outline-sm" style="font-size:18px; font-weight:900; color:#fbbf24;">🏆 0</div>
             </div>
           </div>
 
           <!-- ② 長方形の下：名前と称号 -->
           <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:14px; padding:0 4px;">
-            <div id="ppmPlayerName" style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:0.03em;">プレイヤー</div>
-            <div id="ppmCatchphraseBox" style="display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:4px 10px; background:rgba(30,41,59,0.95); border-left:3.5px solid #fbbf24; border-radius:8px;">
-              <span style="font-size:10px; font-weight:800; color:#94a3b8;">称号</span>
+            <div id="ppmPlayerName" class="ppm-outline-sm" style="font-size:22px; font-weight:900; color:#ffffff; letter-spacing:0.03em;">プレイヤー</div>
+            <div id="ppmCatchphraseBox" style="display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:4px 10px; background:rgba(9,13,22,0.65); border:2px solid #090d16; border-left:4px solid #fbbf24; border-radius:8px;">
+              <span style="font-size:10px; font-weight:800; color:#cbd5e1;">称号</span>
               <span id="ppmCatchphraseDisplay" style="font-size:14px; font-weight:900; color:#fbbf24;">（なし）</span>
             </div>
           </div>
 
-          <!-- ③ 設定マークを押すと開閉する「称号・アイコン変更」パネル -->
-          <div id="ppmEditPanel" style="display:none; background:rgba(15,23,42,0.92); border:1.5px dashed #facc15; border-radius:14px; padding:12px; margin-bottom:14px;">
+          <!-- ③ 設定マークを押すと開閉する「アイコン・称号変更」パネル -->
+          <div id="ppmEditPanel" style="display:none; background:rgba(9,13,22,0.45); border:3px solid #090d16; border-radius:14px; padding:12px; margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span style="font-size:12px; font-weight:900; color:#facc15;">⚙️ 称号・アイコン変更</span>
-              <button id="ppmUnequipBtn" type="button" style="display:none; background:rgba(148,163,184,0.18); border:1px solid #64748b; color:#cbd5e1; font-size:10px; font-weight:800; padding:2px 8px; border-radius:8px; cursor:pointer;">称号を外す</button>
+              <span class="ppm-outline-sm" style="font-size:13px; font-weight:900; color:#fde047;">アイコン変更</span>
             </div>
-            <div style="font-size:11px; font-weight:800; color:#fbbf24; margin-bottom:6px;">🎖️ キャッチフレーズ一覧（🏆500到達で解放）</div>
+            <div id="ppmIconGrid" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin-bottom:14px;"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span class="ppm-outline-sm" style="font-size:13px; font-weight:900; color:#fde047;">称号一覧（🏆500で解放）</span>
+              <button id="ppmUnequipBtn" type="button" style="display:none; background:rgba(148,163,184,0.22); border:2px solid #090d16; color:#f8fafc; font-size:10px; font-weight:900; padding:2px 8px; border-radius:6px; cursor:pointer;">称号を外す</button>
+            </div>
             <div id="ppmTitlesList" style="display:flex; flex-direction:column; gap:6px;"></div>
-            <!-- ※既存コードにアイコン選択の関数があれば、ここにボタンを繋げられます -->
           </div>
 
           <div>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span style="font-size:12px; font-weight:900; color:#cbd5e1;">🏅 キャラクター別トロフィー</span>
-              <span id="ppmBestCharBadge" style="font-size:11px; font-weight:800; color:#fbbf24;"></span>
+              <span class="ppm-outline-sm" style="font-size:13px; font-weight:900; color:#fff;">キャラクター別トロフィー</span>
+              <span id="ppmBestCharBadge" class="ppm-outline-sm" style="font-size:11px; font-weight:900; color:#fde047;"></span>
             </div>
             <div id="ppmBrawlerGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
           </div>
@@ -2279,14 +2504,14 @@ document.addEventListener("click", async (e) => {
 
       document.body.appendChild(modal);
 
-      // ドット絵歯車を描画
       drawPixelGearIcon(document.getElementById("ppmGearCanvas"), 2);
 
-      // 左上の設定マークで「称号・アイコン変更」パネルを開閉
       document.getElementById("ppmEditGearBtn").onclick = () => {
         const panel = document.getElementById("ppmEditPanel");
         if (!panel) return;
-        panel.style.display = (panel.style.display === "none") ? "block" : "none";
+        const willOpen = panel.style.display === "none";
+        panel.style.display = willOpen ? "block" : "none";
+        if (willOpen) renderProfileIconGrid();
       };
 
       modal.addEventListener("click", (e) => {
@@ -2300,6 +2525,8 @@ document.addEventListener("click", async (e) => {
         window.openPlayerProfileModal(null);
       };
     }
+    renderProfileIconPreview();
+    renderProfileIconGrid();
     return modal;
   }
 
@@ -2311,21 +2538,21 @@ document.addEventListener("click", async (e) => {
       dispEl.classList.add("admin-special-title-text");
       if (boxEl) {
         boxEl.style.borderLeftColor = "#ffd93d";
-        boxEl.style.background = "linear-gradient(90deg, rgba(255,107,107,0.14), rgba(77,150,255,0.14), rgba(199,125,255,0.14))";
+        boxEl.style.background = "linear-gradient(90deg, rgba(255,107,107,0.18), rgba(77,150,255,0.18), rgba(199,125,255,0.18))";
       }
     } else if (activeInfo) {
       dispEl.textContent = `「${activeInfo.title}」`;
       dispEl.style.color = "#fbbf24";
       if (boxEl) {
         boxEl.style.borderLeftColor = "#fbbf24";
-        boxEl.style.background = "rgba(30,41,59,0.95)";
+        boxEl.style.background = "rgba(9,13,22,0.65)";
       }
     } else {
       dispEl.textContent = emptyText;
-      dispEl.style.color = "#94a3b8";
+      dispEl.style.color = "#cbd5e1";
       if (boxEl) {
         boxEl.style.borderLeftColor = "#64748b";
-        boxEl.style.background = "rgba(30,41,59,0.95)";
+        boxEl.style.background = "rgba(9,13,22,0.65)";
       }
     }
   }
@@ -2344,33 +2571,31 @@ document.addEventListener("click", async (e) => {
       const isEquipped = item.unlocked && (activeCharId === item.id || activeCharId === item.fallbackKey);
       const remain = Math.max(0, 500 - item.trophy);
 
-      const borderCol = item.isSpecial
-        ? "#ffd93d"
-        : (isEquipped ? "#22c55e" : (item.unlocked ? "#f59e0b" : "rgba(71,85,105,0.45)"));
+      const borderCol = "#090d16";
       const bgCol = item.isSpecial
-        ? "linear-gradient(90deg, rgba(255,107,107,0.18), rgba(77,150,255,0.18), rgba(199,125,255,0.18))"
-        : (isEquipped ? "rgba(22,163,74,0.22)" : (item.unlocked ? "rgba(245,158,11,0.12)" : "rgba(15,23,42,0.65)"));
+        ? "linear-gradient(90deg, rgba(255,107,107,0.28), rgba(77,150,255,0.28), rgba(199,125,255,0.28))"
+        : (isEquipped ? "linear-gradient(180deg,#22c55e,#15803d)" : (item.unlocked ? "linear-gradient(180deg,#fde047,#d97706)" : "rgba(15,23,42,0.75)"));
 
-      const titleClass = item.isSpecial ? "admin-special-title-text" : "";
-      const titleCol = item.isSpecial ? "" : (item.unlocked ? "#fde68a" : "#64748b");
+      const titleClass = item.isSpecial ? "admin-special-title-text" : "ppm-outline-sm";
+      const titleCol = item.isSpecial ? "" : (item.unlocked ? "#fff" : "#94a3b8");
       const subLabel = item.isSpecial ? "👑 管理者特別限定称号" : `${item.name}（🏆${item.trophy}/500）`;
 
       let actionBadge = "";
       if (isEquipped) {
-        actionBadge = `<span style="background:#16a34a; color:#fff; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">装備中</span>`;
+        actionBadge = `<span style="background:#14532d; color:#86efac; border:2px solid #090d16; font-size:10px; font-weight:900; padding:2px 8px; border-radius:6px;">装備中</span>`;
       } else if (item.unlocked) {
         actionBadge = isSelf
-          ? `<span style="background:#f59e0b; color:#0f172a; font-size:10px; font-weight:900; padding:2px 8px; border-radius:999px;">装備する</span>`
+          ? `<span style="background:#0ea5e9; color:#fff; border:2px solid #090d16; font-size:10px; font-weight:900; padding:2px 8px; border-radius:6px;">装備する</span>`
           : `<span style="color:#4ade80; font-size:10px; font-weight:800;">解放済</span>`;
       } else {
-        actionBadge = `<span style="color:#64748b; font-size:10px; font-weight:800;">🔒 あと ${remain}🏆</span>`;
+        actionBadge = `<span style="color:#94a3b8; font-size:10px; font-weight:800;">🔒 あと ${remain}🏆</span>`;
       }
 
       return `
         <div class="ppm-title-row" data-char-id="${item.id}" data-unlocked="${item.unlocked ? "1" : "0"}"
-          style="display:flex; justify-content:space-between; align-items:center; background:${bgCol}; border:1.5px solid ${borderCol}; border-radius:10px; padding:7px 11px; cursor:${(isSelf && item.unlocked) ? "pointer" : "default"};">
+          style="display:flex; justify-content:space-between; align-items:center; background:${bgCol}; border:2.5px solid ${borderCol}; box-shadow:0 3px 0 #090d16; border-radius:10px; padding:7px 11px; cursor:${(isSelf && item.unlocked) ? "pointer" : "default"};">
           <div style="display:flex; flex-direction:column;">
-            <span style="font-size:10px; font-weight:800; color:${item.isSpecial ? "#fde68a" : "#94a3b8"};">${subLabel}</span>
+            <span style="font-size:10px; font-weight:800; color:${item.isSpecial ? "#fde68a" : (item.unlocked ? "#090d16" : "#94a3b8")};">${subLabel}</span>
             <span class="${titleClass}" style="font-size:14px; font-weight:900; color:${titleCol};">「${item.title}」</span>
           </div>
           <div>${actionBadge}</div>
