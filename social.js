@@ -2706,6 +2706,87 @@ document.addEventListener("click", async (e) => {
       localStorage.setItem("bs_profile_display_brawler_id", String(id || "blaze"));
     } catch (e) {}
   }
+
+  // === renderCustomProfile 用の安全ヘルパーまとめ ===
+  const ADMIN_EXCLUSIVE_TITLE = window.ADMIN_EXCLUSIVE_TITLE || "Code. Ship. Brawl!";
+
+  function getProfileDisplayBrawlerId() {
+    try {
+      return localStorage.getItem("bs_profile_display_brawler_id") || "blaze";
+    } catch (e) {
+      return "blaze";
+    }
+  }
+  function setProfileDisplayBrawlerId(id) {
+    try {
+      localStorage.setItem("bs_profile_display_brawler_id", String(id || "blaze"));
+    } catch (e) {}
+  }
+
+  function getVisualTheme(brawler) {
+    const col = String(brawler?.themeColor || "amber").toLowerCase();
+    const map = {
+      amber:  { accent: "#f59e0b", glow: "rgba(245,158,11,0.45)", cardBg: "linear-gradient(135deg,#78350f,#451a03)" },
+      blue:   { accent: "#3b82f6", glow: "rgba(59,130,246,0.45)", cardBg: "linear-gradient(135deg,#1e3a8a,#172554)" },
+      cyan:   { accent: "#06b6d4", glow: "rgba(6,182,212,0.45)",  cardBg: "linear-gradient(135deg,#164e63,#083344)" },
+      red:    { accent: "#ef4444", glow: "rgba(239,68,68,0.45)",  cardBg: "linear-gradient(135deg,#7f1d1d,#450a0a)" },
+      green:  { accent: "#22c55e", glow: "rgba(34,197,94,0.45)",  cardBg: "linear-gradient(135deg,#14532d,#052e16)" },
+      purple: { accent: "#a855f7", glow: "rgba(168,85,247,0.45)", cardBg: "linear-gradient(135deg,#581c87,#3b0764)" },
+      pink:   { accent: "#ec4899", glow: "rgba(236,72,153,0.45)", cardBg: "linear-gradient(135deg,#831843,#500724)" }
+    };
+    return map[col] || map.amber;
+  }
+
+  function getSyncedTrophyMap() {
+    try {
+      if (typeof trophyMap !== "undefined" && trophyMap) return trophyMap;
+      if (window.trophyMap) return window.trophyMap;
+      const raw = localStorage.getItem("brawler_trophies") || localStorage.getItem("bs_trophies");
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function getSyncedTotalTrophies() {
+    const m = getSyncedTrophyMap();
+    return Object.values(m).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  }
+
+  function getAccountPlayerName() {
+    try {
+      return localStorage.getItem("bs_player_name") ||
+             localStorage.getItem("playerName") ||
+             window.currentPlayerName ||
+             "プレイヤー";
+    } catch (e) {
+      return "プレイヤー";
+    }
+  }
+
+  function getEquippedTitle() {
+    try {
+      return localStorage.getItem("bs_equipped_title") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+  function setEquippedTitle(phrase) {
+    try {
+      localStorage.setItem("bs_equipped_title", String(phrase || ""));
+    } catch (e) {}
+  }
+
+  function getBrawler500Title(brawler) {
+    return brawler?.title || `${brawler?.name || "ファイター"}の達人`;
+  }
+
+  function getBrawlerMainSvgHtml(brawler) {
+    if (typeof buildPixelPortraitSvg === "function" && brawler?.id) {
+      return `<div style="width:96px; height:96px;">${buildPixelPortraitSvg(brawler.id)}</div>`;
+    }
+    return `<div style="width:72px; height:72px; border-radius:16px; background:rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; font-size:36px;">⚔️</div>`;
+  }
   
   function renderCustomProfile(overrideIconId = "") {
     const overlay = document.getElementById("bsCustomProfileOverlay");
