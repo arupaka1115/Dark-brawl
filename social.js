@@ -5860,7 +5860,32 @@ if (typeof drawBrawlerModelOnly === "function") {
         pBtn.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopImmediatePropagation();
-          window.openCustomProfileModal();
+
+          if (typeof window.openCustomProfileModal === "function") {
+            window.openCustomProfileModal();
+          } else {
+            let overlay = document.getElementById("bsCustomProfileOverlay");
+            if (!overlay) {
+              overlay = document.createElement("div");
+              overlay.id = "bsCustomProfileOverlay";
+              overlay.style.cssText = [
+                "position:fixed",
+                "inset:0",
+                "z-index:10050",
+                "display:flex",
+                "flex-direction:column",
+                "background:#05080f",
+                "overflow:hidden"
+              ].join(";");
+              document.body.appendChild(overlay);
+            }
+            overlay.style.display = "flex";
+            if (typeof renderCustomProfile === "function") {
+              renderCustomProfile();
+            } else if (typeof window.openPlayerProfileModal === "function") {
+              window.openPlayerProfileModal(null);
+            }
+          }
         }, true);
       }
     }
