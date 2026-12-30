@@ -3134,7 +3134,9 @@ document.addEventListener("click", async (e) => {
           unlockedSet: unlocked,
           equippedIconId: equipped,
           rarities: (typeof RARITIES !== "undefined") ? RARITIES : [],
-          renderIconFn: renderAnyPixelIconToCanvas,
+          renderIconFn: (typeof renderAnyPixelIconToCanvas === "function")
+            ? renderAnyPixelIconToCanvas
+            : ((typeof window.renderAnyPixelIconToCanvas === "function") ? window.renderAnyPixelIconToCanvas : null),
           onSelectIcon: (iconId) => {
             window._forcedEquippedIconId = String(iconId || "").trim();
             if (typeof setEquippedPixelIcon === "function") {
