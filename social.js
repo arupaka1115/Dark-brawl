@@ -2763,17 +2763,7 @@ document.addEventListener("click", async (e) => {
     }
   }
 
-  // ⑤ 本物のデータ・関数を最優先で継承するヘルパー
-  function getProfileDisplayBrawlerId() {
-    if (typeof window.getProfileDisplayBrawlerId === "function" && window.getProfileDisplayBrawlerId !== getProfileDisplayBrawlerId) {
-      return window.getProfileDisplayBrawlerId();
-    }
-    try {
-      return localStorage.getItem("bs_profile_display_brawler_id") || "blaze";
-    } catch (e) {
-      return "blaze";
-    }
-  }
+  
   function setProfileDisplayBrawlerId(id) {
     if (typeof window.setProfileDisplayBrawlerId === "function" && window.setProfileDisplayBrawlerId !== setProfileDisplayBrawlerId) {
       return window.setProfileDisplayBrawlerId(id);
