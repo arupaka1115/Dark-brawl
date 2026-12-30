@@ -3067,7 +3067,7 @@ document.addEventListener("click", async (e) => {
                     </div>
                     ${isEquippedPhrase ? `<div style="position:absolute; top:-6px; right:-4px; background:#22c55e; color:#fff; font-size:8px; font-weight:900; padding:1px 4px; border-radius:999px; box-shadow:0 2px 4px rgba(0,0,0,0.5);">装備</div>` : ""}
                     <div style="width:36px; height:36px; border-radius:8px; overflow:hidden; background:rgba(0,0,0,0.35); display:flex; align-items:center; justify-content:center; margin-bottom:3px; padding:1px; box-sizing:border-box;">
-                      ${buildPixelPortraitSvg(b.id)}
+                      ${(typeof window.buildPixelPortraitSvg === "function") ? window.buildPixelPortraitSvg(b.id) : ((typeof buildPixelPortraitSvg === "function") ? buildPixelPortraitSvg(b.id) : `<span style="font-size:11px;font-weight:900;color:#fde047;">${String(b.name || b.id || "?").slice(0, 2)}</span>`)}
                     </div>
                     <div style="font-size:10px; font-weight:900; color:${rank.textColor}; line-height:1; letter-spacing:-0.3px;">
                       🏆${tVal}
