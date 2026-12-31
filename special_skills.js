@@ -1311,18 +1311,19 @@ window.saveSkillState = saveSkillState;
     const sprite = getGrimoirePixelSprite();
     const activeSk = battleSkillRuntime.isActive ? battleSkillRuntime.skill : null;
 
-    // 0. ブレイズ発動中の専用火炎エイム線（手動エイム方向またはオート追尾ターゲット方向）
-    if (p && !p.dead && activeSk && activeSk.charId === "blaze") {
+    // 0. ブレイズ発動中の専用火炎エイム線（手動エイム操作中のみ表示）
+    if (p && !p.dead && activeSk && activeSk.charId === "blaze" && aimStickState.isAiming && aimStickState.hasMoved) {
       const ang = getBlazeActiveAimAngle(p);
       const range = (Number(p.range) || 380);
-const pScreen = worldToScreenPos(p.x, p.y);
-      const tipScreen = worldToScreenPos(p.x + Math.cos(ang) * range, p.y + Math.sin(ang) * range);
+      const aimOriginY = p.y - 24; // ← 少し上/下にズレる場合はこの数字だけ変える
+      const pScreen = worldToScreenPos(p.x, aimOriginY);
+      const tipScreen = worldToScreenPos(p.x + Math.cos(ang) * range, aimOriginY + Math.sin(ang) * range);
 
       ctx.save();
       // 扇形の火炎放射予測ゾーン（全体で約10度 = 片側約5度）
       const spread = 0.087;
-      const leftScreen = worldToScreenPos(p.x + Math.cos(ang - spread) * range, p.y + Math.sin(ang - spread) * range);
-      const rightScreen = worldToScreenPos(p.x + Math.cos(ang + spread) * range, p.y + Math.sin(ang + spread) * range);
+      const leftScreen = worldToScreenPos(p.x + Math.cos(ang - spread) * range, aimOriginY + Math.sin(ang - spread) * range);
+      const rightScreen = worldToScreenPos(p.x + Math.cos(ang + spread) * range, aimOriginY + Math.sin(ang + spread) * range);
 
       ctx.beginPath();
       ctx.moveTo(pScreen.x, pScreen.y);
