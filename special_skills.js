@@ -1315,14 +1315,14 @@ window.saveSkillState = saveSkillState;
     if (p && !p.dead && activeSk && activeSk.charId === "blaze") {
       const ang = getBlazeActiveAimAngle(p);
       const range = (Number(p.range) || 380);
-      const pScreen = worldToScreenPos(p.x, p.y - 10);
-      const tipScreen = worldToScreenPos(p.x + Math.cos(ang) * range, p.y - 10 + Math.sin(ang) * range);
+const pScreen = worldToScreenPos(p.x, p.y);
+      const tipScreen = worldToScreenPos(p.x + Math.cos(ang) * range, p.y + Math.sin(ang) * range);
 
       ctx.save();
-      // 扇形の火炎放射予測ゾーン
-      const spread = 0.24;
-      const leftScreen = worldToScreenPos(p.x + Math.cos(ang - spread) * range, p.y - 10 + Math.sin(ang - spread) * range);
-      const rightScreen = worldToScreenPos(p.x + Math.cos(ang + spread) * range, p.y - 10 + Math.sin(ang + spread) * range);
+      // 扇形の火炎放射予測ゾーン（全体で約10度 = 片側約5度）
+      const spread = 0.087;
+      const leftScreen = worldToScreenPos(p.x + Math.cos(ang - spread) * range, p.y + Math.sin(ang - spread) * range);
+      const rightScreen = worldToScreenPos(p.x + Math.cos(ang + spread) * range, p.y + Math.sin(ang + spread) * range);
 
       ctx.beginPath();
       ctx.moveTo(pScreen.x, pScreen.y);
