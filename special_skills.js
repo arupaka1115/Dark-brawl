@@ -1808,13 +1808,17 @@ window.saveSkillState = saveSkillState;
 
     if (!battleSkillRuntime.isActive || !skill) return;
 
-    // 1. ブレイズ：エイム線を出している間はその方向へ、動かさなければオートで最寄りの敵を追尾しながらリロードを徐々に消費して発射
+// 1. ブレイズ：エイム線を出している間だけ発射する
     if (skill.charId === "blaze") {
       p.attackCooldown = 0.14;
-      battleSkillRuntime.flameTickAcc += dt;
-      while (battleSkillRuntime.flameTickAcc >= 0.085) {
-        battleSkillRuntime.flameTickAcc -= 0.085;
-        spawnBlazeAimedFlame(p);
+      if (aimStickState.isAiming && aimStickState.hasMoved) {
+        battleSkillRuntime.flameTickAcc += dt;
+        while (battleSkillRuntime.flameTickAcc >= 0.085) {
+          battleSkillRuntime.flameTickAcc -= 0.085;
+          spawnBlazeAimedFlame(p);
+        }
+      } else {
+        battleSkillRuntime.flameTickAcc = 0;
       }
     }
 
