@@ -2266,7 +2266,6 @@ if (shooter.isPlayer) {
             }
 
             document.getElementById("hudSoccerClock").textContent = `ROUND ${ko.currentRound}`;
-            showToast(`ROUND ${ko.currentRound} START！敵を全員倒せ！`);
         }
 
         function updateKnockoutMode(dt) {
@@ -2304,12 +2303,10 @@ if (shooter.isPlayer) {
                     sound.playGem();
                     gameState.camera.shake = 10;
                     banner.className = "mt-2 px-4 py-1 rounded-full bg-sky-400 text-slate-950 font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse";
-                    banner.textContent = `BLUE TEAM ROUND WIN! (+1pt)`;
                     if (ko.blueRounds >= 3) {
                         finishMatch(true);
                         return;
                     }
-                    showToast(`敵を全員撃破！青チームに＋1点（${ko.blueRounds} - ${ko.redRounds}）`);
                 } else if (blueAlive === 0 && redAlive > 0) {
                     ko.redRounds += 1;
                     ko.lastRoundWinner = "red";
@@ -2317,18 +2314,14 @@ if (shooter.isPlayer) {
                     sound.playEnd(false);
                     gameState.camera.shake = 10;
                     banner.className = "mt-2 px-4 py-1 rounded-full bg-rose-500 text-white font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse";
-                    banner.textContent = `RED TEAM ROUND WIN! (+1pt)`;
                     if (ko.redRounds >= 3) {
                         finishMatch(false);
                         return;
                     }
-                    showToast(`味方が全滅…赤チームに＋1点（${ko.blueRounds} - ${ko.redRounds}）`);
                 } else {
                     // 完全相打ちの場合はドローで次ラウンドへ
                     ko.lastRoundWinner = "draw";
                     banner.className = "mt-2 px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse";
-                    banner.textContent = `DRAW ROUND! 次のラウンドへ`;
-                    showToast("相打ちドロー！次のラウンドへ進みます");
                 }
                 ko.roundResetTimer = 2.2;
             }
@@ -2358,6 +2351,11 @@ if (shooter.isPlayer) {
                         spawnParticles(MAP_WIDTH * 0.5, MAP_HEIGHT * 0.5, "#22d3ee", 10, 100);
                     }
                 }
+            }
+            // ★ フォートレスモードの毎フレーム更新（タイマー・フェーズ切替・資源湧き）
+            if (gameState.siege && gameState.siege.active) {
+                if (typeof updateSiege === "function") updateSiege(dt);
+                if (typeof updateSiegeTimerUI === "function") updateSiegeTimerUI();
             }
 
             // キャラクター更新
