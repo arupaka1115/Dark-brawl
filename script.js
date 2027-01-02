@@ -3421,7 +3421,6 @@ if (shooter.isPlayer) {
                 if (gameState.soccer.suddenDeath) {
                     banner.classList.remove("hidden");
                     banner.className = "mt-2 px-4 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs sm:text-sm tracking-wider shadow-lg animate-pulse";
-                    banner.textContent = "SUDDEN DEATH! 壁全消滅・次の1点で勝利！";
                 } else {
                     banner.classList.add("hidden");
                 }
