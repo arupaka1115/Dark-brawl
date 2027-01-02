@@ -984,6 +984,12 @@ if (shooter.isPlayer) {
             if (gameState.knockout.active && gameState.knockout.roundResetTimer > 0) return;
             if (shooter.dead || shooter.isPuppet || shooter.rearnUltTimer > 0 || shooter.ultCharge < 100 || shooter.dashTimer > 0) return;
 
+            // フォートレスモードでアイテム所持中なら、エイムした方向へ投げて落とす
+            if (gameState.siege?.active && shooter.carryingResource) {
+                shooter.facingAngle = angle;
+                dropCarriedResource(shooter);
+                return;
+            }
             // サッカーモードでボール所持中ならウルトで超高速・長距離シュート！
             if (gameState.soccer.active && gameState.soccer.ball.holderId === shooter.id) {
                 kickSoccerBall(shooter, angle, true);
