@@ -2146,6 +2146,140 @@ function drawSiegeStructures(playerTeam = 0) {
         ctx.restore();
     }
 }
+// ==========================================
+// 攻城戦モード：設置用ジョイスティック処理
+// ==========================================
+const siegeJoystickState = {
+    active: false,
+    pointerId: null,
+    centerX: 0,
+    centerY: 0,
+    maxRadius: 42,     // スティックの最大可動半径（px）
+    maxPlaceDist: 220, // プレイヤーからどれだけ遠くに置けるか
+    dx: 0,             // -1.0 ～ 1.0
+    dy: 0              // -1.0 ～ 1.0
+};
+
+// ジョイスティックの表示/非表示を切り替え
+function syncSiegeJoystickVisibility() {
+    const joy = document.getElementById("siege-build-joystick");
+    if (!joy) return;
+    const show = !!(gameState.siege?.active && siegeBuildState.selectedType && gameState.siege.phase !== "overtime");
+    joy.style.display = show ? "flex" : "none";
+}
+
+// プレイヤー位置＋スティックの倒し具合から設置座標を計算
+function updateSiegePreviewFromJoystick() {
+    const player = gameState.entities?.find(e => e.isPlayer);
+    if (!player) return;
+    siegeBuildState.cursorWorldX = player.x + siegeJoystickState.dx * siegeJoystickState.maxPlaceDist;
+    siegeBuildState.cursorWorldY = player.y + siegeJoystickState.dy * siegeJoystickState.maxPlaceDist;
+}
+
+// 既存の selectSiegeBuildItem / cancelSiegeBuildMode をこれに差し替え
+function selectSiegeBuildItem(type) {
+    if (gameState.siege.phase === "overtime") {
+        if (typeof showToast === "function") showToast("オーバータイム中は設置できません！");
+        return;
+    }
+    if (siegeBuildState.selectedType === type) {
+        siegeBuildState.selectedType = null;
+    } else {
+        siegeBuildState.selectedType = type;
+        siegeJoystickState.dx = 0;
+        siegeJoystickState.dy = 0;
+        updateSiegePreviewFromJoystick();
+    }
+    updateSiegeUI();
+    syncSiegeJoystickVisibility();
+}
+
+function cancelSiegeBuildMode() {
+    siegeBuildState.selectedType = null;
+    siegeJoystickState.active = false;
+    siegeJoystickState.dx = 0;
+    siegeJoystickState.dy = 0;
+    const knob = document.getElementById("siege-build-knob");
+    if (knob) knob.style.transform = "translate(0px, 0px)";
+    updateSiegeUI();
+    syncSiegeJoystickVisibility();
+}
+
+// ジョイスティックのドラッグイベント登録
+(function initSiegeBuildJoystick() {
+    const joy = document.getElementById("siege-build-joystick");
+    const knob = document.getElementById("siege-build-knob");
+    if (!joy || !knob) return;
+
+    joy.addEventListener("pointerdown", (e) => {
+        if (!siegeBuildState.selectedType) return;
+        e.stopPropagation();
+        joy.setPointerCapture(e.pointerId);
+
+        const rect = joy.getBoundingClientRect();
+        siegeJoystickState.active = true;
+        siegeJoystickState.pointerId = e.pointerId;
+        siegeJoystickState.centerX = rect.left + rect.width / 2;
+        siegeJoystickState.centerY = rect.top + rect.height / 2;
+        moveKnob(e.clientX, e.clientY);
+    });
+
+    joy.addEventListener("pointermove", (e) => {
+        if (!siegeJoystickState.active || e.pointerId !== siegeJoystickState.pointerId) return;
+        e.stopPropagation();
+        moveKnob(e.clientX, e.clientY);
+    });
+
+    const releaseKnob = (e) => {
+        if (!siegeJoystickState.active || e.pointerId !== siegeJoystickState.pointerId) return;
+        e.stopPropagation();
+        joy.releasePointerCapture(e.pointerId);
+
+        // 離した位置に設備を設置！
+        updateSiegePreviewFromJoystick();
+        const placed = placeSiegeStructure(
+            0,
+            siegeBuildState.selectedType,
+            siegeBuildState.cursorWorldX,
+            siegeBuildState.cursorWorldY,
+            siegeBuildState.orientation
+        );
+
+        // スティックを戻す
+        siegeJoystickState.active = false;
+        siegeJoystickState.pointerId = null;
+        siegeJoystickState.dx = 0;
+        siegeJoystickState.dy = 0;
+        knob.style.transform = "translate(0px, 0px)";
+
+        // 設置できたら持ち状態を解除してジョイスティックを閉じる
+        if (placed) {
+            siegeBuildState.selectedType = null;
+            updateSiegeUI();
+            syncSiegeJoystickVisibility();
+        }
+    };
+
+    joy.addEventListener("pointerup", releaseKnob);
+    joy.addEventListener("pointercancel", releaseKnob);
+
+    function moveKnob(clientX, clientY) {
+        let ox = clientX - siegeJoystickState.centerX;
+        let oy = clientY - siegeJoystickState.centerY;
+        const dist = Math.hypot(ox, oy);
+        const maxR = siegeJoystickState.maxRadius;
+
+        if (dist > maxR) {
+            ox = (ox / dist) * maxR;
+            oy = (oy / dist) * maxR;
+        }
+
+        knob.style.transform = `translate(${ox}px, ${oy}px)`;
+        siegeJoystickState.dx = ox / maxR;
+        siegeJoystickState.dy = oy / maxR;
+        updateSiegePreviewFromJoystick();
+    }
+})();
 // ============================================================================
 // 同期公開ブリッジ（確実に動作する配列版）
 // ============================================================================
