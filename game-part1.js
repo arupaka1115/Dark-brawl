@@ -421,6 +421,15 @@ let selectedGameMode = "gem_grab";
                 badgeBg: "bg-red-500/20 text-red-300 border-red-400/50",
                 iconBoxClass: "bg-gradient-to-br from-red-600 to-rose-950 border-red-300/70 text-2xl",
                 iconHtml: `💀`
+            }, // ← カンマを忘れないように！
+            {
+                id: "siege",
+                title: "フォートレス (3 vs 3)",
+                desc: "資材を集めて壁やタレットを設置！最初の1分は建築タイム、3分間の攻防戦で相手の城（HP10万）を破壊しろ！",
+                accentBorder: "border-amber-500",
+                badgeBg: "bg-amber-500/20 text-amber-300 border-amber-400/50",
+                iconBoxClass: "bg-gradient-to-br from-amber-600 to-stone-900 border-amber-300/70 text-2xl",
+                iconHtml: `🏰`
             }
         ];
 
