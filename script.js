@@ -5950,6 +5950,10 @@ if (shooter.isPlayer) {
             drawGems();
             drawPlayerAimGuide();
 
+            if (gameState.siege && gameState.siege.active) {
+                if (typeof drawSiege === "function") drawSiege(ctx);
+            }
+
             // 3. Y座標ソートによる2.5Dオブジェクト（壁・草むら・骨箱・松明・キャラ・ボール）描画
             const renderables = [];
             const startCol = Math.max(0, Math.floor((gameState.camera.x - viewWidth / 2) / TILE_SIZE) - 1);
