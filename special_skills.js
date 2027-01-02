@@ -1311,9 +1311,11 @@ window.saveSkillState = saveSkillState;
     const sprite = getGrimoirePixelSprite();
     const activeSk = battleSkillRuntime.isActive ? battleSkillRuntime.skill : null;
 
-    // 0. ブレイズ発動中の専用火炎エイム線（手動エイム操作中のみ表示）
-    if (p && !p.dead && activeSk && activeSk.charId === "blaze" && aimStickState.isAiming && aimStickState.hasMoved) {
-      const ang = getBlazeActiveAimAngle(p);
+// 0. ブレイズ発動中の専用火炎エイム線（オートエイム＆手動エイム両対応）
+    if (p && !p.dead && activeSk && activeSk.charId === "blaze" && aimStickState.isAiming) {
+      const ang = aimStickState.hasMoved
+        ? getBlazeActiveAimAngle(p)
+        : (typeof getAutoAimData === "function" ? getAutoAimData(p).angle : getBlazeActiveAimAngle(p));
       const range = (Number(p.range) || 380);
       const aimOriginY = p.y - 24; // ← 少し上/下にズレる場合はこの数字だけ変える
       const pScreen = worldToScreenPos(p.x, aimOriginY);
