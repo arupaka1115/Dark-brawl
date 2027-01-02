@@ -6169,7 +6169,30 @@ if (shooter.isPlayer) {
                 spin: 0
             };
 
-            // ★ フォートレス状態初期化（エラーで止まらないように安全に実行）
+            // ★ フォートレス状態初期化（gameState.siege が無い場合でも自動で作成する）
+            if (!gameState.siege) {
+                gameState.siege = {
+                    active: false,
+                    phase: "build",
+                    phaseTimer: 60,
+                    resourceTimer: 0,
+                    resources: [],
+                    structures: [],
+                    castles: { blue: null, red: null },
+                    teamMaterials: {
+                        blue: { wood: 0, stone: 0, labradorite: 0 },
+                        red: { wood: 0, stone: 0, labradorite: 0 }
+                    },
+                    recipes: {
+                        cheapWall: { wood: 1, stone: 0, labradorite: 0, hp: 10 },
+                        ironWall: { wood: 0, stone: 3, labradorite: 0, hp: Infinity },
+                        turret: { wood: 3, stone: 3, labradorite: 0, hp: 15 },
+                        trap: { wood: 0, stone: 3, labradorite: 0, hp: 3 },
+                        castleShield: { wood: 5, stone: 5, labradorite: 1 }
+                    }
+                };
+            }
+
             if (isSiege) {
                 try {
                     if (typeof initSiegeMode === "function") initSiegeMode();
@@ -6179,13 +6202,6 @@ if (shooter.isPlayer) {
                 }
             } else {
                 if (gameState.siege) gameState.siege.active = false;
-            }
-            try {
-                if (typeof updateSiegeUI === "function") updateSiegeUI();
-                if (typeof updateSiegeTimerUI === "function") updateSiegeTimerUI();
-                if (typeof syncSiegeJoystickVisibility === "function") syncSiegeJoystickVisibility();
-            } catch (e) {
-                console.error("Siege UI error:", e);
             }
 
             // 上部HUDの表示切り替え（ダイヤ or サッカータイマー or 危険地帯 or ノックアウト or フォートレス）
