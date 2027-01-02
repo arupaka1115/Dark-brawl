@@ -2330,6 +2330,96 @@ function updateSiegeTimerUI() {
     timeDisplay.textContent = `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
 updateSiegeTimerUI();
+function updateSiege(dt) {
+    const siege = gameState.siege;
+    if (!siege || !siege.active) return;
+
+    // 1. フェーズタイマー進行（ビルド60秒 → 攻防180秒 → 延長60秒）
+    if (siege.phase !== "end") {
+        siege.phaseTimer -= dt;
+        if (siege.phaseTimer <= 0) {
+            if (siege.phase === "build") {
+                siege.phase = "battle";
+                siege.phaseTimer = 180;
+            } else if (siege.phase === "battle") {
+                siege.phase = "overtime";
+                siege.phaseTimer = 60;
+            } else if (siege.phase === "overtime") {
+                siege.phase = "end";
+                siege.phaseTimer = 0;
+            }
+        }
+    }
+
+    // 2. 木・石・ラブラドライトの定期スポーン
+    siege.resourceTimer = (siege.resourceTimer || 0) - dt;
+    if (siege.resourceTimer <= 0) {
+        siege.resourceTimer = 5.0; // 5秒ごとにスポーン
+        if (siege.resources.length < 18) {
+            const r = Math.random();
+            const type = r < 0.55 ? "wood" : (r < 0.9 ? "stone" : "labradorite");
+            siege.resources.push({
+                id: "res_" + Date.now() + "_" + Math.random(),
+                type,
+                x: MAP_WIDTH * (0.25 + Math.random() * 0.5),
+                y: MAP_HEIGHT * (0.15 + Math.random() * 0.7),
+                radius: 16
+            });
+        }
+    }
+}
+
+function drawSiege(ctx) {
+    const siege = gameState.siege;
+    if (!siege || !siege.active) return;
+
+    // 城の描画（もし castles が未作成なら初期座標に描く）
+    const blueCastle = siege.castles?.blue || { x: 160, y: MAP_HEIGHT / 2, hp: 100000, maxHp: 100000 };
+    const redCastle = siege.castles?.red || { x: MAP_WIDTH - 160, y: MAP_HEIGHT / 2, hp: 100000, maxHp: 100000 };
+
+    [
+        { c: blueCastle, color: "#0284c7", label: "BLUE 城" },
+        { c: redCastle, color: "#e11d48", label: "RED 城" }
+    ].forEach(({ c, color, label }) => {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.fillRect(c.x - 42, c.y - 42, 84, 84);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(c.x - 42, c.y - 42, 84, 84);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, c.x, c.y - 50);
+        ctx.fillText(`${Math.max(0, Math.ceil(c.hp))}`, c.x, c.y + 5);
+        ctx.restore();
+    });
+
+    // 資源（木・石・ラブラドライト）の描画
+    for (const res of siege.resources || []) {
+        ctx.save();
+        if (res.type === "wood") {
+            ctx.fillStyle = "#92400e";
+        } else if (res.type === "stone") {
+            ctx.fillStyle = "#94a3b8";
+        } else {
+            ctx.fillStyle = "#2dd4bf";
+        }
+        ctx.beginPath();
+        ctx.arc(res.x, res.y, res.radius || 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(res.type === "wood" ? "木" : res.type === "stone" ? "石" : "ラブラ", res.x, res.y + 4);
+        ctx.restore();
+    }
+}
 // ============================================================================
 // 同期公開ブリッジ（確実に動作する配列版）
 // ============================================================================
