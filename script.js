@@ -2349,7 +2349,7 @@ if (shooter.isPlayer) {
                 (gameState.knockout.active && gameState.knockout.roundResetTimer > 0);
 
             // 中央ジェム鉱脈からの定期スポーン（サッカー・危険地帯・ノックアウト時は無効）
-            if (!gameState.soccer.active && !gameState.dangerZone.active && !gameState.knockout.active) {
+            if (!gameState.soccer.active && !gameState.dangerZone.active && !gameState.knockout.active && !gameState.siege?.active) {
                 gameState.gemSpawnerTimer -= dt;
                 if (gameState.gemSpawnerTimer <= 0) {
                     gameState.gemSpawnerTimer = selectedGameMode === "gem_rush" ? 3.5 : 6.5;
