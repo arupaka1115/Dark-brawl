@@ -24,18 +24,18 @@ const BRAWLER_ROSTER = [
         themeColor: "amber",
         tagline: "王族の骸骨王",
         attackName: "ソウルアストラル",
-        attackDesc: "横に並んだ各320ダメージの球を3つ発射。",
+        attackDesc: "王族に代々伝わる320ダメージの火球を3つ発射する魔法",
         ultName: "ファントムダート",
-        ultDesc: "少し前へ高速ダッシュし、炎の軌跡で軌道上の敵に1280ダメージを与える",
+        ultDesc: "炎の風で前へ移動しながら軌道上の敵に1280ダメージを与える",
         stats: {
             hp: 7600,
             speed: "普通",
             reload: "早い",
             bulletSpeed: "普通",
             range: "中射程",
-            ultCharge: "1発 9%",
+            ultCharge: "1発 9%(計27%)",
             power: "320 × 3発 (計960)",
-            ultPower: "1280 ダメージ + 前方ダッシュ"
+            ultPower: "1280 ダメージ + 前方ダッシュ　+当たった敵1人ごとに14%チャージ"
         },
         svgLarge: `
             <svg viewBox="0 0 80 80" class="w-16 h-16 sm:w-20 sm:h-20">
