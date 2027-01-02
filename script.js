@@ -6169,15 +6169,24 @@ if (shooter.isPlayer) {
                 spin: 0
             };
 
-            // ★ フォートレス状態初期化
+            // ★ フォートレス状態初期化（エラーで止まらないように安全に実行）
             if (isSiege) {
-                if (typeof initSiegeMode === "function") initSiegeMode();
+                try {
+                    if (typeof initSiegeMode === "function") initSiegeMode();
+                } catch (e) {
+                    console.error("initSiegeMode error:", e);
+                    alert("フォートレス起動エラー: " + e.message);
+                }
             } else {
                 if (gameState.siege) gameState.siege.active = false;
             }
-            if (typeof updateSiegeUI === "function") updateSiegeUI();
-            if (typeof updateSiegeTimerUI === "function") updateSiegeTimerUI();
-            if (typeof syncSiegeJoystickVisibility === "function") syncSiegeJoystickVisibility();
+            try {
+                if (typeof updateSiegeUI === "function") updateSiegeUI();
+                if (typeof updateSiegeTimerUI === "function") updateSiegeTimerUI();
+                if (typeof syncSiegeJoystickVisibility === "function") syncSiegeJoystickVisibility();
+            } catch (e) {
+                console.error("Siege UI error:", e);
+            }
 
             // 上部HUDの表示切り替え（ダイヤ or サッカータイマー or 危険地帯 or ノックアウト or フォートレス）
             document.getElementById("blueGemCount").textContent = isDanger ? "0%" : (isSiege ? "100k" : "0"); // ← ★ 変更
@@ -6217,24 +6226,6 @@ if (shooter.isPlayer) {
             const hudCatEl = document.getElementById("hudCharCategory");
             hudCatEl.textContent = catMeta.name;
             hudCatEl.className = `px-1.5 py-0.5 rounded text-[9px] font-bold border ${catMeta.badgeClass}`;
-            // ★ フォートレス状態初期化（エラーで止まらないように安全に実行）
-            if (isSiege) {
-                try {
-                    if (typeof initSiegeMode === "function") initSiegeMode();
-                } catch (e) {
-                    console.error("initSiegeMode error:", e);
-                    alert("フォートレス起動エラー: " + e.message);
-                }
-            } else {
-                if (gameState.siege) gameState.siege.active = false;
-            }
-            try {
-                if (typeof updateSiegeUI === "function") updateSiegeUI();
-                if (typeof updateSiegeTimerUI === "function") updateSiegeTimerUI();
-                if (typeof syncSiegeJoystickVisibility === "function") syncSiegeJoystickVisibility();
-            } catch (e) {
-                console.error("Siege UI error:", e);
-            }
 
 // ==========================================
             // ボット用ランダム名前プール（重複なしで選出）
@@ -6247,10 +6238,11 @@ if (shooter.isPlayer) {
                 "ジン", "メイ", "カエデ", "ホムラ", "スバル", "セイラ", "ガイア", "ロキ", "ユウ", "ナギ", "センターオブジアース大好き", "山田孝之", "星街瓜", "野獣先輩", "服に染み付いた", "音町ウナ", "ガイジ",
                 "ジジイ", "上原一生", "こなお", "バナナ", "死ね", "ぶっ殺す", "フリーレン", "シャイな冒険家", "リンター", "みなさんーこんにちは", "6", "ドクター", "ドゥーム", "ヴィンス", "アイドルです！",
                 "神", "ブレイズ", "ヴァイパー", "タイタン", "サイタル", "エリック", "フロスト", "ケンタウロス", "レアーン", "フォーエバー", "マグナーツ", "クロノス", "🤓に負けるとか弱すぎぃ", "ハッカーやまちゃん",
-                "あんぐりーぺーぱー", "abcjg141", "かい", "終わってる奴", "サンタクロース", "貧乏",
+                "あんぐりーぺーぱー", "abcjg141", "かい", "終わってる奴", "サンタクロース", "貧乏", "い", "ねこふんじゃった", "サナ", "公園いきたい", "3月23日ライブするよ", " ", " ",
+                "猫ミーム好き", "縺薙ｓ縺ｫ縺｡縺ｯ蜈千脂逶ｴ莠ｺ縺ｧ縺吶ゅ％繧薙�繧薙�縺ｯ縺ｫ縺ｻ縺ｸ縺ｨ縺�ｍ縺ｯ縺倥ｃ縺ｽ繧灘恚縺�縺�☆縺�", "772", "おさるのジョージ", "黄色い帽子のおじさん", "世界一のプレイヤーになる", "あちゃぴ@0から無料プロ道", "世界一のプレイヤーになる",
                 // 英字・ゲームプレイヤー風
                 "Kaito", "Leon_JP", "Sora77", "RenX", "Shadow", "Nova", "Zephyr", "BlazeKing",
-                "Vortex", "Kuro", "Aoi_09", "Riku_pro", "Momo", "Zero", "Ace", "Yuki", "may", "shaan", "code:pan", "scp404", "RIP", "ssk", "hatasu", "aakomann", "got", "gat", "bag", "good"
+                "Vortex", "Kuro", "Aoi_09", "Riku_pro", "Momo", "Zero", "Ace", "Yuki", "may", "shaan", "code:pan", "scp404", "RIP", "ssk", "hatasu", "aakomann", "got", "gat", "bag", "good", "xena", "ZETA_TAROU", "FL_BATEKU", "code:yotapin", "ccccccccccccccccccccccccccccccç", "!", "backrooms", "I Love You!", "My name is Kosia", "gg gaming", "minecraft", "piapiapiai", "Arat"
             ];
 
             const usedBotNames = new Set();
