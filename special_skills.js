@@ -1801,6 +1801,7 @@ window.saveSkillState = saveSkillState;
       color: "#f97316",
       isSpecialFlame: true
     });
+  }
 
   function applyRealtimeCombatEffects(dt) {
     const p = getBattlePlayerEntity();
