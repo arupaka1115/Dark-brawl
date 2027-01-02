@@ -1837,6 +1837,315 @@ function drawSiegeMapObjects() {
         ctx.restore();
     }
 }
+// ==========================================
+// 攻城戦モード：設備の設置（クラフト消費）
+// ==========================================
+function placeSiegeStructure(team, type, x, y, orientation = "v") {
+    const siege = gameState.siege;
+    if (!siege.active || siege.phase === "overtime" || siege.phase === "end") return false;
+
+    const cost = siege.recipes[type];
+    const mat = siege.teamMaterials[team];
+    if (!cost || !mat) return false;
+
+    // 資材チェック
+    if (mat.wood < cost.wood || mat.stone < cost.stone || mat.labradorite < cost.labradorite) {
+        if (team === 0 && typeof showToast === "function") showToast("資材が足りません！");
+        return false;
+    }
+
+    // 資材を消費
+    mat.wood -= cost.wood;
+    mat.stone -= cost.stone;
+    mat.labradorite -= cost.labradorite;
+
+    const id = Math.random().toString(36).slice(2);
+
+    if (type === "cheap_wall" || type === "iron_wall") {
+        // 3×1（縦 "v" または 横 "h"）
+        const w = orientation === "h" ? TILE_SIZE * 3 : TILE_SIZE;
+        const h = orientation === "h" ? TILE_SIZE : TILE_SIZE * 3;
+        const isIron = (type === "iron_wall");
+
+        siege.walls.push({
+            id,
+            team,
+            type: isIron ? "iron" : "cheap",
+            x: x - w / 2,
+            y: y - h / 2,
+            w,
+            h,
+            hitsLeft: isIron ? 999 : 10,
+            maxHits: isIron ? 999 : 10,
+            indestructible: isIron
+        });
+    } else if (type === "turret") {
+        siege.turrets.push({
+            id,
+            team,
+            x,
+            y,
+            radius: 22,
+            range: 240,
+            fireCooldown: 0,
+            hp: 1500,
+            maxHp: 1500
+        });
+    } else if (type === "trap") {
+        siege.traps.push({
+            id,
+            team,
+            x,
+            y,
+            radius: 26,
+            hitsLeft: 3,
+            maxHits: 3,
+            active: true
+        });
+    }
+
+    if (typeof spawnParticles === "function") {
+        spawnParticles(x, y, "#facc15", 10, 120);
+    }
+    return true;
+}
+// ==========================================
+// 攻城戦モード：タレット迎撃＆罠の発動処理
+// ==========================================
+function updateSiegeStructures(dt) {
+    const siege = gameState.siege;
+    if (!siege.active || siege.phase === "end") return;
+
+    // 1. タレットの自動迎撃
+    for (let i = siege.turrets.length - 1; i >= 0; i--) {
+        const t = siege.turrets[i];
+        if (t.hp <= 0) {
+            siege.turrets.splice(i, 1);
+            continue;
+        }
+        // ビルドタイム中は撃たない
+        if (siege.phase === "build") continue;
+
+        t.fireCooldown -= dt;
+        if (t.fireCooldown <= 0) {
+            // 射程内で一番近い敵を探す
+            let target = null;
+            let bestDist = t.range;
+            for (const ent of gameState.entities) {
+                if (ent.dead || ent.team === t.team) continue;
+                const d = Math.hypot(ent.x - t.x, ent.y - t.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    target = ent;
+                }
+            }
+
+            if (target) {
+                t.fireCooldown = 0.65; // 発射間隔
+                const ang = Math.atan2(target.y - t.y, target.x - t.x);
+                const speed = 560;
+                gameState.projectiles.push({
+                    ownerId: t.id,
+                    team: t.team,
+                    type: "turret_shot",
+                    x: t.x + Math.cos(ang) * 20,
+                    y: t.y + Math.sin(ang) * 20,
+                    vx: Math.cos(ang) * speed,
+                    vy: Math.sin(ang) * speed,
+                    radius: 7,
+                    damage: 260,
+                    life: t.range / speed,
+                    maxLife: t.range / speed,
+                    color: t.team === 0 ? "#38bdf8" : "#f87171",
+                    hitEntityIds: new Set()
+                });
+            }
+        }
+    }
+
+    // 2. 罠の踏破判定（踏んだら自陣送還＆1回で解除）
+    for (let i = siege.traps.length - 1; i >= 0; i--) {
+        const trap = siege.traps[i];
+        if (!trap.active || trap.hitsLeft <= 0) {
+            siege.traps.splice(i, 1);
+            continue;
+        }
+        if (siege.phase === "build") continue;
+
+        for (const ent of gameState.entities) {
+            if (ent.dead || ent.team === trap.team) continue;
+            const d = Math.hypot(ent.x - trap.x, ent.y - trap.y);
+            if (d < (ent.radius || 20) + trap.radius) {
+                // 踏んだ敵をその敵の自陣（城の少し前）へ強制送還
+                const enemyCastle = siege.castles[ent.team];
+                const dir = ent.team === 0 ? 1 : -1;
+                ent.x = enemyCastle.x + dir * (enemyCastle.radius + 45);
+                ent.y = enemyCastle.y;
+
+                trap.active = false; // 1回引っかかると解除
+
+                if (typeof spawnParticles === "function") {
+                    spawnParticles(trap.x, trap.y, "#a855f7", 18, 180);
+                    spawnParticles(ent.x, ent.y, "#a855f7", 18, 180);
+                }
+                if (typeof spawnFloatingText === "function") {
+                    spawnFloatingText(ent.x, ent.y - 30, "罠にかかった！強制送還", "#c084fc");
+                }
+                break;
+            }
+        }
+
+        if (!trap.active) {
+            siege.traps.splice(i, 1);
+        }
+    }
+}
+// 弾(proj)が攻城戦の設備に当たったか判定する
+// 当たったら true を返す（呼び出し元で弾を消す）
+function checkProjectileHitSiegeStructures(proj) {
+    const siege = gameState.siege;
+    if (!siege.active || siege.phase === "build") return false;
+
+    // 1. 壁（安い壁 / 鉄壁）
+    for (let i = siege.walls.length - 1; i >= 0; i--) {
+        const w = siege.walls[i];
+        if (proj.x + proj.radius > w.x && proj.x - proj.radius < w.x + w.w &&
+            proj.y + proj.radius > w.y && proj.y - proj.radius < w.y + w.h) {
+
+            // 鉄壁は破壊不可（弾だけ消す）
+            if (w.indestructible) {
+                if (typeof spawnParticles === "function") spawnParticles(proj.x, proj.y, "#cbd5e1", 5, 90);
+                return true;
+            }
+
+            // 安い壁は10回攻撃で破壊（味方の弾は通すならここでチーム判定）
+            if (proj.team !== w.team) {
+                w.hitsLeft -= proj.breaksWall ? 10 : 1;
+                if (typeof spawnParticles === "function") spawnParticles(proj.x, proj.y, "#d97706", 6, 100);
+                if (w.hitsLeft <= 0) {
+                    if (typeof spawnParticles === "function") spawnParticles(w.x + w.w / 2, w.y + w.h / 2, "#b45309", 18, 160);
+                    siege.walls.splice(i, 1);
+                }
+                return true;
+            }
+        }
+    }
+
+    // 2. タレット（HP制）
+    for (let i = siege.turrets.length - 1; i >= 0; i--) {
+        const t = siege.turrets[i];
+        if (proj.team === t.team) continue;
+        if (Math.hypot(proj.x - t.x, proj.y - t.y) < proj.radius + t.radius) {
+            t.hp -= proj.damage || 100;
+            if (typeof spawnParticles === "function") spawnParticles(proj.x, proj.y, "#facc15", 6, 100);
+            if (t.hp <= 0) {
+                if (typeof spawnParticles === "function") spawnParticles(t.x, t.y, "#ef4444", 16, 160);
+                siege.turrets.splice(i, 1);
+            }
+            return true;
+        }
+    }
+
+    // 3. 罠（3回攻撃で破壊）
+    for (let i = siege.traps.length - 1; i >= 0; i--) {
+        const trap = siege.traps[i];
+        if (proj.team === trap.team) continue;
+        if (Math.hypot(proj.x - trap.x, proj.y - trap.y) < proj.radius + trap.radius) {
+            trap.hitsLeft -= 1;
+            if (typeof spawnParticles === "function") spawnParticles(proj.x, proj.y, "#c084fc", 6, 100);
+            if (trap.hitsLeft <= 0) {
+                siege.traps.splice(i, 1);
+            }
+            return true;
+        }
+    }
+
+    return false;
+}
+function drawSiegeStructures(playerTeam = 0) {
+    const siege = gameState.siege;
+    if (!siege.active) return;
+
+    // 1. 壁（安い壁 / 鉄壁）
+    for (const w of siege.walls) {
+        ctx.save();
+        if (w.indestructible) {
+            // 鉄壁（破壊不可）
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+        } else {
+            // 安い壁（木製・10回で破壊）
+            ctx.fillStyle = "#b45309";
+            ctx.fillRect(w.x, w.y, w.w, w.h);
+            ctx.strokeStyle = "#fde68a";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(w.x, w.y, w.w, w.h);
+
+            // 上に耐久ゲージ（10段階）
+            const barW = Math.min(w.w, 60);
+            const barX = w.x + (w.w - barW) / 2;
+            const barY = w.y - 12;
+            ctx.fillStyle = "rgba(0,0,0,0.65)";
+            ctx.fillRect(barX, barY, barW, 7);
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(barX, barY, barW * (w.hitsLeft / w.maxHits), 7);
+        }
+        ctx.restore();
+    }
+
+    // 2. タレット
+    for (const t of siege.turrets) {
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.fillStyle = t.team === 0 ? "#0284c7" : "#b91c1c";
+        ctx.beginPath();
+        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // 砲身アイコン
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(-5, -5, 18, 10);
+
+        // HPバー
+        const barW = 40;
+        ctx.fillStyle = "rgba(0,0,0,0.65)";
+        ctx.fillRect(-barW / 2, -t.radius - 12, barW, 6);
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(-barW / 2, -t.radius - 12, barW * (t.hp / t.maxHp), 6);
+        ctx.restore();
+    }
+
+    // 3. 罠（相手から見ると透明！）
+    for (const trap of siege.traps) {
+        if (trap.team !== playerTeam) continue; // 敵の罠は描画しない
+
+        ctx.save();
+        ctx.translate(trap.x, trap.y);
+        ctx.fillStyle = "rgba(168, 85, 247, 0.35)";
+        ctx.beginPath();
+        ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#c084fc";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 上に耐久ゲージ（3回で破壊）
+        const barW = 36;
+        ctx.fillStyle = "rgba(0,0,0,0.65)";
+        ctx.fillRect(-barW / 2, -trap.radius - 12, barW, 6);
+        ctx.fillStyle = "#c084fc";
+        ctx.fillRect(-barW / 2, -trap.radius - 12, barW * (trap.hitsLeft / trap.maxHits), 6);
+        ctx.restore();
+    }
+}
 // ============================================================================
 // 同期公開ブリッジ（確実に動作する配列版）
 // ============================================================================
