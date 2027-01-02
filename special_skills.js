@@ -1761,7 +1761,7 @@ window.saveSkillState = saveSkillState;
     if (!p || !projs || p.dead) return;
 
     // 徐々にリロードを消費（1発あたり 0.08 ゲージ消費）
-    const ammoCostPerFlame = 0.08;
+    const ammoCostPerFlame = 0.16;
     if (typeof p.ammo === "number" && p.ammo < ammoCostPerFlame) {
       return;
     }
@@ -1792,12 +1792,16 @@ window.saveSkillState = saveSkillState;
       vy: forwardY * speed,
       radius: 11,
       damage: 100,
+      healAmount: 0,
       life: life,
       maxLife: life,
+      ultGain: 1, // ← ウルトチャージ（1発3%、連射が速いのでお好みで調整OK）
+      piercing: false,
+      hitEntityIds: new Set(),
       color: "#f97316",
       isSpecialFlame: true
     });
-  }
+    )
 
   function applyRealtimeCombatEffects(dt) {
     const p = getBattlePlayerEntity();
