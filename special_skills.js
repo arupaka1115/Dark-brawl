@@ -1935,6 +1935,11 @@ window.addEventListener("pointerup", (e) => {
     battleSkillRuntime.saitalPrevAmmo = (p && typeof p.ammo === "number") ? p.ammo : null;
     aimStickState.justReleasedShot = false;
 
+    // ブレイズのスペスキ発動時に「inferno_rush」の効果音を鳴らす
+    if (skill.charId === "blaze" && typeof SfxManager !== "undefined") {
+      SfxManager.play("inferno_rush");
+    }
+
     if (skill.charId === "saital") {
       saitalNextAttackSummons = true;
     } else if (skill.charId === "eric") {
