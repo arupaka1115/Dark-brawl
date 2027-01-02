@@ -2738,7 +2738,6 @@ if (shooter.isPlayer) {
                                     sound.playUltReady();
                                     showToast("ウルトチャージ完了！");
                                 }
-                            }
                             } else if (ent.dashType === "eric_attack") {
                                 applyDamage(ent, target, 840);
                                 ent.ultCharge = Math.min(100, ent.ultCharge + 15);
