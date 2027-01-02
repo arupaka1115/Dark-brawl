@@ -6093,12 +6093,15 @@ if (shooter.isPlayer) {
             const isSoccer = selectedGameMode === "kickoff_soccer";
             const isDanger = selectedGameMode === "danger_zone";
             const isKnockout = selectedGameMode === "knockout";
+            const isSiege = selectedGameMode === "siege"; // ← ★ 追加
             gameState.map = isSoccer
                 ? createSoccerArenaMap()
                 : isDanger
                 ? createDangerZoneArenaMap()
                 : isKnockout
                 ? createKnockoutArenaMap()
+                : isSiege
+                ? (typeof createSiegeArenaMap === "function" ? createSiegeArenaMap() : createArenaMap()) // ← ★ 追加
                 : createArenaMap();
             gameState.entities = [];
             gameState.projectiles = [];
@@ -6166,9 +6169,19 @@ if (shooter.isPlayer) {
                 spin: 0
             };
 
-            // 上部HUDの表示切り替え（ダイヤ or サッカータイマー or 危険地帯 or ノックアウト）
-            document.getElementById("blueGemCount").textContent = isDanger ? "0%" : "0";
-            document.getElementById("redGemCount").textContent = isDanger ? "0%" : "0";
+            // ★ フォートレス状態初期化
+            if (isSiege) {
+                if (typeof initSiegeMode === "function") initSiegeMode();
+            } else {
+                if (gameState.siege) gameState.siege.active = false;
+            }
+            if (typeof updateSiegeUI === "function") updateSiegeUI();
+            if (typeof updateSiegeTimerUI === "function") updateSiegeTimerUI();
+            if (typeof syncSiegeJoystickVisibility === "function") syncSiegeJoystickVisibility();
+
+            // 上部HUDの表示切り替え（ダイヤ or サッカータイマー or 危険地帯 or ノックアウト or フォートレス）
+            document.getElementById("blueGemCount").textContent = isDanger ? "0%" : (isSiege ? "100k" : "0"); // ← ★ 変更
+            document.getElementById("redGemCount").textContent = isDanger ? "0%" : (isSiege ? "100k" : "0");  // ← ★ 変更
             if (isSoccer) {
                 document.getElementById("hudDiamondIcon").classList.add("hidden");
                 document.getElementById("hudSoccerClock").classList.remove("hidden");
@@ -6184,6 +6197,11 @@ if (shooter.isPlayer) {
                 document.getElementById("hudSoccerClock").classList.remove("hidden");
                 document.getElementById("hudSoccerClock").textContent = "ROUND 1";
                 document.getElementById("hudObjectiveLabel").textContent = "FIRST TO 3 WINS";
+            } else if (isSiege) { // ← ★ 追加
+                document.getElementById("hudDiamondIcon").classList.add("hidden");
+                document.getElementById("hudSoccerClock").classList.remove("hidden");
+                document.getElementById("hudSoccerClock").textContent = "BUILD";
+                document.getElementById("hudObjectiveLabel").textContent = "DESTROY CASTLE";
             } else {
                 document.getElementById("hudDiamondIcon").classList.remove("hidden");
                 document.getElementById("hudSoccerClock").classList.add("hidden");
