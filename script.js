@@ -2731,6 +2731,14 @@ if (shooter.isPlayer) {
                                 target.x += Math.cos(ent.dashAngle) * 42;
                                 target.y += Math.sin(ent.dashAngle) * 42;
                                 resolveMapCollision(target);
+
+                                // 敵に当たるごとにウルトを14%回収
+                                ent.ultCharge = Math.min(100, ent.ultCharge + 14);
+                                if (ent.isPlayer && ent.ultCharge >= 100) {
+                                    sound.playUltReady();
+                                    showToast("ウルトチャージ完了！");
+                                }
+                            }
                             } else if (ent.dashType === "eric_attack") {
                                 applyDamage(ent, target, 840);
                                 ent.ultCharge = Math.min(100, ent.ultCharge + 15);
