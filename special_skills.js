@@ -631,8 +631,15 @@ window.saveSkillState = saveSkillState;
     }
   }, true);
 
-  window.addEventListener("pointerup", (e) => {
+window.addEventListener("pointerup", (e) => {
     if (e.pointerId === aimStickState.pointerId) {
+      // タップ撃ち（オートエイム）だった場合、離した瞬間に一番近い敵の角度を入れる
+      if (!aimStickState.hasMoved && typeof getAutoAimData === "function") {
+        const p = typeof getPlayer === "function" ? getPlayer() : null;
+        if (p && !p.dead) {
+          aimStickState.aimAngle = getAutoAimData(p).angle;
+        }
+      }
       aimStickState.isAiming = false;
       aimStickState.hasMoved = false;
       aimStickState.pointerId = null;
