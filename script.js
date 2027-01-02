@@ -1001,8 +1001,11 @@ if (shooter.isPlayer) {
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
 
-                if (shooter.isPlayer) {
+if (shooter.isPlayer) {
                     sound.playDash();
+                    if (typeof SfxManager !== "undefined") {
+                        SfxManager.play("inferno_rush");
+                    }
                     gameState.camera.shake = 7;
                 }
 
