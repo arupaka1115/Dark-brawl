@@ -6217,6 +6217,24 @@ if (shooter.isPlayer) {
             const hudCatEl = document.getElementById("hudCharCategory");
             hudCatEl.textContent = catMeta.name;
             hudCatEl.className = `px-1.5 py-0.5 rounded text-[9px] font-bold border ${catMeta.badgeClass}`;
+            // ★ フォートレス状態初期化（エラーで止まらないように安全に実行）
+            if (isSiege) {
+                try {
+                    if (typeof initSiegeMode === "function") initSiegeMode();
+                } catch (e) {
+                    console.error("initSiegeMode error:", e);
+                    alert("フォートレス起動エラー: " + e.message);
+                }
+            } else {
+                if (gameState.siege) gameState.siege.active = false;
+            }
+            try {
+                if (typeof updateSiegeUI === "function") updateSiegeUI();
+                if (typeof updateSiegeTimerUI === "function") updateSiegeTimerUI();
+                if (typeof syncSiegeJoystickVisibility === "function") syncSiegeJoystickVisibility();
+            } catch (e) {
+                console.error("Siege UI error:", e);
+            }
 
 // ==========================================
             // ボット用ランダム名前プール（重複なしで選出）
