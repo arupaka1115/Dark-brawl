@@ -1827,7 +1827,7 @@ window.addEventListener("pointerup", (e) => {
 // 1. ブレイズ：エイム線を出している間だけ発射する
     if (skill.charId === "blaze") {
       p.attackCooldown = 0.14;
-      if (aimStickState.isAiming && aimStickState.hasMoved) {
+      if (aimStickState.isAiming) {
         battleSkillRuntime.flameTickAcc += dt;
         while (battleSkillRuntime.flameTickAcc >= 0.085) {
           battleSkillRuntime.flameTickAcc -= 0.085;
