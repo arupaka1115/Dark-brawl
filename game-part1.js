@@ -2280,6 +2280,46 @@ function cancelSiegeBuildMode() {
         updateSiegePreviewFromJoystick();
     }
 })();
+// ==========================================
+// 攻城戦モード：上部フェーズ＆タイマーUI更新
+// ==========================================
+function updateSiegeTimerUI() {
+    const bar = document.getElementById("siege-timer-bar");
+    const phaseLabel = document.getElementById("siege-phase-label");
+    const timeDisplay = document.getElementById("siege-time-display");
+    if (!bar || !phaseLabel || !timeDisplay) return;
+
+    const siege = gameState.siege;
+    if (!siege || !siege.active) {
+        bar.style.display = "none";
+        return;
+    }
+
+    bar.style.display = "flex";
+
+    // フェーズ名と色クラスを切り替え
+    bar.classList.remove("phase-build", "phase-battle", "phase-overtime", "phase-end");
+
+    if (siege.phase === "build") {
+        bar.classList.add("phase-build");
+        phaseLabel.textContent = "ビルドタイム（攻撃不可）";
+    } else if (siege.phase === "battle") {
+        bar.classList.add("phase-battle");
+        phaseLabel.textContent = "攻防戦";
+    } else if (siege.phase === "overtime") {
+        bar.classList.add("phase-overtime");
+        phaseLabel.textContent = "オーバータイム（全破壊）";
+    } else {
+        bar.classList.add("phase-end");
+        phaseLabel.textContent = "試合終了";
+    }
+
+    // 残り時間を MM:SS 形式に整形
+    const remain = Math.max(0, Math.ceil(siege.phaseTimer || 0));
+    const min = Math.floor(remain / 60);
+    const sec = remain % 60;
+    timeDisplay.textContent = `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
 // ============================================================================
 // 同期公開ブリッジ（確実に動作する配列版）
 // ============================================================================
