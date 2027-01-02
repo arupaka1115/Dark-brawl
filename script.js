@@ -995,7 +995,8 @@ if (shooter.isPlayer) {
                 if (shooter.isPlayer) window.addQuestProgress?.("ult5", 1);
                 shooter.facingAngle = angle;
                 shooter.dashAngle = angle;
-                shooter.dashTimer = 0.5;
+                shooter.dashTimer = 0.6;
+                shooter.dashSpeed = 283; // 0.6 × 283 = 約170px（少しゆっくり）
                 shooter.dashHitIds.clear();
                 shooter.revealedTimer = 1.8;
                 shooter.outOfCombatTimer = 0;
