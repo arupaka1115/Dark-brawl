@@ -1775,7 +1775,9 @@ window.addEventListener("pointerup", (e) => {
       return;
     }
 
-    const angle = getBlazeActiveAimAngle(p);
+    const angle = aimStickState.hasMoved
+      ? getBlazeActiveAimAngle(p)
+      : (typeof getAutoAimData === "function" ? getAutoAimData(p).angle : getBlazeActiveAimAngle(p));
 
     if (typeof p.ammo === "number") {
       p.ammo = Math.max(0, p.ammo - ammoCostPerFlame);
