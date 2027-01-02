@@ -3078,7 +3078,6 @@ if (shooter.isPlayer) {
                                     attacker.ultCharge = Math.min(attacker.maxUltCharge, attacker.ultCharge + p.ultGain);
                                     if (attacker.isPlayer && Math.floor(prevUlt/100) < Math.floor(attacker.ultCharge/100)) {
                                         sound.playUltReady();
-                                        showToast("ウルトチャージ完了！");
                                     }
                                 }
                             }
@@ -3213,7 +3212,6 @@ if (shooter.isPlayer) {
                                     healer.ultCharge = Math.min(healer.maxUltCharge, healer.ultCharge + p.ultGain);
                                     if (healer.isPlayer && Math.floor(prevUlt/100) < Math.floor(healer.ultCharge/100)) {
                                         sound.playUltReady();
-                                        showToast("ウルトチャージ完了！発動可能！");
                                     }
                                 }
                             }
@@ -3236,17 +3234,6 @@ if (shooter.isPlayer) {
                         if ((p.type === "magnarts_shot" || p.type === "magnarts_ult_orb") && attacker && !attacker.dead) {
                             attacker.magnartsHitCount = (attacker.magnartsHitCount || 0) + 1;
                             const hits = attacker.magnartsHitCount;
-
-                            if (hits === 5) {
-                                spawnFloatingText(attacker.x, attacker.y - 44, "磁力進化 Lv.1 (火力2倍!)", "#3b82f6");
-                                if (attacker.isPlayer) showToast("【磁力進化 Lv.1】攻撃の火力が2倍になった！");
-                            } else if (hits === 15) {
-                                spawnFloatingText(attacker.x, attacker.y - 44, "磁力進化 Lv.2 (引き寄せ解放!)", "#d946ef");
-                                if (attacker.isPlayer) showToast("【磁力進化 Lv.2】通常命中時に敵を目の前へ引き寄せる！");
-                            } else if (hits === 20) {
-                                spawnFloatingText(attacker.x, attacker.y - 44, "磁力進化 MAX (3方向＆9連パルス＆4倍!)", "#f59e0b");
-                                if (attacker.isPlayer) showToast("【磁力進化 MAX】3方向分裂＆ウルト強化9連パルス＆火力4倍解放！");
-                            }
 
                             // 15発以上：通常弾を当てたあと自分の目の前（48px先）まで敵を持ってくる
                             if (p.type === "magnarts_shot" && hits >= 15 && !target.dead) {
