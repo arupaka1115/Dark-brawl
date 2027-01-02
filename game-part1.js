@@ -2320,6 +2320,7 @@ function updateSiegeTimerUI() {
     const sec = remain % 60;
     timeDisplay.textContent = `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
+updateSiegeTimerUI();
 // ============================================================================
 // 同期公開ブリッジ（確実に動作する配列版）
 // ============================================================================
