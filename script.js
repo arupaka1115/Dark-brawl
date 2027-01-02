@@ -390,6 +390,13 @@ window.addEventListener("pointerdown", () => {
             if (gameState.knockout.active && gameState.knockout.roundResetTimer > 0) return;
             if (shooter.dead || shooter.isPuppet || shooter.rearnUltTimer > 0 || shooter.ammo < 0.999 || shooter.attackCooldown > 0 || shooter.dashTimer > 0) return;
 
+            // フォートレスモードでアイテム所持中なら通常操作で投げて落とす
+            if (gameState.siege?.active && shooter.carryingResource) {
+                shooter.facingAngle = angle;
+                dropCarriedResource(shooter);
+                shooter.attackCooldown = 0.25;
+                return;
+            }
             // サッカーモードでボール所持中なら通常シュートを放つ
             if (gameState.soccer.active && gameState.soccer.ball.holderId === shooter.id) {
                 kickSoccerBall(shooter, angle, false);
