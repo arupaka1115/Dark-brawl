@@ -1616,7 +1616,7 @@ function initSiegeMode() {
     const siege = gameState.siege;
 
     siege.active = true;
-    siege.phase = "build";
+    siege.phase = "build"; // build -> battle -> overtime -> end
     siege.phaseTimer = 60;
     siege.resourceTimer = 1.0;
     siege.resources = [];
@@ -1633,13 +1633,57 @@ function initSiegeMode() {
         castleShield: { wood: 5, stone: 5, labradorite: 1 }
     };
     siege.castles = {
-        blue: { team: "blue", x: 160, y: MAP_HEIGHT / 2, w: 96, h: 96, hp: 100000, maxHp: 100000, shield: 0 },
-        red: { team: "red", x: MAP_WIDTH - 160, y: MAP_HEIGHT / 2, w: 96, h: 96, hp: 100000, maxHp: 100000, shield: 0 }
+        blue: { team: "blue", x: 140, y: MAP_HEIGHT / 2, w: 96, h: 96, hp: 100000, maxHp: 100000, shield: 0 },
+        red: { team: "red", x: MAP_WIDTH - 140, y: MAP_HEIGHT / 2, w: 96, h: 96, hp: 100000, maxHp: 100000, shield: 0 }
     };
 
-    // 開始直後に中央周辺へ初期資源を少し湧かせておく
-    for (let i = 0; i < 6; i++) {
+    // キャラの持ち物状態をリセット
+    if (Array.isArray(gameState.entities)) {
+        for (const ent of gameState.entities) {
+            ent.carryingResource = null;
+        }
+    }
+
+    // ★ フォートレス専用マップ生成（中央は大広場、左右に大きな壁＋真ん中に出入り口）
+    buildSiegeMap();
+
+    // 開始時に中央広場へ資源を配置
+    for (let i = 0; i < 8; i++) {
         spawnSiegeResource();
+    }
+
+    // クラフトUI・資材表示を自動生成
+    ensureSiegeHUD();
+}
+
+function buildSiegeMap() {
+    if (!gameState.map || !Array.isArray(gameState.map)) return;
+    const rows = gameState.map.length;
+    const cols = gameState.map[0].length;
+    const midRow = Math.floor(rows / 2);
+
+    // 1. まず全体を床(0)にする（エメハンの壁や草むらを消す）
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            // 外周だけ壁(1)にする
+            if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) {
+                gameState.map[r][c] = 1;
+            } else {
+                gameState.map[r][c] = 0;
+            }
+        }
+    }
+
+    // 2. 左右の大きな壁（真ん中に上下2マスずつの出入り口を開ける）
+    const leftWallCol = Math.floor(cols * 0.24);
+    const rightWallCol = cols - 1 - leftWallCol;
+
+    for (let r = 1; r < rows - 1; r++) {
+        const isGate = Math.abs(r - midRow) <= 2; // 真ん中の出入り口
+        if (!isGate) {
+            gameState.map[r][leftWallCol] = 1;
+            gameState.map[r][rightWallCol] = 1;
+        }
     }
 }
 
@@ -1650,19 +1694,46 @@ function spawnSiegeResource() {
 
     const r = Math.random();
     const type = r < 0.55 ? "wood" : (r < 0.9 ? "stone" : "labradorite");
+    // 中央広場（左右の壁の内側）にスポーン
     siege.resources.push({
         id: "res_" + Date.now() + "_" + Math.random(),
         type,
-        x: MAP_WIDTH * (0.25 + Math.random() * 0.5),
-        y: MAP_HEIGHT * (0.15 + Math.random() * 0.7),
+        x: MAP_WIDTH * (0.30 + Math.random() * 0.40),
+        y: MAP_HEIGHT * (0.14 + Math.random() * 0.72),
+        vx: 0,
+        vy: 0,
         radius: 18
     });
 }
 
-// 城にダメージを与える共通関数（シールド優先消費＋HP0で決着）
+// 持っているアイテムを投げて落とす（エイム／攻撃時用）
+function dropCarriedResource(ent) {
+    if (!ent || !ent.carryingResource) return false;
+    const siege = gameState.siege;
+    if (!siege || !siege.active) return false;
+
+    const angle = ent.facingAngle || 0;
+    const speed = 340;
+    siege.resources.push({
+        id: "res_" + Date.now() + "_" + Math.random(),
+        type: ent.carryingResource,
+        x: ent.x + Math.cos(angle) * 28,
+        y: ent.y + Math.sin(angle) * 28,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 18
+    });
+    ent.carryingResource = null;
+    ent.pickupCooldown = 0.6; // 投げた直後に自分で再吸収しないようにする
+    return true;
+}
+
+// 城にダメージを与える共通関数
 function damageCastle(team, amount) {
     const siege = gameState.siege;
     if (!siege || !siege.active || gameState.status !== "playing") return;
+    if (siege.phase === "build") return; // ビルド中はダメージ無効
+
     const castle = siege.castles?.[team];
     if (!castle || castle.hp <= 0) return;
 
@@ -1677,7 +1748,7 @@ function damageCastle(team, amount) {
     }
 
     if (typeof spawnParticles === "function") {
-        spawnParticles(castle.x, castle.y, team === "blue" ? "#38bdf8" : "#fb7185", 6, 90);
+        spawnParticles(castle.x, castle.y, team === "blue" ? "#38bdf8" : "#fb7185", 8, 90);
     }
     if (gameState.camera) {
         gameState.camera.shake = Math.max(gameState.camera.shake || 0, 4);
@@ -1685,7 +1756,6 @@ function damageCastle(team, amount) {
 
     if (castle.hp <= 0) {
         siege.phase = "end";
-        // 青城が落ちたら敵(赤)の勝ち、赤城が落ちたら味方(青)の勝ち
         if (typeof finishMatch === "function") {
             finishMatch(team === "red");
         }
@@ -1709,13 +1779,19 @@ function updateSiege(dt) {
             } else if (siege.phase === "overtime") {
                 siege.phase = "end";
                 siege.phaseTimer = 0;
-                // 延長終了時は残りHPが多い方の勝利
                 const bHp = siege.castles.blue.hp;
                 const rHp = siege.castles.red.hp;
-                if (typeof finishMatch === "function") {
-                    finishMatch(bHp >= rHp);
-                }
+                if (typeof finishMatch === "function") finishMatch(bHp >= rHp);
                 return;
+            }
+        }
+    }
+
+    // ★ ビルドモード中は全キャラのHPを減らないように保護
+    if (siege.phase === "build") {
+        for (const ent of gameState.entities) {
+            if (!ent.dead && ent.maxHp) {
+                ent.hp = ent.maxHp;
             }
         }
     }
@@ -1727,24 +1803,59 @@ function updateSiege(dt) {
         spawnSiegeResource();
     }
 
-    // 3. 資源回収判定
+    // 3. 資源の物理移動（投げた時の減速）
+    for (const res of siege.resources) {
+        if (res.vx || res.vy) {
+            res.x += res.vx * dt;
+            res.y += res.vy * dt;
+            res.vx *= Math.pow(0.06, dt);
+            res.vy *= Math.pow(0.06, dt);
+            if (Math.hypot(res.vx, res.vy) < 10) {
+                res.vx = 0;
+                res.vy = 0;
+            }
+            // 画面外に行かないよう制限
+            res.x = Math.max(40, Math.min(MAP_WIDTH - 40, res.x));
+            res.y = Math.max(40, Math.min(MAP_HEIGHT - 40, res.y));
+        }
+    }
+
+    // 4. キャラのクールダウン＆自陣持ち帰り（納品）
+    for (const ent of gameState.entities) {
+        if (ent.dead) continue;
+        if (ent.pickupCooldown > 0) ent.pickupCooldown -= dt;
+
+        // アイテムを持っている時、自陣の城の近くに戻ると自動で納品
+        if (ent.carryingResource) {
+            const team = ent.team || "blue";
+            const myCastle = siege.castles[team];
+            if (myCastle && Math.hypot(ent.x - myCastle.x, ent.y - myCastle.y) < 120) {
+                if (!siege.teamMaterials[team]) {
+                    siege.teamMaterials[team] = { wood: 0, stone: 0, labradorite: 0 };
+                }
+                siege.teamMaterials[team][ent.carryingResource] += 1;
+                if (typeof spawnParticles === "function") {
+                    const color = ent.carryingResource === "wood" ? "#a16207" : ent.carryingResource === "stone" ? "#94a3b8" : "#2dd4bf";
+                    spawnParticles(myCastle.x, myCastle.y, color, 12, 100);
+                }
+                ent.carryingResource = null;
+            }
+        }
+    }
+
+    // 5. 地面の資源を「1人1個まで」拾う判定
     for (let i = siege.resources.length - 1; i >= 0; i--) {
         const res = siege.resources[i];
         let picked = false;
 
         for (const ent of gameState.entities) {
             if (ent.dead) continue;
+            if (ent.carryingResource) continue; // すでに1個持っているなら拾えない
+            if (ent.pickupCooldown > 0) continue;
+
             const dist = Math.hypot(ent.x - res.x, ent.y - res.y);
-            if (dist < (ent.radius || 18) + (res.radius || 18) + 14) {
-                const team = ent.team || "blue";
-                if (!siege.teamMaterials[team]) {
-                    siege.teamMaterials[team] = { wood: 0, stone: 0, labradorite: 0 };
-                }
-                siege.teamMaterials[team][res.type] += 1;
-                if (typeof spawnParticles === "function") {
-                    const color = res.type === "wood" ? "#a16207" : res.type === "stone" ? "#94a3b8" : "#2dd4bf";
-                    spawnParticles(res.x, res.y, color, 8, 80);
-                }
+            if (dist < (ent.radius || 18) + (res.radius || 18) + 8) {
+                ent.carryingResource = res.type;
                 picked = true;
                 break;
             }
@@ -1752,7 +1863,7 @@ function updateSiege(dt) {
         if (picked) siege.resources.splice(i, 1);
     }
 
-    // 4. 弾丸（gameState.bullets / gameState.projectiles の両方に対応）と城・壁の当たり判定
+    // 6. 弾丸（projectiles / bullets）と城・構造物の当たり判定
     const projectiles = gameState.projectiles || gameState.bullets || [];
     for (let i = projectiles.length - 1; i >= 0; i--) {
         const b = projectiles[i];
@@ -1761,18 +1872,18 @@ function updateSiege(dt) {
         let hit = false;
         const enemyTeam = b.team === "blue" ? "red" : "blue";
 
-        // 敵城への命中判定（ビルドフェーズ中でも練習・検証で当たるようにするには条件を外してください）
+        // 攻防・延長フェーズ中のみ城へダメージ
         if (siege.phase !== "build") {
             const castle = siege.castles[enemyTeam];
             if (
                 castle &&
                 castle.hp > 0 &&
-                b.x > castle.x - castle.w / 2 &&
-                b.x < castle.x + castle.w / 2 &&
-                b.y > castle.y - castle.h / 2 &&
-                b.y < castle.y + castle.h / 2
+                b.x > castle.x - castle.w / 2 - 14 &&
+                b.x < castle.x + castle.w / 2 + 14 &&
+                b.y > castle.y - castle.h / 2 - 14 &&
+                b.y < castle.y + castle.h / 2 + 14
             ) {
-                damageCastle(enemyTeam, b.damage || 120);
+                damageCastle(enemyTeam, b.damage || 150);
                 hit = true;
             }
         }
@@ -1783,7 +1894,7 @@ function updateSiege(dt) {
                 const s = siege.structures[j];
                 if (s.team === b.team) continue;
                 if (Math.hypot(b.x - s.x, b.y - s.y) < 22) {
-                    if (s.hp !== Infinity) {
+                    if (s.hp !== Infinity && siege.phase !== "build") {
                         s.hp -= 1;
                         if (s.hp <= 0) siege.structures.splice(j, 1);
                     }
@@ -1793,48 +1904,47 @@ function updateSiege(dt) {
             }
         }
 
-        if (hit) {
-            projectiles.splice(i, 1);
-        }
+        if (hit) projectiles.splice(i, 1);
     }
 
-    // 5. トラップ踏破＆タレットの自動攻撃
-    for (let i = siege.structures.length - 1; i >= 0; i--) {
-        const s = siege.structures[i];
-        if (s.type === "trap") {
-            for (const ent of gameState.entities) {
-                if (ent.dead || ent.team === s.team) continue;
-                if (Math.hypot(ent.x - s.x, ent.y - s.y) < 28) {
-                    ent.hp = Math.max(0, ent.hp - 180);
-                    if (typeof spawnParticles === "function") {
-                        spawnParticles(s.x, s.y, "#c084fc", 10, 90);
-                    }
-                    s.hp -= 1;
-                    if (s.hp <= 0) {
-                        siege.structures.splice(i, 1);
-                        break;
-                    }
-                }
-            }
-        } else if (s.type === "turret") {
-            s.cooldown = (s.cooldown || 0) - dt;
-            if (s.cooldown <= 0) {
-                // 射程内の敵か敵城を探す
-                let target = null;
-                let minDist = 260;
+    // 7. トラップ＆タレット（攻防・延長フェーズのみ作動）
+    if (siege.phase !== "build") {
+        for (let i = siege.structures.length - 1; i >= 0; i--) {
+            const s = siege.structures[i];
+            if (s.type === "trap") {
                 for (const ent of gameState.entities) {
                     if (ent.dead || ent.team === s.team) continue;
-                    const d = Math.hypot(ent.x - s.x, ent.y - s.y);
-                    if (d < minDist) {
-                        minDist = d;
-                        target = ent;
+                    if (Math.hypot(ent.x - s.x, ent.y - s.y) < 28) {
+                        ent.hp = Math.max(0, ent.hp - 180);
+                        if (typeof spawnParticles === "function") {
+                            spawnParticles(s.x, s.y, "#c084fc", 10, 90);
+                        }
+                        s.hp -= 1;
+                        if (s.hp <= 0) {
+                            siege.structures.splice(i, 1);
+                            break;
+                        }
                     }
                 }
-                if (target) {
-                    s.cooldown = 1.1;
-                    target.hp = Math.max(0, target.hp - 90);
-                    if (typeof spawnParticles === "function") {
-                        spawnParticles(target.x, target.y, s.team === "blue" ? "#38bdf8" : "#fb7185", 5, 60);
+            } else if (s.type === "turret") {
+                s.cooldown = (s.cooldown || 0) - dt;
+                if (s.cooldown <= 0) {
+                    let target = null;
+                    let minDist = 260;
+                    for (const ent of gameState.entities) {
+                        if (ent.dead || ent.team === s.team) continue;
+                        const d = Math.hypot(ent.x - s.x, ent.y - s.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            target = ent;
+                        }
+                    }
+                    if (target) {
+                        s.cooldown = 1.1;
+                        target.hp = Math.max(0, target.hp - 90);
+                        if (typeof spawnParticles === "function") {
+                            spawnParticles(target.x, target.y, s.team === "blue" ? "#38bdf8" : "#fb7185", 5, 60);
+                        }
                     }
                 }
             }
@@ -1842,10 +1952,48 @@ function updateSiege(dt) {
     }
 }
 
-// UI更新（HTML側に要素がある場合のみ更新）
+// ============================================================
+// HUD（所持資材数・クラフトボタン）の自動生成＆更新
+// ============================================================
+
+function ensureSiegeHUD() {
+    let hud = document.getElementById("siegeHud");
+    if (!hud) {
+        hud = document.createElement("div");
+        hud.id = "siegeHud";
+        hud.style.cssText =
+            "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:999;" +
+            "display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;" +
+            "background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.4);" +
+            "border-radius:12px;padding:6px 10px;color:#fff;font-size:11px;font-weight:bold;";
+
+        hud.innerHTML = `
+            <span id="siegeMatText" style="margin-right:6px;color:#fde047;">木:0 石:0 ラブラ:0</span>
+            <button onclick="craftSiegeItem('cheapWall')" style="padding:4px 8px;border-radius:6px;background:#b45309;color:#fff;border:none;cursor:pointer;">木の壁(木1)</button>
+            <button onclick="craftSiegeItem('ironWall')" style="padding:4px 8px;border-radius:6px;background:#475569;color:#fff;border:none;cursor:pointer;">鉄の壁(石3)</button>
+            <button onclick="craftSiegeItem('turret')" style="padding:4px 8px;border-radius:6px;background:#0284c7;color:#fff;border:none;cursor:pointer;">タレット(木3石3)</button>
+            <button onclick="craftSiegeItem('trap')" style="padding:4px 8px;border-radius:6px;background:#7e22ce;color:#fff;border:none;cursor:pointer;">トラップ(石3)</button>
+            <button onclick="craftSiegeItem('castleShield')" style="padding:4px 8px;border-radius:6px;background:#0d9488;color:#fff;border:none;cursor:pointer;">城盾(木5石5ラ1)</button>
+        `;
+        document.body.appendChild(hud);
+    }
+    hud.style.display = "flex";
+}
+
 function updateSiegeTimerUI() {
     const siege = gameState.siege;
-    if (!siege || !siege.active) return;
+    const hud = document.getElementById("siegeHud");
+    if (!siege || !siege.active) {
+        if (hud) hud.style.display = "none";
+        return;
+    }
+    ensureSiegeHUD();
+
+    const bm = siege.teamMaterials.blue || { wood: 0, stone: 0, labradorite: 0 };
+    const matEl = document.getElementById("siegeMatText");
+    if (matEl) {
+        matEl.textContent = `木:${bm.wood} 石:${bm.stone} ラブラ:${bm.labradorite}`;
+    }
 
     const banner = document.getElementById("countdownBanner");
     if (banner) {
@@ -1855,12 +2003,10 @@ function updateSiegeTimerUI() {
             siege.phase === "battle" ? "攻防" :
             siege.phase === "overtime" ? "延長" : "終了";
         const sec = Math.max(0, Math.ceil(siege.phaseTimer));
-        const bm = siege.teamMaterials.blue || { wood: 0, stone: 0, labradorite: 0 };
-        banner.textContent = `${phaseName} ${sec}s ｜ 木:${bm.wood} 石:${bm.stone} ﾗﾌﾞﾗ:${bm.labradorite}`;
+        banner.textContent = `${phaseName} ${sec}s`;
     }
 }
 
-// クラフト実行
 function craftSiegeItem(type) {
     const siege = gameState.siege;
     if (!siege || !siege.active) return false;
@@ -1908,7 +2054,7 @@ function craftSiegeItem(type) {
 }
 
 // ============================================================
-// ドット絵レンダラー（城・木・石・ラブラドライト・構造物）
+// ドット絵レンダラー（城・木・石・ラブラドライト・構造物・持ち物）
 // ============================================================
 
 function drawPixelGrid(ctx, cx, cy, grid, palette, pixelSize) {
@@ -1931,7 +2077,6 @@ function drawPixelGrid(ctx, cx, cy, grid, palette, pixelSize) {
 }
 
 const SIEGE_SPRITES = {
-    // 16x16 ドット絵：城（B=チームメイン, D=チーム暗色, L=チーム明色, S=石壁, s=石影, W=窓/門, G=金, .=透明）
     castle: [
         "G..G..GGGG..G..G",
         "BB.B..BBBB..B.BB",
@@ -1950,7 +2095,6 @@ const SIEGE_SPRITES = {
         "sSSSSSWWWWSSSSSs",
         "ssssssssssssssss"
     ],
-    // 12x12 ドット絵：木
     wood: [
         "....GGGG....",
         "..GGLLLLGG..",
@@ -1965,7 +2109,6 @@ const SIEGE_SPRITES = {
         "...ttTTtt...",
         "..tttTTttt.."
     ],
-    // 12x12 ドット絵：石
     stone: [
         "............",
         "....LLLL....",
@@ -1980,7 +2123,6 @@ const SIEGE_SPRITES = {
         "............",
         "............"
     ],
-    // 12x12 ドット絵：ラブラドライト（青緑〜紫に輝く鉱石）
     labradorite: [
         ".....WW.....",
         "....WCCW....",
@@ -1997,11 +2139,27 @@ const SIEGE_SPRITES = {
     ]
 };
 
+function drawResourceSprite(ctx, type, x, y, pixelSize) {
+    if (type === "wood") {
+        drawPixelGrid(ctx, x, y, SIEGE_SPRITES.wood, {
+            G: "#15803d", L: "#4ade80", D: "#14532d", T: "#92400e", t: "#451a03"
+        }, pixelSize);
+    } else if (type === "stone") {
+        drawPixelGrid(ctx, x, y, SIEGE_SPRITES.stone, {
+            L: "#e2e8f0", S: "#94a3b8", s: "#475569"
+        }, pixelSize);
+    } else {
+        drawPixelGrid(ctx, x, y, SIEGE_SPRITES.labradorite, {
+            W: "#ecfeff", C: "#2dd4bf", T: "#0ea5e9", B: "#6366f1", P: "#a855f7", D: "#1e1b4b"
+        }, pixelSize);
+    }
+}
+
 function drawSiege(ctx) {
     const siege = gameState.siege;
     if (!siege || !siege.active) return;
 
-    // 1. 両チームの城（ドット絵＋HPバー＋シールド表示）
+    // 1. 両チームの城
     ["blue", "red"].forEach(team => {
         const c = siege.castles?.[team];
         if (!c) return;
@@ -2011,16 +2169,13 @@ function drawSiege(ctx) {
             : { B: "#e11d48", L: "#fb7185", D: "#881337", S: "#94a3b8", s: "#475569", W: "#0f172a", G: "#facc15" };
 
         ctx.save();
-        // 地面の影
         ctx.fillStyle = "rgba(0,0,0,0.4)";
         ctx.beginPath();
         ctx.ellipse(c.x, c.y + 42, 52, 16, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // ドット絵本体（16x16 * 6px = 96x96）
         drawPixelGrid(ctx, c.x, c.y, SIEGE_SPRITES.castle, palette, 6);
 
-        // シールドがある場合の光輪
         if (c.shield > 0) {
             ctx.strokeStyle = "#2dd4bf";
             ctx.lineWidth = 4;
@@ -2029,7 +2184,6 @@ function drawSiege(ctx) {
             ctx.stroke();
         }
 
-        // HPバー
         const barW = 92;
         const barH = 10;
         const ratio = Math.max(0, c.hp / (c.maxHp || 100000));
@@ -2049,31 +2203,26 @@ function drawSiege(ctx) {
         ctx.restore();
     });
 
-    // 2. 資源（ドット絵）
+    // 2. 地面の資源
     for (const res of siege.resources || []) {
         ctx.save();
         ctx.fillStyle = "rgba(0,0,0,0.35)";
         ctx.beginPath();
         ctx.ellipse(res.x, res.y + 16, 15, 6, 0, 0, Math.PI * 2);
         ctx.fill();
-
-        if (res.type === "wood") {
-            drawPixelGrid(ctx, res.x, res.y, SIEGE_SPRITES.wood, {
-                G: "#15803d", L: "#4ade80", D: "#14532d", T: "#92400e", t: "#451a03"
-            }, 3);
-        } else if (res.type === "stone") {
-            drawPixelGrid(ctx, res.x, res.y, SIEGE_SPRITES.stone, {
-                L: "#e2e8f0", S: "#94a3b8", s: "#475569"
-            }, 3);
-        } else {
-            drawPixelGrid(ctx, res.x, res.y, SIEGE_SPRITES.labradorite, {
-                W: "#ecfeff", C: "#2dd4bf", T: "#0ea5e9", B: "#6366f1", P: "#a855f7", D: "#1e1b4b"
-            }, 3);
-        }
+        drawResourceSprite(ctx, res.type, res.x, res.y, 3);
         ctx.restore();
     }
 
-    // 3. 設置構造物（壁・タレット・トラップ）
+    // 3. キャラが頭上に持っている資源（1個）
+    for (const ent of gameState.entities) {
+        if (ent.dead || !ent.carryingResource) continue;
+        ctx.save();
+        drawResourceSprite(ctx, ent.carryingResource, ent.x, ent.y - (ent.radius || 18) - 22, 2);
+        ctx.restore();
+    }
+
+    // 4. 設置構造物
     for (const s of siege.structures || []) {
         ctx.save();
         if (s.type === "cheapWall") {
@@ -2106,30 +2255,3 @@ function drawSiege(ctx) {
         ctx.restore();
     }
 }
-// ============================================================================
-// 同期公開ブリッジ（確実に動作する配列版）
-// ============================================================================
-[
-  "onAuthSuccess", "renderCharacterSelectUI", "updateHomeLobbyUI",
-  "updateHomeHeroDisplay", "selectBrawler", "BRAWLER_ROSTER", "BRAWLERS",
-  "CHARACTERS", "drawBrawlerModelOnly", "startGame", "initGame", "gameLoop",
-  "player", "localPlayer", "enemies", "bullets", "walls", "canvas", "ctx",
-  "updateLobbyUI", "renderLobby", "openCharacterSelect", "closeCharacterSelect",
-  "updateTrophyUI", "updateCurrencyUI", "showToast", "playSound",
-  "selectedGameMode", "selectedBrawlerId", "selectedMap", "gameState",
-  "currentUser", "playerStats", "GAME_MODES", "MAPS", "ITEMS", "SHOP_ITEMS",
-  "renderGameModeUI", "selectGameMode", "updateModeDisplay", "initLobby",
-  "resizeCanvas", "setupCanvas", "setupControls", "setupEventListeners",
-  "bindEvents", "initAudio", "loadAssets", "dpr", "width", "height",
-  "updateDefaultStickPositions", "resetSticks", "initJoysticks",
-  "leftStick", "rightStick", "ultStick", "joysticks",
-  "renderHomeHero", "drawHomeHero", "homeHeroLoop", "updateHomePreview",
-  "startHomePreview", "homePreviewCanvas", "homePreviewCtx", "heroCanvas",
-  "heroCtx", "previewCanvas", "previewCtx", "drawBrawler", "drawCharacter",
-  "renderBrawlerPreview", "animateHomeHero", "homeAnimId", "previewAnimId"
-].forEach(function (key) {
-  try {
-    var val = eval(key);
-    if (typeof val !== "undefined") window[key] = val;
-  } catch (e) {}
-});
