@@ -724,7 +724,45 @@ document.getElementById("openQuestBtn")?.addEventListener("click", (e) => {
   e.stopPropagation();
   if (typeof openQuestModal === "function") openQuestModal();
 });
+<!-- 設置用ジョイスティック（設備を持っているときだけ表示） -->
+<div id="siege-build-joystick" style="display: none;">
+  <div id="siege-build-knob">設置</div>
+</div>
 
+<style>
+  #siege-build-joystick {
+    position: fixed;
+    right: 36px;
+    bottom: 120px;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.72);
+    border: 3px solid #facc15;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1001;
+    touch-action: none; /* スマホで画面スクロールしないように */
+    user-select: none;
+  }
+
+  #siege-build-knob {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #facc15;
+    color: #0f172a;
+    font-size: 11px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transform: translate(0px, 0px);
+  }
+</style>
 // ==========================================================================
 // バトルパス ＆ クエスト画面（ブロスタ本家風UI・縦4行・毎日9時/21時に3つ追加）
 // ==========================================================================
