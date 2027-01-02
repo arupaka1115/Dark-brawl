@@ -1598,6 +1598,245 @@ function renderModeSelectModal() {
 
         canvas.addEventListener("touchend", handleTouchEnd);
         canvas.addEventListener("touchcancel", handleTouchEnd);
+// ==========================================
+// 攻城戦（Siege）モード：マップ＆城の骨組み生成
+// ==========================================
+function initSiegeMode() {
+    const siege = gameState.siege;
+    siege.active = true;
+    siege.phase = "build";      // 最初の1分はビルドタイム（攻撃不可）
+    siege.phaseTimer = 60;
+    siege.walls = [];
+    siege.turrets = [];
+    siege.traps = [];
+    siege.resources = [];
+    siege.resourceSpawnTimer = 0;
+    siege.teamMaterials = [
+        { wood: 0, stone: 0, labradorite: 0 },
+        { wood: 0, stone: 0, labradorite: 0 }
+    ];
+
+    // 1. マップをすべて床(0)でリセットし、外周だけ壁(1)にする
+    for (let r = 0; r < MAP_ROWS; r++) {
+        for (let c = 0; c < MAP_COLS; c++) {
+            const isBorder = (r === 0 || r === MAP_ROWS - 1 || c === 0 || c === MAP_COLS - 1);
+            gameState.map[r][c] = isBorder ? 1 : 0;
+        }
+    }
+
+    const midRow = Math.floor(MAP_ROWS / 2);
+
+    // 2. 左右の城の中心オブジェを配置
+    const leftCol = 4;
+    const rightCol = MAP_COLS - 5;
+
+    siege.castles[0] = {
+        team: 0,
+        x: (leftCol + 0.5) * TILE_SIZE,
+        y: (midRow + 0.5) * TILE_SIZE,
+        radius: 75,
+        hp: 100000,
+        maxHp: 100000,
+        shieldActive: false,
+        shieldTriggerHp: 0,
+        shieldInvulnTimer: 0
+    };
+
+    siege.castles[1] = {
+        team: 1,
+        x: (rightCol + 0.5) * TILE_SIZE,
+        y: (midRow + 0.5) * TILE_SIZE,
+        radius: 75,
+        hp: 100000,
+        maxHp: 100000,
+        shieldActive: false,
+        shieldTriggerHp: 0,
+        shieldInvulnTimer: 0
+    };
+
+    // 3. 城の骨組み（入り組んだ通路）を作る関数
+    const buildCastleFrame = (baseCol, dir) => {
+        // dir: 味方(左)=+1, 敵(右)=-1
+        // 城の少し前に縦の防衛壁を置き、上下と真ん中に隙間（入口）を作る
+        const wallCol1 = baseCol + dir * 4;
+        const wallCol2 = baseCol + dir * 7;
+
+        for (let r = 2; r < MAP_ROWS - 2; r++) {
+            // 外側の壁（上・下のルートを開ける）
+            const isGap1 = (r === midRow || r === midRow - 1 || r === 3 || r === MAP_ROWS - 4);
+            if (!isGap1 && wallCol2 > 1 && wallCol2 < MAP_COLS - 2) {
+                gameState.map[r][wallCol2] = 1;
+            }
+            // 内側の壁（外側とズラして入り組んだ通路にする）
+            const isGap2 = (r === midRow - 3 || r === midRow + 3);
+            if (!isGap2 && wallCol1 > 1 && wallCol1 < MAP_COLS - 2 && Math.abs(r - midRow) <= 4) {
+                gameState.map[r][wallCol1] = 1;
+            }
+        }
+    };
+
+    buildCastleFrame(leftCol, 1);   // 味方の城の骨組み
+    buildCastleFrame(rightCol, -1); // 敵の城の骨組み
+
+    // 4. 初期資材を中央にいくつか湧かせておく
+    for (let i = 0; i < 6; i++) {
+        spawnSiegeResource();
+    }
+}
+// 中央エリアに木・石・ラブラドライトを1つ湧かせる
+function spawnSiegeResource() {
+    const siege = gameState.siege;
+    if (siege.phase === "overtime") return; // オーバータイム中は湧かない
+    if (siege.resources.length >= 12) return; // 湧きすぎ防止
+
+    const minCol = Math.floor(MAP_COLS * 0.38);
+    const maxCol = Math.ceil(MAP_COLS * 0.62);
+    const col = minCol + Math.floor(Math.random() * Math.max(1, maxCol - minCol));
+    const row = 2 + Math.floor(Math.random() * Math.max(1, MAP_ROWS - 4));
+
+    if (gameState.map[row][col] !== 0) return;
+
+    // 確率で種類を決定
+    const roll = Math.random();
+    let type = "wood";
+    if (roll >= 0.90) {
+        type = "labradorite"; // 10%
+    } else if (roll >= 0.50) {
+        type = "stone";       // 40%
+    }
+
+    siege.resources.push({
+        id: Math.random().toString(36).slice(2),
+        type: type, // "wood" | "stone" | "labradorite"
+        x: (col + 0.5) * TILE_SIZE,
+        y: (row + 0.5) * TILE_SIZE,
+        radius: 14
+    });
+}
+
+// 毎フレーム呼ぶ：資材の定期スポーン＆プレイヤー/敵の回収判定
+function updateSiegeResources(dt) {
+    const siege = gameState.siege;
+    if (!siege.active || siege.phase === "overtime" || siege.phase === "end") return;
+
+    // 3.5秒ごとに中央に資材を追加
+    siege.resourceSpawnTimer += dt;
+    if (siege.resourceSpawnTimer >= 3.5) {
+        siege.resourceSpawnTimer = 0;
+        spawnSiegeResource();
+    }
+
+    // キャラとの回収判定
+    for (let i = siege.resources.length - 1; i >= 0; i--) {
+        const res = siege.resources[i];
+        let picked = false;
+
+        for (const ent of gameState.entities) {
+            if (ent.dead) continue;
+            const dist = Math.hypot(ent.x - res.x, ent.y - res.y);
+            if (dist < (ent.radius || 20) + res.radius + 8) {
+                const mat = siege.teamMaterials[ent.team];
+                if (mat) {
+                    mat[res.type] += 1;
+                    if (ent.isPlayer && typeof spawnFloatingText === "function") {
+                        const label = res.type === "wood" ? "木 +1" : res.type === "stone" ? "石 +1" : "ラブラドライト +1";
+                        const color = res.type === "wood" ? "#d97706" : res.type === "stone" ? "#cbd5e1" : "#38bdf8";
+                        spawnFloatingText(res.x, res.y - 20, label, color);
+                    }
+                }
+                picked = true;
+                break;
+            }
+        }
+
+        if (picked) {
+            siege.resources.splice(i, 1);
+        }
+    }
+}
+function drawSiegeMapObjects() {
+    const siege = gameState.siege;
+    if (!siege.active) return;
+
+    // 1. 中央の資材を描画
+    for (const res of siege.resources) {
+        ctx.save();
+        ctx.translate(res.x, res.y);
+        if (res.type === "wood") {
+            // 木（茶色の丸太風）
+            ctx.fillStyle = "#b45309";
+            ctx.fillRect(-10, -7, 20, 14);
+            ctx.strokeStyle = "#fde68a";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-10, -7, 20, 14);
+        } else if (res.type === "stone") {
+            // 石（グレーの岩風）
+            ctx.fillStyle = "#94a3b8";
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#e2e8f0";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        } else {
+            // ラブラドライト（青緑に光る鉱石風）
+            ctx.fillStyle = "#0ea5e9";
+            ctx.beginPath();
+            ctx.moveTo(0, -14);
+            ctx.lineTo(11, 0);
+            ctx.lineTo(0, 14);
+            ctx.lineTo(-11, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#a5f3fc";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // 2. 各陣地の城の中心オブジェを描画
+    for (const castle of siege.castles) {
+        ctx.save();
+        ctx.translate(castle.x, castle.y);
+
+        // 本体
+        ctx.fillStyle = castle.team === 0 ? "#2563eb" : "#dc2626";
+        ctx.beginPath();
+        ctx.arc(0, 0, castle.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = castle.shieldInvulnTimer > 0 ? "#67e8f9" : "#f8fafc";
+        ctx.stroke();
+
+        // シールド装備中オーラ
+        if (castle.shieldActive || castle.shieldInvulnTimer > 0) {
+            ctx.strokeStyle = castle.shieldInvulnTimer > 0 ? "rgba(103, 232, 249, 0.9)" : "rgba(56, 189, 248, 0.5)";
+            ctx.lineWidth = castle.shieldInvulnTimer > 0 ? 8 : 4;
+            ctx.setLineDash(castle.shieldInvulnTimer > 0 ? [] : [10, 6]);
+            ctx.beginPath();
+            ctx.arc(0, 0, castle.radius + 14, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // HPバー
+        const barW = 140;
+        const barH = 14;
+        const ratio = Math.max(0, castle.hp / castle.maxHp);
+        ctx.fillStyle = "rgba(0,0,0,0.65)";
+        ctx.fillRect(-barW / 2, -castle.radius - 28, barW, barH);
+        ctx.fillStyle = castle.team === 0 ? "#38bdf8" : "#f87171";
+        ctx.fillRect(-barW / 2, -castle.radius - 28, barW * ratio, barH);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${Math.ceil(castle.hp)} / ${castle.maxHp}`, 0, -castle.radius - 34);
+
+        ctx.restore();
+    }
+}
 // ============================================================================
 // 同期公開ブリッジ（確実に動作する配列版）
 // ============================================================================
