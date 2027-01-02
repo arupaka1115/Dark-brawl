@@ -4079,6 +4079,18 @@ if (shooter.isPlayer) {
 
             ctx.fillStyle = ent.team === "blue" ? "#38bdf8" : "#f43f5e";
             ctx.fillRect(ent.x - barW / 2, barY, barW * hpRatio, barH);
+            // 現在の体力をHPバーと名前の間に描画
+            ctx.save();
+            ctx.font = "bold 9px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "rgba(2, 6, 23, 0.9)";
+            const hpText = Math.ceil(Math.max(0, ent.hp)).toString();
+            ctx.strokeText(hpText, ent.x, barY - 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(hpText, ent.x, barY - 2);
+            ctx.restore();
             // マグナーツ専用：体力ゲージの右に丸い進化ゲージを描画（敵・味方全員に表示）
             if (ent.role === "magnarts") {
                 const hits = ent.magnartsHitCount || 0;
@@ -4187,7 +4199,7 @@ if (shooter.isPlayer) {
             ctx.font = "800 10px Inter, sans-serif";
             ctx.textAlign = "center";
             ctx.fillStyle = ent.isPlayer ? "#fde047" : "#e2e8f0";
-            ctx.fillText(ent.name, ent.x, barY - 5);
+            ctx.fillText(ent.name, ent.x, barY - 14);
 
             // 人形化中の残り時間インジケーター（5秒カウントダウン）
             if (ent.isPuppet) {
